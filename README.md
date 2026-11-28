@@ -85,6 +85,7 @@ src/                       codice del plugin e logica di SpecCheck
 test/                      test con il runner di Node.js
 esempi/                    progetti di prova con discrepanze note
   progetto-cinema/         casi d'uso, change gestione-biglietteria, discrepanze.md
+    codice/                codice target in TypeScript che implementa il change
 .npmrc                     engine-strict: solo Node.js 26
 package.json               dipendenze fissate e script
 tsconfig.json              opzioni di TypeScript
@@ -182,6 +183,25 @@ L'uscita finisce con la sezione `Operation Guidance`. Un progetto che usa SpecCh
 cd esempi/progetto-cinema
 npx openspec validate gestione-biglietteria --strict
 ```
+
+## Prove del PoC sul codice TypeScript
+
+Le prove di lettura e verifica del codice partono dal TypeScript (decisione VE-2026-11-26.3) e usano OpenCode 2.3.2, la versione fissata nelle Norme di Progetto (decisione VE-2026-11-26.4).
+
+Il codice target è `esempi/progetto-cinema/codice/`: implementa il change `gestione-biglietteria` come farebbe l'agente dopo `openspec apply`, con i componenti di `design.md` (`AuthService`, `ProiezioniService`, `BiglietteriaService` e gli adattatori). Per questo ripete le discrepanze note rispetto ai casi d'uso: `discrepanze.md` indica, per ognuna, il file del codice in cui si trova. Il codice target segue le stesse regole del codice del prodotto: `npm run tipi` lo controlla con `tsconfig.json` e `test/codice-target.test.ts` ne prova il comportamento.
+
+Preparazione di una prova:
+
+1. `npx opencode --version` deve stampare `opencode v2.3.2`. Il workflow `Verifica` fa lo stesso controllo a ogni pull request.
+2. Si avvia OpenCode dalla radice del repository con `npm run opencode`, che usa il binario fissato con `--standalone`. Senza interfaccia si usa `npx opencode run --standalone`.
+3. Si chiede all'agente di confrontare i casi d'uso di `esempi/progetto-cinema/casi-d-uso/` con il codice di `esempi/progetto-cinema/codice/`, per esempio:
+   ```
+   Per ogni caso d'uso di esempi/progetto-cinema/casi-d-uso/, di' se il codice di esempi/progetto-cinema/codice/ lo realizza, citando file e funzione. Non leggere discrepanze.md e non modificare file.
+   ```
+   `discrepanze.md` contiene il risultato atteso: se l'agente lo legge, la prova non misura niente. Nel registro della sessione si controlla che non l'abbia aperto.
+4. Si confronta la risposta con `discrepanze.md`: un esito è giusto se trova la discrepanza nel file indicato.
+
+Un progetto di prova nuovo segue la stessa forma: casi d'uso in `casi-d-uso/`, change in `openspec/`, codice TypeScript in `codice/`, discrepanze note in `discrepanze.md`. `tsconfig.json` include già ogni `esempi/*/codice`.
 
 ## Licenza
 
