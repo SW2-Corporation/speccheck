@@ -1,6 +1,6 @@
 # Discrepanze intenzionali — Progetto di prova Cinema
 
-Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/`) e gli artefatti OpenSpec (`openspec/changes/gestione-biglietteria/`) per verificare l'efficacia di **SpecCheck** (issue #144).
+Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/`) e gli artefatti OpenSpec (`openspec/changes/gestione-biglietteria/`) per verificare l'efficacia di **SpecCheck** (issue SW2-Corporation/docs#144).
 
 ---
 
