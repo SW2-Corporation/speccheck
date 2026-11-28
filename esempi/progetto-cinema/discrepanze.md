@@ -1,11 +1,11 @@
 # Discrepanze intenzionali — Progetto di prova Cinema
 
-Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/`) e gli artefatti OpenSpec (`openspec/changes/gestione-biglietteria/`) per verificare l'efficacia di **SpecCheck** (issue #144)[cite: 4].
+Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/`) e gli artefatti OpenSpec (`openspec/changes/gestione-biglietteria/`) per verificare l'efficacia di **SpecCheck** (issue SW2-Corporation/docs#144).
 
 ---
 
 ## 1. Comportamento diverso nella consegna del biglietto (Email vs SMS)
-- **Tipologia:** Comportamento diverso / incongruenza tra attori e requisiti[cite: 4].
+- **Tipologia:** Comportamento diverso / incongruenza tra attori e requisiti.
 - **Caso d'uso coinvolto:** `UC1 Acquistare un biglietto` (`casi-d-uso/UC1-acquistare-un-biglietto.md`, passo 9 e postcondizioni).
 - **File OpenSpec coinvolti:**
   - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md` (Requisito *Pagamento ed Emissione Biglietto*)
@@ -16,7 +16,7 @@ Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/
 ---
 
 ## 2. Caso d'uso mancante nei requisiti (Applicazione codice sconto)
-- **Tipologia:** Caso d'uso non coperto dai requisiti (mancata tracciabilità diretta)[cite: 4, 5].
+- **Tipologia:** Caso d'uso non coperto dai requisiti (mancata tracciabilità diretta).
 - **Caso d'uso coinvolto:** `UC3 Applicare un codice sconto` (`casi-d-uso/UC3-applicare-un-codice-sconto.md`, estensione di `UC1` al passo 5).
 - **File OpenSpec coinvolti:**
   - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md`
@@ -27,7 +27,7 @@ Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/
 ---
 
 ## 3. Requisito extra senza caso d'uso corrispondente (Annullamento biglietto)
-- **Tipologia:** Requisito non tracciato da alcun caso d'uso (verifica inversa / feature creep)[cite: 4, 5].
+- **Tipologia:** Requisito non tracciato da alcun caso d'uso (verifica inversa / feature creep).
 - **Caso d'uso coinvolto:** Nessuno (assente in `casi-d-uso/`).
 - **File OpenSpec coinvolti:**
   - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md` (Requisito *Annullamento Biglietto*)
