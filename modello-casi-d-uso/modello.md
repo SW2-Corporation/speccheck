@@ -1,6 +1,6 @@
 # Modello dei casi d'uso letti da SpecCheck
 
-Bozza del 2026-11-21, prima versione per il PoC, aggiornata il 2026-11-25 con il formato dei diagrammi. Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141). Va rivista dopo l'incontro in cui il proponente illustrerà il suo studio sull'estensione dei casi d'uso.
+Bozza del 2026-11-21, prima versione per il PoC, aggiornata il 2026-11-25 con il formato dei diagrammi e il 2026-11-30 con la struttura di file e cartelle. Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141).
 
 ## Scopo
 
@@ -10,10 +10,15 @@ Il testo è la fonte principale: secondo il proponente, il significato di un cas
 
 ## File e identificativi
 
-- Ogni caso d'uso ha un file nella cartella `casi-d-uso/` alla radice del progetto.
-- Il nome del file è l'identificativo seguito dal titolo in minuscolo, con trattini al posto degli spazi: `UC1-prenotare-un-posto.md`.
+La struttura di file e cartelle è fissa: la decide il gruppo (decisione VE-2026-11-26.1) e SpecCheck non ne supporta altre.
+
+- Ogni caso d'uso ha un file, e ogni file contiene un solo caso d'uso. Anche un sotto-caso d'uso ha un file proprio.
+- I file stanno direttamente nella cartella `casi-d-uso/`, alla radice del progetto: la cartella che contiene anche `openspec/`. La cartella `casi-d-uso/` non ha sottocartelle.
+- Il nome del file è l'identificativo, un trattino e il titolo in minuscolo, senza accenti, con un trattino al posto di ogni spazio e di ogni apostrofo: `UC1-prenotare-un-posto.md`, `UC1.1-scegliere-la-fascia-oraria.md`, `UC3-iscriversi-alla-lista-d-attesa.md`.
 - L'identificativo è `UC` seguito da un numero progressivo. Un sotto-caso d'uso aggiunge un secondo numero: `UC1.1`.
 - Un identificativo non si riusa, nemmeno dopo l'eliminazione del suo caso d'uso.
+
+SpecCheck legge solo i file di `casi-d-uso/` che seguono queste regole: segnala gli altri file e le sottocartelle di `casi-d-uso/`, e non cerca casi d'uso in altre cartelle.
 
 ## Struttura del file
 
@@ -78,15 +83,13 @@ SpecCheck non legge altri formati di diagramma: né PlantUML, né XMI, che il ca
 
 ## Esempio
 
-[UC1 Prenotare un posto](esempio/UC1-prenotare-un-posto.md) applica il modello a un sistema inventato, per la prenotazione dei posti nelle aule studio di un ateneo.
+[UC1 Prenotare un posto](esempio/UC1-prenotare-un-posto.md) applica il modello a un sistema inventato, per la prenotazione dei posti nelle aule studio di un ateneo. In un progetto il file starebbe in `casi-d-uso/`.
 
 ## Scelte provvisorie e domande per il proponente
 
 Scelte provvisorie, da confermare: 
 - Mermaid per i diagrammi.
 - lingua italiana per i casi d'uso.
-- un file per caso d'uso.
-- la cartella `casi-d-uso/`.
 
 Domande per l'incontro sullo studio del proponente:
 
@@ -98,6 +101,7 @@ Domande per l'incontro sullo studio del proponente:
 
 - Capitolato C9 «SpecCheck», Zucchetti S.p.A., <https://www.math.unipd.it/~tullio/IS-1/2026/Progetto/C9-SpecCheck.pdf>, ultimo accesso 2026-11-21.
 - Verbale esterno del 2026-11-17, decisioni da VE-2026-11-17.2 a VE-2026-11-17.5.
+- Verbale esterno del 2026-11-26, v1.0.0, decisione VE-2026-11-26.1.
 - A. Cockburn, *Writing Effective Use Cases*, Addison-Wesley, 2001.
 - ISO/IEC/IEEE 29148:2018, *Systems and software engineering — Life cycle processes — Requirements engineering*.
 - Mermaid, «Use case diagrams», <https://mermaid.js.org/syntax/usecase.html>, ultimo accesso 2026-11-21.

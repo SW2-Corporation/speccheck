@@ -34,11 +34,13 @@ I [Risultati](#risultati) riportano anche i conteggi con due regole alternative,
 
 ### Compilazione
 
-PlantUML 1.2026.10 richiede Java (Java 21 è installato). Il jar si scarica dalle release di `plantuml/plantuml` su GitHub; l'impronta SHA-256 di `plantuml-1.2026.10.jar` è `e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686`.
+Le immagini PlantUML della prova sono fatte con PlantUML 1.2025.2, installato dal pacchetto `plantuml` di openSUSE, con Java 21 e Graphviz 16.1.0. Su un altro sistema si usa il jar della stessa versione, scaricato dalle release di `plantuml/plantuml` su GitHub: il comando diventa `java -jar plantuml-1.2025.2.jar -tpng diagramma.puml`. L'impronta SHA-256 di `plantuml-1.2025.2.jar` è `862c7d6d0d3bde3c819eac4dfc03cf549046bf1d49c04d18a779eb2d834b77c9`.
 
 ```sh
-java -jar plantuml-1.2026.10.jar -tsvg diagramma.puml
+plantuml -tpng diagramma.puml
 ```
+
+Il comando scrive `diagramma.png` accanto al sorgente. Il PNG contiene anche il sorgente e la versione di PlantUML che l'ha prodotto: si leggono con `plantuml -metadata diagramma.png`.
 
 PlantUML impagina i casi d'uso con Graphviz. Se Graphviz manca, lo si installa con il gestore di pacchetti, oppure si aggiunge `!pragma layout smetana` dopo `@startuml` per usare il motore interno.
 
@@ -48,7 +50,7 @@ Mermaid si compila con mermaid-cli 12.2.0, che usa Mermaid 12.3.0. Le due versio
 npx mmdc -i diagramma.mmd -o diagramma-mermaid.svg
 ```
 
-Le immagini della prova sono [plantumlDiagramma.png](plantumlDiagramma.png), da [diagramma.puml](diagramma.puml), e [mermaidDiagram.svg](mermaidDiagram.svg), da [diagramma.mmd](diagramma.mmd).
+Le immagini della prova sono [diagramma.png](diagramma.png), da [diagramma.puml](diagramma.puml), e [diagramma-mermaid.svg](diagramma-mermaid.svg), da [diagramma.mmd](diagramma.mmd).
 
 Su GitHub la prova si fa nella scheda *Preview* di un commento, senza pubblicarlo: si incolla il diagramma in un blocco `mermaid`. Un blocco `mermaid` che contiene solo `info` mostra la versione di Mermaid usata da GitHub. GitHub non rende i blocchi PlantUML.
 
@@ -98,7 +100,11 @@ Il 2026-11-25 la lettura di PlantUML è stata ripetuta con [diagramma-equivalent
 - la condizione dell'estensione è in una nota su UC3, come in Mermaid, e non in una nota sulla relazione;
 - la generalizzazione è scritta da sinistra a destra: `Studente --|> Utente`.
 
-Il sorgente si compila con PlantUML 1.2025.2 e mostra le 15 voci dell'elenco atteso: [diagramma-equivalente.png](diagramma-equivalente.png).
+Il sorgente si compila come nella [Compilazione](#compilazione), con PlantUML 1.2025.2, e mostra le 15 voci dell'elenco atteso: [diagramma-equivalente.png](diagramma-equivalente.png).
+
+```sh
+plantuml -tpng diagramma-equivalente.puml
+```
 
 Sono state ripetute solo le 5 letture di Gemma, l'unico modello che aveva sbagliato su PlantUML. Prompt, OpenCode 2.3.2, llama.cpp b12359 e campionamento predefinito del server sono quelli della prova principale, e il prompt presenta il sorgente come PlantUML.
 
