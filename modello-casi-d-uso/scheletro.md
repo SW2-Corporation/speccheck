@@ -2,7 +2,6 @@
 
 ## Diagramma
 
-
 ```mermaid
 usecase-beta
 direction LR

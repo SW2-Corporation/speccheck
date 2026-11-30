@@ -1,12 +1,14 @@
 # Modello dei casi d'uso letti da SpecCheck
 
-Bozza del 2026-11-21, prima versione per il PoC, aggiornata il 2026-11-25 con il formato dei diagrammi e il 2026-11-30 con la struttura di file e cartelle. Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141).
+Bozza del 2026-11-21, prima versione per il PoC, aggiornata il 2026-11-25 con il formato dei diagrammi e il 2026-11-30 con le decisioni dell'incontro del 2026-11-26. Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141).
 
 ## Scopo
 
 Il modello fissa come si scrive un caso d'uso che SpecCheck legge. Ogni caso d'uso è un file Markdown con un diagramma e un testo a struttura fissa. Il testo segue regole che tengono bassa l'ambiguità, perché a interpretarlo è un LLM.
 
 Il testo è la fonte principale: secondo il proponente, il significato di un caso d'uso sta soprattutto nel testo di contorno. Il diagramma ne mostra una vista e non aggiunge informazioni.
+
+SpecCheck classifica la verifica di ogni caso d'uso con uno dei cinque esiti della decisione VE-2026-11-26.2: «coperto», «parzialmente coperto», «non coperto», «incoerente» e «non determinabile». Il raccordo di questi esiti con «non giudicato» si fa nell'Analisi dei Requisiti (issue SW2-Corporation/docs#161).
 
 ## File e identificativi
 
@@ -75,7 +77,7 @@ Ogni regola si verifica con un sì o con un no.
 
 ## Formato dei diagrammi
 
-Mermaid, con il diagramma dei casi d'uso di Mermaid 12.3.0 (parola chiave `usecase-beta`). La [prova dei formati](prova-formati/README.md) mostra che gli LLM leggono bene entrambi i formati, se il sorgente è scritto nello stesso modo: con un sorgente PlantUML equivalente a quello Mermaid, Gemma 4 12B non ha fatto errori in 5 letture, come con Mermaid. Con i criteri fissati prima della prova vincerebbe PlantUML, per i 2 errori di Haiku su Mermaid e per la sintassi stabile. Il modello propone comunque Mermaid per due requisiti del prodotto. Il parser di Mermaid funziona in Node, lo stesso runtime del plugin, ed estrae tutto il diagramma senza LLM. GitHub mostra i diagrammi Mermaid, quindi anche la proposta di OpenSpec può mostrarli. Lo scostamento dai criteri va confermato dal proponente.
+Mermaid, con il diagramma dei casi d'uso di Mermaid 12.3.0 (parola chiave `usecase-beta`). La [prova dei formati](prova-formati/README.md) mostra che gli LLM leggono bene entrambi i formati, se il sorgente è scritto nello stesso modo: con un sorgente PlantUML equivalente a quello Mermaid, Gemma 4 12B non ha fatto errori in 5 letture, come con Mermaid. Con i criteri fissati prima della prova vincerebbe PlantUML, per i 2 errori di Haiku su Mermaid e per la sintassi stabile. Il gruppo sceglie comunque Mermaid per due requisiti del prodotto. Il parser di Mermaid funziona in Node, lo stesso runtime del plugin, ed estrae tutto il diagramma senza LLM. GitHub mostra i diagrammi Mermaid, quindi anche la proposta di OpenSpec può mostrarli, come chiede la decisione VE-2026-11-17.2. Zucchetti non ha preferenze tra i due formati e lascia la scelta al gruppo (verbale esterno del 2026-11-26, punto 4).
 
 Il diagramma dei casi d'uso di Mermaid è in beta e la sintassi può cambiare in modo incompatibile: per questo la versione è fissata.
 
@@ -85,23 +87,20 @@ SpecCheck non legge altri formati di diagramma: né PlantUML, né XMI, che il ca
 
 [UC1 Prenotare un posto](esempio/UC1-prenotare-un-posto.md) applica il modello a un sistema inventato, per la prenotazione dei posti nelle aule studio di un ateneo. In un progetto il file starebbe in `casi-d-uso/`.
 
-## Scelte provvisorie e domande per il proponente
+## Scelte
 
-Scelte provvisorie, da confermare: 
-- Mermaid per i diagrammi.
-- lingua italiana per i casi d'uso.
+Le scelte del modello, con le loro fonti:
 
-Domande per l'incontro sullo studio del proponente:
-
-1. Va bene Mermaid per i diagrammi, con la versione fissata, anche se il suo diagramma dei casi d'uso è in beta e PlantUML, con una sintassi stabile, è letto altrettanto bene dagli LLM? E va bene non leggere XMI, che il capitolato cita? 
-2. In che lingua vanno scritti i casi d'uso? 
-3. Quali informazioni aggiunge la sua estensione dei casi d'uso, e in quale sezione andrebbero?
+- Mermaid per i diagrammi: la scelta è del gruppo, perché Zucchetti non ha preferenze (verbale esterno del 2026-11-26, punto 4). I motivi sono nella sezione Formato dei diagrammi.
+- Casi d'uso in lingua italiana (decisione VE-2026-11-26.1).
+- Un file per caso d'uso, nella cartella `casi-d-uso/` (decisione VE-2026-11-26.1).
+- Gli spunti del proponente sull'estensione dei casi d'uso, cioè dati scambiati, grafo delle dipendenze e punti di responsabilità, non sono vincolanti (verbale esterno del 2026-11-26, punto 2): il modello non li adotta in questa versione.
 
 ## Riferimenti
 
 - Capitolato C9 «SpecCheck», Zucchetti S.p.A., <https://www.math.unipd.it/~tullio/IS-1/2026/Progetto/C9-SpecCheck.pdf>, ultimo accesso 2026-11-21.
-- Verbale esterno del 2026-11-17, decisioni da VE-2026-11-17.2 a VE-2026-11-17.5.
-- Verbale esterno del 2026-11-26, v1.0.0, decisione VE-2026-11-26.1.
+- Verbale esterno del 2026-11-17, v1.0.1, decisioni da VE-2026-11-17.2 a VE-2026-11-17.5.
+- Verbale esterno del 2026-11-26, v1.0.0, decisioni VE-2026-11-26.1 e VE-2026-11-26.2, punti 2 e 4 dell'ordine del giorno.
 - A. Cockburn, *Writing Effective Use Cases*, Addison-Wesley, 2001.
 - ISO/IEC/IEEE 29148:2018, *Systems and software engineering — Life cycle processes — Requirements engineering*.
 - Mermaid, «Use case diagrams», <https://mermaid.js.org/syntax/usecase.html>, ultimo accesso 2026-11-21.

@@ -44,7 +44,6 @@ note for UC1 "Punto di estensione: nessun posto libero (passo 5a)"
 ## Scenari alternativi
 
 - **2a.** Se lo Studente non si autentica, il caso d'uso termina senza prenotazione.
-- **2b.** Se l'Utente autenticato non è uno Studente, il sistema comunica all'Utente che solo gli Studenti possono prenotare un posto. Il caso d'uso termina senza prenotazione.
 - **4a.** Se lo Studente ha già una prenotazione nella stessa data e fascia oraria, il sistema comunica allo Studente che la prenotazione esiste già. Il caso d'uso riprende dal passo 4.
 - **5a.** Se la fascia oraria scelta non ha posti liberi, il sistema comunica allo Studente che la fascia oraria non ha posti liberi. Punto di estensione «nessun posto libero». Il caso d'uso termina senza prenotazione.
 
@@ -59,8 +58,11 @@ note for UC1 "Punto di estensione: nessun posto libero (passo 5a)"
 - **Utente**: persona registrata nel sistema.
 - **Studente**: Utente iscritto a un corso di studio dell'ateneo.
 - **Servizio di posta dell'ateneo**: sistema esterno che invia messaggi di posta elettronica agli Utenti.
+- **Ateneo**: università che offre i corsi di studio e gestisce le aule studio.
+- **Corso di studio**: corso di laurea o di laurea magistrale dell'ateneo.
 - **Aula studio**: locale dell'ateneo con un numero fisso di posti, prenotabili per fasce orarie.
 - **Fascia oraria**: intervallo di una data in cui si prenota un posto, per esempio dalle 09:00 alle 13:00.
+- **Data corrente**: data del giorno in cui lo Studente chiede di prenotare un posto.
 - **Posto**: postazione di un'aula studio, che in una fascia oraria ha al più una prenotazione.
 - **Posto libero**: posto di un'aula studio senza prenotazione in una fascia oraria.
 - **Prenotazione**: assegnazione di un posto a uno Studente, per un'aula studio, una data e una fascia oraria.

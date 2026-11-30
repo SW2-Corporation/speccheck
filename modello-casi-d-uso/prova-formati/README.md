@@ -142,7 +142,7 @@ I criteri fissati prima della prova sono i costrutti, la lettura da LLM e, in ca
 
 ## Esito
 
-Con i criteri fissati prima della prova, i dati raccolti portano a PlantUML. La proposta resta Mermaid per due requisiti del prodotto che quei criteri non comprendevano. Lo scostamento è dichiarato qui e va confermato dal proponente.
+Con i criteri fissati prima della prova, i dati raccolti portano a PlantUML. Il gruppo sceglie comunque Mermaid, per due requisiti del prodotto che quei criteri non comprendevano, e dichiara qui lo scostamento. Zucchetti non ha preferenze tra i due formati e lascia la scelta al gruppo (verbale esterno del 2026-11-26, punto 4).
 
 1. **Costrutti.** Entrambi i formati rappresentano tutti i costrutti richiesti, quindi nessuno è escluso. PlantUML ha qualcosa in più: una nota si può attaccare a una relazione, e i punti di estensione possono stare dentro il caso d'uso. In Mermaid invece le note si attaccano solo ad attori e casi d'uso. Il criterio però esclude un formato, non li ordina; e per il modello il diagramma non aggiunge informazioni al testo.
 2. **Lettura da LLM.** Con i sorgenti della prova principale PlantUML ha 6 errori e Mermaid 2. Gli errori di PlantUML però vengono tutti da come è scritto il sorgente, non dal formato:
@@ -153,17 +153,17 @@ Con i criteri fissati prima della prova, i dati raccolti portano a PlantUML. La 
    Con il [sorgente equivalente](#prova-con-un-sorgente-plantuml-equivalente) Gemma non fa errori, come con Mermaid. Haiku e Sonnet non ne avevano fatti nemmeno sul sorgente originale. Restano i 2 errori di Haiku su Mermaid, in una sola esecuzione, che vengono dalla sua sintassi: in `UC1 ..> : include UC2` la destinazione sta dopo l'etichetta. Il conteggio diventa 0 per PlantUML e 2 per Mermaid: con la regola base e con quella stretta vince PlantUML, con quella larga, 0 contro 1, c'è parità.
 3. **Stabilità.** Decide solo in caso di parità, cioè con la regola larga, e favorisce PlantUML: il diagramma dei casi d'uso di Mermaid è in beta e la sintassi può ancora cambiare in modo incompatibile.
 
-La proposta resta Mermaid per due fatti emersi durante la prova. I criteri non li misurano, ma per SpecCheck contano più della lettura da LLM:
+La scelta è Mermaid per due fatti emersi durante la prova. I criteri non li misurano, ma per SpecCheck contano più della lettura da LLM:
 
 - il parser di Mermaid funziona in Node, lo stesso runtime del plugin, ed estrae dal sorgente tutte le voci dell'elenco atteso: vedi [Lettura con il parser di Mermaid](#lettura-con-il-parser-di-mermaid). Il plugin può quindi ricavare gli elementi del diagramma senza LLM e passare all'LLM la struttura estratta e controllata: gli errori di lettura del sorgente, come quelli di Haiku, non sarebbero più possibili. Non è ancora stato provato con un LLM. Il parser di PlantUML invece è in Java, che andrebbe aggiunto all'installazione di SpecCheck; senza Java il diagramma dovrebbe leggerlo l'LLM;
 - GitHub mostra i diagrammi Mermaid e non quelli PlantUML: la proposta di OpenSpec può mostrare i diagrammi dei casi d'uso, come chiede la decisione VE-2026-11-17.2.
 
-Se il gruppo o il proponente preferiscono seguire i criteri fissati prima della prova, il formato diventa PlantUML: vanno riscritti lo scheletro, l'esempio e le scritture del diagramma, e la lettura senza LLM richiede Java.
+Seguendo i criteri fissati prima della prova il formato sarebbe PlantUML: andrebbero riscritti lo scheletro, l'esempio e le scritture del diagramma, e la lettura senza LLM richiederebbe Java.
 
 Conseguenze:
 
-- il modello dei casi d'uso adotta Mermaid, in attesa della conferma, con il diagramma `usecase-beta` di Mermaid 12.3.0. Fissare la versione limita il rischio della sintassi in beta. La versione è fissata in [package.json](../package.json) e va fissata anche nelle Norme di Progetto e nel repository del prodotto, prima che il plugin usi Mermaid;
+- il modello dei casi d'uso adotta Mermaid, con il diagramma `usecase-beta` di Mermaid 12.3.0. Fissare la versione limita il rischio della sintassi in beta. La versione è fissata in [package.json](../package.json) e va fissata anche nelle Norme di Progetto e nel repository del prodotto, prima che il plugin usi Mermaid;
 - il modello fissa le scritture usate nella prova: la generalizzazione va dall'attore specifico a quello generale, `Studente --|> Utente`; il punto di estensione si scrive una volta sola, in una nota sul caso d'uso esteso; la condizione dell'estensione si scrive in una nota sul caso d'uso che estende. Per il parser, l'identificativo di un sotto-caso d'uso usa il trattino basso al posto del punto: `UC1_1`;
 - nel caso d'uso d'esempio e nello scheletro resta solo il blocco Mermaid;
 - per il PoC si propone che il plugin legga il diagramma con il parser di Mermaid e dia all'LLM la struttura estratta, non il sorgente;
-- la scelta si rivede con lo studio del proponente sull'estensione dei casi d'uso (decisione VE-2026-11-17.3), per esempio se richiede note sulle relazioni, che Mermaid non ha.
+- lo studio del proponente sull'estensione dei casi d'uso, presentato il 2026-11-26, dà spunti non vincolanti (verbale esterno del 2026-11-26, punto 2) e non cambia la scelta. La scelta si rivede solo se il modello dovrà mostrare informazioni che Mermaid non ha, come le note sulle relazioni.
