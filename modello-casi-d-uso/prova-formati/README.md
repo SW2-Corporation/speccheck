@@ -72,7 +72,7 @@ Un modello locale si dichiara come provider di OpenCode in un file a parte, pass
 
 #### Modelli usati
 
-Il modello gratuito di OpenCode non è stato utilizzabile, in quanto raggiunto il limite d'uso prima dell'esecuzione effettiva dei test. Tale limite permane al 2026-11-25.
+Il modello gratuito di OpenCode non si è potuto usare: il limite d'uso era già stato raggiunto prima delle esecuzioni della prova, e lo era ancora il 2026-11-25.
 
 La prova resta quindi con tre modelli, con 5 esecuzioni per formato ciascuno:
 
@@ -150,8 +150,8 @@ Con i criteri fissati prima della prova, i dati raccolti portano a PlantUML. Il 
    - in 2 risposte il punto di estensione compare due volte, perché il sorgente lo scrive due volte: nella sezione di UC1 e nella nota sull'estensione;
    - in 1 risposta la generalizzazione è al contrario: il sorgente PlantUML la scrive da destra a sinistra, `Utente <|-- Studente`, quello Mermaid da sinistra a destra, `Studente --|> Utente`.
 
-   Con il [sorgente equivalente](#prova-con-un-sorgente-plantuml-equivalente) Gemma non fa errori, come con Mermaid. Haiku e Sonnet non ne avevano fatti nemmeno sul sorgente originale. Restano i 2 errori di Haiku su Mermaid, in una sola esecuzione, che vengono dalla sua sintassi: in `UC1 ..> : include UC2` la destinazione sta dopo l'etichetta. Il conteggio diventa 0 per PlantUML e 2 per Mermaid: con la regola base e con quella stretta vince PlantUML, con quella larga, 0 contro 1, c'è parità.
-3. **Stabilità.** Decide solo in caso di parità, cioè con la regola larga, e favorisce PlantUML: il diagramma dei casi d'uso di Mermaid è in beta e la sintassi può ancora cambiare in modo incompatibile.
+   Con il [sorgente equivalente](#prova-con-un-sorgente-plantuml-equivalente) Gemma non fa errori, come con Mermaid. Haiku e Sonnet non ne avevano fatti nemmeno sul sorgente originale. Restano i 2 errori di Haiku su Mermaid, in una sola esecuzione, che vengono dalla sua sintassi: in `UC1 ..> : include UC2` la destinazione sta dopo l'etichetta. Il conteggio diventa 0 per PlantUML e 2 per Mermaid, 0 contro 1 con la regola larga e 0 contro 2 con quella stretta: PlantUML vince con tutte e tre le regole.
+3. **Stabilità.** Conta solo in caso di parità nella lettura da LLM, e con nessuna regola c'è parità: qui non decide. Favorirebbe comunque PlantUML, perché il diagramma dei casi d'uso di Mermaid è in beta e la sintassi può ancora cambiare in modo incompatibile.
 
 La scelta è Mermaid per due fatti emersi durante la prova. I criteri non li misurano, ma per SpecCheck contano più della lettura da LLM:
 

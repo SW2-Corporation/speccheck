@@ -77,7 +77,7 @@ Ogni regola si verifica con un sì o con un no.
 
 ## Formato dei diagrammi
 
-Mermaid, con il diagramma dei casi d'uso di Mermaid 12.3.0 (parola chiave `usecase-beta`). La [prova dei formati](prova-formati/README.md) mostra che gli LLM leggono bene entrambi i formati, se il sorgente è scritto nello stesso modo: con un sorgente PlantUML equivalente a quello Mermaid, Gemma 4 12B non ha fatto errori in 5 letture, come con Mermaid. Con i criteri fissati prima della prova vincerebbe PlantUML, per i 2 errori di Haiku su Mermaid e per la sintassi stabile. Il gruppo sceglie comunque Mermaid per due requisiti del prodotto. Il parser di Mermaid funziona in Node, lo stesso runtime del plugin, ed estrae tutto il diagramma senza LLM. GitHub mostra i diagrammi Mermaid, quindi anche la proposta di OpenSpec può mostrarli, come chiede la decisione VE-2026-11-17.2. Zucchetti non ha preferenze tra i due formati e lascia la scelta al gruppo (verbale esterno del 2026-11-26, punto 4).
+Mermaid, con il diagramma dei casi d'uso di Mermaid 12.3.0 (parola chiave `usecase-beta`). La [prova dei formati](prova-formati/README.md) mostra che gli LLM leggono bene entrambi i formati, se il sorgente è scritto nello stesso modo: con un sorgente PlantUML equivalente a quello Mermaid, Gemma 4 12B non ha fatto errori in 5 letture, come con Mermaid. Con i criteri fissati prima della prova vincerebbe PlantUML, per i 2 errori di Haiku su Mermaid. Il gruppo sceglie comunque Mermaid per due requisiti del prodotto. Il parser di Mermaid funziona in Node, lo stesso runtime del plugin, ed estrae tutto il diagramma senza LLM. GitHub mostra i diagrammi Mermaid, quindi anche la proposta di OpenSpec può mostrarli, come chiede la decisione VE-2026-11-17.2. Zucchetti non ha preferenze tra i due formati e lascia la scelta al gruppo (verbale esterno del 2026-11-26, punto 4).
 
 Il diagramma dei casi d'uso di Mermaid è in beta e la sintassi può cambiare in modo incompatibile: per questo la versione è fissata.
 
@@ -93,7 +93,7 @@ Le scelte del modello, con le loro fonti:
 
 - Mermaid per i diagrammi: la scelta è del gruppo, perché Zucchetti non ha preferenze (verbale esterno del 2026-11-26, punto 4). I motivi sono nella sezione Formato dei diagrammi.
 - Casi d'uso in lingua italiana (decisione VE-2026-11-26.1).
-- Un file per caso d'uso, nella cartella `casi-d-uso/` (decisione VE-2026-11-26.1).
+- Un file per caso d'uso, nella cartella `casi-d-uso/`: la scelta è del gruppo, come consente la decisione VE-2026-11-26.1.
 - Gli spunti del proponente sull'estensione dei casi d'uso, cioè dati scambiati, grafo delle dipendenze e punti di responsabilità, non sono vincolanti (verbale esterno del 2026-11-26, punto 2): il modello non li adotta in questa versione.
 
 ## Riferimenti
