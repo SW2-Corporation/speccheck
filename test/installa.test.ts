@@ -69,7 +69,16 @@ test("RF-5: a installazione riuscita lo script mostra la versione e i comandi di
     const intestazione = righe[0] ?? "";
     assert.ok(intestazione.startsWith(`SpecCheck ${VERSIONE} installato in /`), intestazione);
     assert.ok(intestazione.endsWith(`${path.basename(progetto)}/.opencode`), intestazione);
-    assert.deepEqual(righe.slice(1), ["Comandi di SpecCheck in OpenCode: nessuno", "Skill: nessuna", "Tool: speccheck_stato"]);
+    // le skill e i comandi attesi sono quelli del repository in quel momento
+    const nomi = (cartella: string, filtro: RegExp): string[] =>
+      existsSync(path.join(RADICE, ".opencode", cartella))
+        ? readdirSync(path.join(RADICE, ".opencode", cartella)).filter((nome) => filtro.test(nome)).sort()
+        : [];
+    const comandi = nomi("commands", /^speccheck.*\.md$/).map((nome) => `/${nome.slice(0, -3)}`);
+    const skill = nomi("skills", /^speccheck/);
+    assert.equal(righe[1], `Comandi di SpecCheck in OpenCode: ${comandi.join(", ") || "nessuno"}`);
+    assert.equal(righe[2], `Skill: ${skill.join(", ") || "nessuna"}`);
+    assert.match(righe[3] ?? "", /^Tool: (.+, )?speccheck_stato(, .+)?$/);
   } finally {
     rmSync(progetto, { recursive: true, force: true });
   }
