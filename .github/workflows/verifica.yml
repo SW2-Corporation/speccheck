@@ -9,12 +9,38 @@ jobs:
   verifica:
     runs-on: ubuntu-latest
     steps:
+      # tutta la storia: serve al controllo dei commit della pull request
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
           cache: npm
+
+      # Le Norme di Progetto fissano le voci della radice del repository del prodotto
+      - name: Struttura del repository
+        run: |
+          ammesse=".gitattributes .github .gitignore .npmrc .opencode LICENSE README.md esempi package-lock.json package.json src test tsconfig.json"
+          estranee=$(git ls-files | cut -d/ -f1 | sort -u | grep -vxF -f <(tr ' ' '\n' <<< "$ammesse") || true)
+          if [ -n "$estranee" ]; then
+            echo "Voci non previste dalle Norme di Progetto nella radice del repository:"
+            echo "$estranee"
+            exit 1
+          fi
+
+      # Ogni commit porta solo l'identità git del membro: nessuna riga di trailer
+      - name: Commit della pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          trovati=$(git log --format='%h %(trailers:only,unfold,separator=%x20)' \
+            "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" | awk 'NF > 1')
+          if [ -n "$trovati" ]; then
+            echo "Commit con righe di trailer:"
+            echo "$trovati"
+            exit 1
+          fi
 
       # allowScripts in package.json permette il postinstall di @opencode/cli, che copia il binario
       - name: Installazione
@@ -27,5 +53,25 @@ jobs:
           echo "atteso: $atteso, trovato: $trovato"
           test "$trovato" = "$atteso"
 
-      - name: Tipi e test
+      - name: Tipi, test e copertura
         run: npm run verifica
+
+      # OpenCode carica il plugin da questo file: deve importarsi con Node.js
+      - name: Caricamento del plugin
+        run: |
+          node --input-type=module -e '
+            const { default: plugin } = await import("./.opencode/plugins/speccheck/index.ts");
+            if (plugin?.id !== "speccheck") throw new Error("punto di ingresso senza il plugin speccheck");
+            console.log("plugin caricato:", plugin.id);
+          '
+
+      - name: Progetti di prova di OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          openspec="$GITHUB_WORKSPACE/node_modules/.bin/openspec"
+          for progetto in esempi/*/; do
+            [ -d "$progetto/openspec" ] || continue
+            echo "== $progetto"
+            (cd "$progetto" && "$openspec" validate --all --strict --no-interactive)
+          done
