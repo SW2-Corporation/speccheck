@@ -67,6 +67,28 @@ OpenSpec invia a PostHog statistiche d'uso anonime, legate a un identificativo c
 - bash e zsh: `export OPENSPEC_TELEMETRY=0` nel file di avvio della shell;
 - Windows (PowerShell): `[Environment]::SetEnvironmentVariable("OPENSPEC_TELEMETRY", "0", "User")`, poi si riapre il terminale.
 
+## Configurazione della verifica
+
+Il progetto verificato dice a SpecCheck dove si trovano i suoi ingressi con il file `speccheck.json` nella propria radice. Per ciascuno dei tre tipi di ingresso ci sono uno o più percorsi da leggere e, se servono, i percorsi da escludere:
+
+```json
+{
+  "casiDUso": { "percorsi": ["casi-d-uso"] },
+  "openspec": { "percorsi": ["openspec"] },
+  "codice": { "percorsi": ["src", "test"], "escludi": ["src/generato"] }
+}
+```
+
+- `casiDUso`: i file dei casi d'uso, con diagramma e testo.
+- `openspec`: le specifiche e i change di OpenSpec.
+- `codice`: il codice TypeScript con i suoi test.
+- `percorsi`: obbligatorio, almeno un file o una cartella; le cartelle si leggono con tutte le sottocartelle.
+- `escludi`: facoltativo; un file o una cartella esclusi non si leggono, anche se stanno sotto un percorso da leggere.
+
+I percorsi sono relativi alla radice del progetto, con `/` o `\`; non possono essere assoluti né uscire dal progetto (`..`). Chiavi diverse da queste rendono la configurazione non valida, con il motivo.
+
+Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non legge altri file del progetto.
+
 ## Struttura
 
 ```
