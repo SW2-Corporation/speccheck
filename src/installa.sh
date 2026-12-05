@@ -33,6 +33,11 @@ for vecchio in "$DESTINAZIONE"/skills/speccheck* "$DESTINAZIONE"/commands/specch
 # Logica e plugin: OpenCode carica .opencode/plugins/<id>/index.ts, che rimanda alla logica copiata.
 mkdir -p "$DESTINAZIONE/speccheck" "$DESTINAZIONE/plugins/speccheck"
 cp "$SORGENTE"/src/*.ts "$DESTINAZIONE/speccheck/"
+# Dipendenze a runtime (decisione 03): solo quelle di "dependencies", senza script dei pacchetti.
+cp "$SORGENTE/package.json" "$SORGENTE/package-lock.json" "$DESTINAZIONE/speccheck/"
+# L'uscita di npm va sull'errore standard, così il riepilogo finale resta in testa all'uscita (RF-5).
+(cd "$DESTINAZIONE/speccheck" && npm ci --omit=dev --ignore-scripts >&2)
+printf 'node_modules/\n' >"$DESTINAZIONE/speccheck/.gitignore"
 cat >"$DESTINAZIONE/plugins/speccheck/index.ts" <<'FINE'
 // Scritto dallo script di installazione di SpecCheck: rimanda alla logica in .opencode/speccheck/.
 export { default } from "../../speccheck/plugin.ts";
