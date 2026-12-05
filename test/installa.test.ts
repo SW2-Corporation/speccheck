@@ -90,6 +90,7 @@ test("RF-1, RF-5: lo script installa ed elenca le skill e i comandi di SpecCheck
   try {
     cpSync(SCRIPT, path.join(sorgente, "src", "installa.sh"));
     scrivi(sorgente, "package.json", '{\n  "name": "speccheck",\n  "version": "9.9.9"\n}\n');
+    scrivi(sorgente, "package-lock.json", '{"name":"speccheck","version":"9.9.9","lockfileVersion":3,"requires":true,"packages":{"":{"name":"speccheck","version":"9.9.9"}}}\n');
     scrivi(sorgente, "src/finto.ts", 'export const strumento = { name: "speccheck_finto" };\n');
     scrivi(sorgente, ".opencode/skills/speccheck-prova/SKILL.md", "skill di SpecCheck\n");
     scrivi(sorgente, ".opencode/skills/altra/SKILL.md", "skill di un altro\n");
