@@ -298,3 +298,10 @@ test("RF-132 un proposal.md senza la sezione dei casi d'uso dà l'avviso «chang
   assert.deepEqual(letto.change.casiUso, []);
   assert.deepEqual(letto.errori, []);
 });
+
+test("RF-129 un titolo di livello 4 nella sezione dei casi d'uso non è un caso d'uso né un errore di lettura", () => {
+  const testo = ["# Prestiti", "", "## Casi d'uso", "", "### UC1 Prestito", "", "#### Note sul prestito", "", "### UC2 Restituzione", ""].join("\n");
+  const letto = leggiChange("prestiti", { file: "p.md", testo }, { file: "d.md", testo: "" });
+  assert.deepEqual(letto.change.casiUso, ["UC1", "UC2"]);
+  assert.deepEqual(letto.errori, []);
+});
