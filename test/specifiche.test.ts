@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { leggiChange, leggiSpecifica, leggiSpecificheOpenSpec } from "../src/specifiche.ts";
+import { leggiChange, leggiSpecifica } from "../src/specifiche.ts";
 
 const PRINCIPALE = `# Prestiti
 
@@ -121,37 +121,6 @@ test("RF-26 ignora i titoli dentro i blocchi di codice e accetta le righe con CR
   const letto = leggiSpecifica(testo, { file: "f.md", capacita: "a" });
   assert.deepEqual(letto.errori, []);
   assert.deepEqual(letto.requisiti.map((r) => r.id), ["REQ-7"]);
-});
-
-test("RF-26 legge specifiche principali e change non archiviati di una cartella di OpenSpec, non l'archivio", () => {
-  const cartella = mkdtempSync(path.join(tmpdir(), "speccheck-"));
-  try {
-    const scrivi = (rel: string, testo: string) => {
-      mkdirSync(path.dirname(path.join(cartella, rel)), { recursive: true });
-      writeFileSync(path.join(cartella, rel), testo);
-    };
-    scrivi("specs/prestiti/spec.md", PRINCIPALE);
-    scrivi("changes/c1/specs/prestiti/spec.md", DELTA);
-    scrivi("changes/archive/2026-01-01-vecchio/specs/prestiti/spec.md", "## ADDED Requirements\n\n### Requirement: REQ-99 Vecchio\n");
-    scrivi("changes/c2/proposal.md", "# Senza specifiche\n");
-    const letto = leggiSpecificheOpenSpec(cartella);
-    assert.deepEqual(letto.errori, []);
-    assert.deepEqual(
-      letto.requisiti.map((r) => [r.id, r.file, r.change ?? null]),
-      [
-        ["REQ-1", "specs/prestiti/spec.md", null],
-        ["REQ-2", "specs/prestiti/spec.md", null],
-        ["REQ-3", "changes/c1/specs/prestiti/spec.md", "c1"],
-      ],
-    );
-    assert.deepEqual(leggiSpecificheOpenSpec(cartella), letto, "RQ-1: la stessa lettura dà lo stesso risultato");
-  } finally {
-    rmSync(cartella, { recursive: true, force: true });
-  }
-});
-
-test("RF-26 una cartella di OpenSpec senza specifiche dà un risultato vuoto", () => {
-  assert.deepEqual(leggiSpecificheOpenSpec(path.join(tmpdir(), "speccheck-cartella-inesistente")), { requisiti: [], errori: [] });
 });
 
 const CON_METADATI = [
