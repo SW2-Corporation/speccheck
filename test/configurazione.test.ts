@@ -107,6 +107,7 @@ test("RF-17 una configurazione non valida dà un errore con il motivo", () => {
     [JSON.stringify({ ...CONFIGURAZIONE, openspec: { escludi: [] } }), "«openspec.percorsi» manca"],
     [JSON.stringify({ ...CONFIGURAZIONE, openspec: { percorsi: [] } }), "«openspec.percorsi» è vuoto"],
     [JSON.stringify({ ...CONFIGURAZIONE, openspec: { percorsi: "openspec" } }), "deve essere un elenco di percorsi"],
+    [JSON.stringify({ ...CONFIGURAZIONE, openspec: { percorsi: ["openspec", "altro"] } }), "«openspec.percorsi» deve avere un solo percorso"],
     [JSON.stringify({ ...CONFIGURAZIONE, openspec: { percorsi: ["openspec"], altro: 1 } }), "chiave sconosciuta «openspec.altro»"],
     [JSON.stringify({ ...CONFIGURAZIONE, codice: { percorsi: ["/src"] } }), "«/src» non è un percorso relativo"],
     [JSON.stringify({ ...CONFIGURAZIONE, codice: { percorsi: ["C:\\src"] } }), "non è un percorso relativo"],

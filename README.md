@@ -80,7 +80,7 @@ Il progetto verificato dice a SpecCheck dove si trovano i suoi ingressi con il f
 ```
 
 - `casiDUso`: i file dei casi d'uso, con diagramma e testo.
-- `openspec`: le specifiche e i change di OpenSpec.
+- `openspec`: la cartella di OpenSpec, con le specifiche e i change; un solo percorso.
 - `codice`: il codice TypeScript con i suoi test.
 - `percorsi`: obbligatorio, almeno un file o una cartella; le cartelle si leggono con tutte le sottocartelle.
 - `escludi`: facoltativo; un file o una cartella esclusi non si leggono, anche se stanno sotto un percorso da leggere.
