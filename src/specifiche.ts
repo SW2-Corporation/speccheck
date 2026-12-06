@@ -1,5 +1,6 @@
-// Lettura dei requisiti dalle specifiche di OpenSpec: specifiche principali e specifiche delta dei change non archiviati.
-// Il nome di un requisito comincia con il suo identificativo; la descrizione può dichiarare casi d'uso e tipo.
+// Lettura delle specifiche di OpenSpec (progettazione speccheck#12, decisione 01): requisiti delle specifiche principali
+// e delta dei change non archiviati, `proposal.md` e `design.md` dei change. Il nome di un requisito comincia con il suo
+// identificativo; la descrizione può dichiarare casi d'uso e tipo, solo in italiano.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -10,12 +11,15 @@ export type TipoRequisito = "funzionale" | "qualità" | "prestazionale" | "vinco
 export interface Requisito {
   readonly id: string;
   readonly nome: string;
-  /** Descrizione prima del primo scenario, senza le righe dei casi d'uso e del tipo. */
+  /**
+   * Righe prima del primo titolo, come in OpenSpec 2.1.1: senza righe vuote, blocchi di codice, righe `**…**:` e righe
+   * dei casi d'uso e del tipo.
+   */
   readonly testo: string;
-  /** Nomi degli scenari `#### Scenario:`. */
+  /** Nomi degli scenari `#### Scenario:` che hanno un contenuto. */
   readonly scenari: readonly string[];
-  /** Assente se la descrizione non lo dichiara. */
-  readonly tipo?: TipoRequisito;
+  /** `funzionale` se la descrizione non lo dichiara. */
+  readonly tipo: TipoRequisito;
   readonly casiUso: readonly string[];
   readonly capacita: string;
   /** Nome del change, solo per le specifiche delta. */
@@ -43,16 +47,7 @@ export interface Contesto {
   readonly change?: string;
 }
 
-const TIPI: Readonly<Record<string, TipoRequisito>> = {
-  funzionale: "funzionale",
-  functional: "funzionale",
-  qualità: "qualità",
-  quality: "qualità",
-  prestazionale: "prestazionale",
-  performance: "prestazionale",
-  vincolo: "vincolo",
-  constraint: "vincolo",
-};
+const TIPI: readonly TipoRequisito[] = ["funzionale", "qualità", "prestazionale", "vincolo"];
 
 const TITOLO = /^(#{1,6})\s+(.*?)\s*$/;
 const REQUISITO = /^Requirement:\s*(.*)$/;
@@ -62,6 +57,9 @@ const ID_CASO = /^[A-Z]+\d+(?:\.\d+)*$/;
 const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
 const RIGA_TIPO = /^tipo\s*:\s*(.*)$/i;
 const SEZIONE_DELTA = /^(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements$/i;
+const RECINTO = /^\s*(```|~~~)/;
+const METADATO = /^\*\*[^*]+\*\*:/;
+const SEZIONE_CASI = /^casi d['’]uso$/i;
 
 interface Titolo {
   readonly livello: number;
@@ -74,7 +72,7 @@ function titoli(righe: readonly string[]): Titolo[] {
   const trovati: Titolo[] = [];
   let inCodice = false;
   righe.forEach((riga, indice) => {
-    if (/^\s*(```|~~~)/.test(riga)) inCodice = !inCodice;
+    if (RECINTO.test(riga)) inCodice = !inCodice;
     const titolo = inCodice ? null : TITOLO.exec(riga);
     if (titolo) trovati.push({ livello: titolo[1]!.length, testo: titolo[2]!, indice });
   });
@@ -110,34 +108,53 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
     }
     const successivo = tutti.slice(posizione + 1).find((t) => t.livello <= 3);
     const fine = successivo?.indice ?? righe.length;
-    const scenari = tutti.filter((t) => t.indice > titolo.indice && t.indice < fine && t.livello === 4);
-    const inizioScenari = scenari[0]?.indice ?? fine;
+    const fineTesto = tutti[posizione + 1]?.indice ?? righe.length;
+    const scenari = tutti.filter(
+      (t, i) => t.indice > titolo.indice && t.indice < fine && t.livello === 4 &&
+        righe.slice(t.indice + 1, tutti[i + 1]?.indice ?? righe.length).some((r) => r.trim() !== ""),
+    );
 
     const descrizione: string[] = [];
     let casiUso: string[] = [];
-    let tipo: TipoRequisito | undefined;
-    for (let i = titolo.indice + 1; i < inizioScenari; i++) {
+    let tipo: TipoRequisito = "funzionale";
+    let valido = true;
+    let inCodice = false;
+    for (let i = titolo.indice + 1; i < fineTesto; i++) {
       const riga = righe[i]!.trim();
+      if (RECINTO.test(riga)) {
+        inCodice = !inCodice;
+        continue;
+      }
+      if (inCodice || riga === "" || METADATO.test(riga)) continue;
       const casi = RIGA_CASI.exec(riga);
       const tipoRiga = RIGA_TIPO.exec(riga);
       if (casi) {
-        const dichiarati = casi[1]!.split(",").map((id) => id.trim()).filter((id) => id !== "");
-        for (const id of dichiarati.filter((id) => !ID_CASO.test(id))) errore(i, `identificativo di caso d'uso non valido: «${id}»`);
-        casiUso = dichiarati.filter((id) => ID_CASO.test(id));
+        casiUso = casi[1]!.split(",").map((id) => id.trim()).filter((id) => id !== "");
+        for (const id of casiUso.filter((id) => !ID_CASO.test(id))) {
+          errore(i, `identificativo di caso d'uso non valido: «${id}»`);
+          valido = false;
+        }
       } else if (tipoRiga) {
         const valore = tipoRiga[1]!.trim();
-        tipo = TIPI[valore.toLowerCase()];
-        if (tipo === undefined) errore(i, `tipo di requisito sconosciuto: «${valore}»`);
+        const trovato = TIPI.find((nome) => nome === valore.toLowerCase());
+        if (trovato === undefined) {
+          errore(i, `tipo di requisito sconosciuto: «${valore}»`);
+          valido = false;
+        } else {
+          tipo = trovato;
+        }
       } else {
-        descrizione.push(righe[i]!);
+        descrizione.push(riga);
       }
     }
+    // decisione 01: una dichiarazione non valida esclude il requisito; l'errore di lettura resta tra gli avvisi
+    if (!valido) return;
     requisiti.push({
       id: identificato[1]!,
       nome: (identificato[2] ?? "").trim(),
-      testo: descrizione.join("\n").trim(),
+      testo: descrizione.join("\n"),
       scenari: scenari.map((t) => SCENARIO.exec(t.testo)?.[1]?.trim() ?? t.testo),
-      ...(tipo === undefined ? {} : { tipo }),
+      tipo,
       casiUso,
       capacita: contesto.capacita,
       ...(contesto.change === undefined ? {} : { change: contesto.change }),
@@ -186,5 +203,61 @@ export function leggiSpecificheOpenSpec(cartella: string): SpecificheLette {
   return {
     requisiti: parti.flatMap((parte) => parte.requisiti),
     errori: parti.flatMap((parte) => parte.errori),
+  };
+}
+
+/** Testo e percorso di un file, relativo alla radice del progetto verificato e con la barra in avanti. */
+export interface Documento {
+  readonly file: string;
+  readonly testo: string;
+}
+
+/** Avviso della lettura, che non è un errore: per esempio un change senza casi d'uso (RF-132). */
+export interface Avviso {
+  readonly change: string;
+  readonly motivo: string;
+}
+
+export interface ChangeLetto {
+  readonly change: string;
+  readonly proposal: Documento;
+  readonly design: Documento;
+  /** Identificativi dei casi d'uso della sezione `## Casi d'uso` di `proposal.md`, nell'ordine e senza ripetizioni. */
+  readonly casiUso: readonly string[];
+}
+
+export interface LetturaChange {
+  readonly change: ChangeLetto;
+  readonly errori: readonly ErroreLettura[];
+  readonly avvisi: readonly Avviso[];
+}
+
+/**
+ * Legge `proposal.md` e `design.md` di un change, interi, e ricava i casi d'uso della sezione `## Casi d'uso` di
+ * `proposal.md`: una sottosezione `###` per caso d'uso, con il titolo che comincia con l'identificativo (RF-129, RV-33).
+ * Senza la sezione il risultato ha l'avviso «change senza casi d'uso» (RF-132). Non legge il disco.
+ */
+export function leggiChange(change: string, proposal: Documento, design: Documento): LetturaChange {
+  const righe = proposal.testo.replace(/\r\n/g, "\n").split("\n");
+  const tutti = titoli(righe);
+  const errori: ErroreLettura[] = [];
+  const casiUso: string[] = [];
+  const inizio = tutti.findIndex((t) => t.livello === 2 && SEZIONE_CASI.test(t.testo));
+  if (inizio >= 0) {
+    for (const titolo of tutti.slice(inizio + 1)) {
+      if (titolo.livello <= 2) break;
+      if (titolo.livello !== 3) continue;
+      const id = titolo.testo.split(/\s+/)[0]!;
+      if (!ID_CASO.test(id)) {
+        errori.push({ file: proposal.file, riga: titolo.indice + 1, motivo: `il titolo non comincia con l'identificativo di un caso d'uso: «${titolo.testo}»` });
+      } else if (!casiUso.includes(id)) {
+        casiUso.push(id);
+      }
+    }
+  }
+  return {
+    change: { change, proposal, design, casiUso },
+    errori,
+    avvisi: inizio >= 0 ? [] : [{ change, motivo: "change senza casi d'uso" }],
   };
 }
