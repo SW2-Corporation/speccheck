@@ -1,0 +1,112 @@
+// Discrepanze degli ingressi (RF-31–RF-34): le calcola la lettura degli ingressi dopo aver letto tutti i file.
+// Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
+
+import type { Requisito } from "./specifiche.ts";
+
+export type TipoDiscrepanza =
+  | "identificativo duplicato"
+  | "caso d'uso senza testo"
+  | "testo di un caso d'uso assente dai diagrammi"
+  | "caso d'uso dichiarato inesistente";
+
+export interface Posizione {
+  readonly file: string;
+  readonly riga: number;
+}
+
+/** Un caso d'uso trovato in un diagramma, oppure una sezione di testo di un caso d'uso. */
+export interface Occorrenza extends Posizione {
+  readonly id: string;
+}
+
+export interface IngressiLetti {
+  /** Casi d'uso dei diagrammi: lo stesso identificativo può comparire in più diagrammi. */
+  readonly casiNeiDiagrammi: readonly Occorrenza[];
+  /** Sezioni di testo dei casi d'uso, una per sezione. */
+  readonly sezioniDiTesto: readonly Occorrenza[];
+  readonly requisiti: readonly Requisito[];
+}
+
+export interface DiscrepanzaIngressi {
+  readonly tipo: TipoDiscrepanza;
+  /** Per RF-34 il requisito e poi il caso d'uso inesistente; per gli altri tipi un solo identificativo. */
+  readonly identificativi: readonly string[];
+  readonly posizioni: readonly Posizione[];
+}
+
+const ORDINE_TIPI: readonly TipoDiscrepanza[] = [
+  "identificativo duplicato",
+  "caso d'uso senza testo",
+  "testo di un caso d'uso assente dai diagrammi",
+  "caso d'uso dichiarato inesistente",
+];
+
+/** Confronto per codice dei caratteri, come la lettura dei file, così il risultato è sempre lo stesso (RQ-1). */
+function confronta(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function confrontaPosizioni(a: Posizione, b: Posizione): number {
+  return confronta(a.file, b.file) || a.riga - b.riga;
+}
+
+function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): Map<string, T[]> {
+  const gruppi = new Map<string, T[]>();
+  for (const elemento of elementi) {
+    const k = chiave(elemento);
+    const gruppo = gruppi.get(k);
+    if (gruppo) gruppo.push(elemento);
+    else gruppi.set(k, [elemento]);
+  }
+  return gruppi;
+}
+
+function posizioni(elementi: readonly Posizione[]): Posizione[] {
+  return elementi.map(({ file, riga }) => ({ file, riga })).sort(confrontaPosizioni);
+}
+
+/** Calcola le discrepanze degli ingressi in un ordine che non dipende dall'ordine degli ingressi (RQ-1). */
+export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): DiscrepanzaIngressi[] {
+  const discrepanze: DiscrepanzaIngressi[] = [];
+  const duplicato = (id: string, trovati: readonly Posizione[]) =>
+    discrepanze.push({ tipo: "identificativo duplicato", identificativi: [id], posizioni: posizioni(trovati) });
+
+  // RF-31: due sezioni di testo con lo stesso caso d'uso; nei diagrammi lo stesso identificativo si unisce (A3)
+  for (const [id, sezioni] of raggruppa(ingressi.sezioniDiTesto, (s) => s.id)) {
+    if (sezioni.length > 1) duplicato(id, sezioni);
+  }
+  // RF-31: due requisiti delle specifiche principali, o dello stesso change
+  for (const requisiti of raggruppa(ingressi.requisiti, (r) => JSON.stringify([r.change ?? null, r.id])).values()) {
+    if (requisiti.length > 1) duplicato(requisiti[0]!.id, requisiti);
+  }
+
+  const diagrammi = raggruppa(ingressi.casiNeiDiagrammi, (c) => c.id);
+  const testi = raggruppa(ingressi.sezioniDiTesto, (s) => s.id);
+  // RF-32 e RF-33
+  for (const [id, occorrenze] of diagrammi) {
+    if (!testi.has(id)) discrepanze.push({ tipo: "caso d'uso senza testo", identificativi: [id], posizioni: posizioni(occorrenze) });
+  }
+  for (const [id, sezioni] of testi) {
+    if (!diagrammi.has(id)) {
+      discrepanze.push({ tipo: "testo di un caso d'uso assente dai diagrammi", identificativi: [id], posizioni: posizioni(sezioni) });
+    }
+  }
+  // RF-34: un caso d'uso esiste se compare in un diagramma o ha una sezione di testo
+  for (const requisito of ingressi.requisiti) {
+    for (const caso of new Set(requisito.casiUso)) {
+      if (diagrammi.has(caso) || testi.has(caso)) continue;
+      discrepanze.push({
+        tipo: "caso d'uso dichiarato inesistente",
+        identificativi: [requisito.id, caso],
+        posizioni: [{ file: requisito.file, riga: requisito.riga }],
+      });
+    }
+  }
+
+  return discrepanze.sort(
+    (a, b) =>
+      ORDINE_TIPI.indexOf(a.tipo) - ORDINE_TIPI.indexOf(b.tipo) ||
+      confrontaPosizioni(a.posizioni[0]!, b.posizioni[0]!) ||
+      confronta(a.identificativi.join(" "), b.identificativi.join(" ")),
+  );
+}
