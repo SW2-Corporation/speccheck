@@ -101,7 +101,8 @@ export async function leggiVerifiche(progetto: string): Promise<VerificaRegistra
       // file illeggibile: non ferma la lettura delle altre verifiche
     }
   }
-  return verifiche.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
+  // per istante e non per testo: «…00Z» viene prima di «…00.500Z», anche se come stringa viene dopo
+  return verifiche.sort((a, b) => Date.parse(a.data) - Date.parse(b.data));
 }
 
 /**
