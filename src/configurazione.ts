@@ -76,6 +76,10 @@ function leggiIngresso(tipo: TipoDiIngresso, valore: unknown, errori: string[]):
   }
   if (valore.percorsi === undefined) errori.push(`«${tipo}.percorsi» manca`);
   if (Array.isArray(valore.percorsi) && valore.percorsi.length === 0) errori.push(`«${tipo}.percorsi» è vuoto`);
+  // OpenSpec ha una sola cartella, con specifiche e change (decisione 02 della progettazione)
+  if (tipo === "openspec" && Array.isArray(valore.percorsi) && valore.percorsi.length > 1) {
+    errori.push(`«openspec.percorsi» deve avere un solo percorso: la cartella di OpenSpec`);
+  }
   return {
     percorsi: leggiPercorsi(`${tipo}.percorsi`, valore.percorsi, errori),
     escludi: leggiPercorsi(`${tipo}.escludi`, valore.escludi, errori),
