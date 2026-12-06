@@ -2,9 +2,6 @@
 // e delta dei change non archiviati, `proposal.md` e `design.md` dei change. Il nome di un requisito comincia con il suo
 // identificativo; la descrizione può dichiarare casi d'uso e tipo, solo in italiano.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-
 export type TipoRequisito = "funzionale" | "qualità" | "prestazionale" | "vincolo";
 
 /** Requisito letto da un blocco `### Requirement:`. */
@@ -24,7 +21,7 @@ export interface Requisito {
   readonly capacita: string;
   /** Nome del change, solo per le specifiche delta. */
   readonly change?: string;
-  /** Percorso relativo alla cartella di OpenSpec, con la barra in avanti. */
+  /** Percorso relativo alla radice del progetto verificato, con la barra in avanti. */
   readonly file: string;
   readonly riga: number;
 }
@@ -163,47 +160,6 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
     });
   });
   return { requisiti, errori };
-}
-
-/** Sottocartelle in ordine di codice dei caratteri, così la lettura è sempre la stessa (RQ-1). */
-function sottocartelle(cartella: string): string[] {
-  if (!existsSync(cartella)) return [];
-  return readdirSync(cartella, { withFileTypes: true })
-    .filter((voce) => voce.isDirectory())
-    .map((voce) => voce.name)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-}
-
-/** Specifiche di una cartella `specs/`: un file `spec.md` per capacità. */
-function leggiCartellaSpecs(radice: string, specs: string, change?: string): SpecificheLette {
-  const requisiti: Requisito[] = [];
-  const errori: ErroreLettura[] = [];
-  for (const capacita of sottocartelle(specs)) {
-    const assoluto = path.join(specs, capacita, "spec.md");
-    if (!existsSync(assoluto)) continue;
-    const file = path.relative(radice, assoluto).split(path.sep).join("/");
-    const letto = leggiSpecifica(readFileSync(assoluto, "utf8"), { file, capacita, ...(change === undefined ? {} : { change }) });
-    requisiti.push(...letto.requisiti);
-    errori.push(...letto.errori);
-  }
-  return { requisiti, errori };
-}
-
-/**
- * Legge i requisiti di una cartella di OpenSpec: prima le specifiche principali (`specs/`), poi le specifiche delta dei
- * change non archiviati (`changes/<change>/specs/`), in ordine di nome. `changes/archive` non si legge.
- */
-export function leggiSpecificheOpenSpec(cartella: string): SpecificheLette {
-  const parti = [
-    leggiCartellaSpecs(cartella, path.join(cartella, "specs")),
-    ...sottocartelle(path.join(cartella, "changes"))
-      .filter((nome) => nome !== "archive")
-      .map((nome) => leggiCartellaSpecs(cartella, path.join(cartella, "changes", nome, "specs"), nome)),
-  ];
-  return {
-    requisiti: parti.flatMap((parte) => parte.requisiti),
-    errori: parti.flatMap((parte) => parte.errori),
-  };
 }
 
 /** Testo e percorso di un file, relativo alla radice del progetto verificato e con la barra in avanti. */
