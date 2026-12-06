@@ -183,6 +183,41 @@ test(
   },
 );
 
+test("RQ-1 gli errori dello stesso file seguono l'ordine di riga e poi di motivo", async () => {
+  const file = "casi-d-uso/UC1-prestito.md";
+  const errori = [
+    { file, riga: 5, motivo: "riga del diagramma non valida" },
+    { file, riga: 5, motivo: "attore senza nome" },
+    { file, riga: 2, motivo: "titolo non valido" },
+  ];
+  await conProgetto(PROGETTO, async (radice) => {
+    const ingressi = await letti(radice, lettore([], errori));
+    assert.deepEqual(
+      ingressi.errori.map((e) => [e.riga, e.motivo]),
+      [
+        [2, "titolo non valido"],
+        [5, "attore senza nome"],
+        [5, "riga del diagramma non valida"],
+      ],
+    );
+  });
+});
+
+test(
+  "RF-30 un proposal.md che non si legge è un errore di lettura e il change non si legge",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
+  async () => {
+    await conProgetto(PROGETTO, async (radice) => {
+      chmodSync(path.join(radice, "openspec/changes/restituzione/proposal.md"), 0o000);
+      const ingressi = await letti(radice);
+      assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/changes/restituzione/proposal.md"]);
+      assert.match(ingressi.errori[0]!.motivo, /non si legge/);
+      assert.deepEqual(ingressi.change, []);
+      assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
+    });
+  },
+);
+
 test("RF-34 le discrepanze si calcolano dopo aver letto casi d'uso e specifiche", async () => {
   await conProgetto(PROGETTO, async (radice) => {
     const ingressi = await letti(radice);
