@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { leggiSpecifica, leggiSpecificheOpenSpec } from "../src/specifiche.ts";
+import { fileURLToPath } from "node:url";
+import { leggiChange, leggiSpecifica, leggiSpecificheOpenSpec } from "../src/specifiche.ts";
 
 const PRINCIPALE = `# Prestiti
 
@@ -27,7 +29,7 @@ Tipo: funzionale
 
 ### Requirement: REQ-2 Tempo di risposta
 Il sistema SHALL rispondere entro 2 secondi.
-Tipo: performance
+Tipo: prestazionale
 
 #### Scenario: Ricerca
 - **WHEN** il bibliotecario cerca un libro
@@ -68,13 +70,19 @@ test("RF-26 legge identificativo, nome, testo, scenari, tipo e casi d'uso dalle 
   });
 });
 
-test("RV-12 accetta i tipi in inglese e lascia senza tipo e senza casi d'uso un requisito che non li dichiara", () => {
+test("RV-12 senza la riga del tipo il requisito è funzionale, senza la riga dei casi d'uso non ne dichiara", () => {
   const letto = leggiSpecifica(PRINCIPALE, { file: "spec.md", capacita: "prestiti" });
   assert.equal(letto.requisiti[1]?.tipo, "prestazionale");
   assert.deepEqual(letto.requisiti[1]?.casiUso, []);
   const senza = leggiSpecifica("## Requirements\n\n### Requirement: REQ-9 Nome\nTesto.\n", { file: "spec.md", capacita: "c" });
-  assert.equal(senza.requisiti[0]?.tipo, undefined);
+  assert.equal(senza.requisiti[0]?.tipo, "funzionale");
   assert.deepEqual(senza.requisiti[0]?.scenari, []);
+});
+
+test("RV-15 le dichiarazioni si leggono in italiano: un tipo in inglese è un errore di lettura ed esclude il requisito", () => {
+  const letto = leggiSpecifica("## Requirements\n\n### Requirement: REQ-8 Nome\nTesto.\nTipo: performance\n", { file: "f.md", capacita: "a" });
+  assert.deepEqual(letto.errori, [{ file: "f.md", riga: 5, motivo: "tipo di requisito sconosciuto: «performance»" }]);
+  assert.deepEqual(letto.requisiti, []);
 });
 
 test("RF-26 legge dalle specifiche delta i requisiti ADDED e MODIFIED con il nome del change, non quelli REMOVED", () => {
@@ -96,13 +104,13 @@ test("RV-12 un nome senza identificativo è un errore di lettura con file e riga
 });
 
 test("RF-30 tipo sconosciuto, caso d'uso non valido e requisito delta fuori sezione sono errori di lettura con la riga", () => {
-  const testo = "## Requirements\n\n### Requirement: REQ-5 Nome\nTipo: sicurezza\nCasi d'uso: UC1, caso uno\n";
+  const testo = "## Requirements\n\n### Requirement: REQ-5 Nome\nTipo: sicurezza\nCasi d'uso: UC1, caso uno\n\n### Requirement: REQ-6 Valido\nTesto.\n";
   const letto = leggiSpecifica(testo, { file: "f.md", capacita: "a" });
   assert.deepEqual(letto.errori.map((e) => [e.riga, e.motivo]), [
     [4, "tipo di requisito sconosciuto: «sicurezza»"],
     [5, "identificativo di caso d'uso non valido: «caso uno»"],
   ]);
-  assert.deepEqual(letto.requisiti[0]?.casiUso, ["UC1"]);
+  assert.deepEqual(letto.requisiti.map((r) => r.id), ["REQ-6"], "una dichiarazione non valida esclude il requisito");
   const fuori = leggiSpecifica("## Altro\n\n### Requirement: REQ-6 Nome\n", { file: "d.md", capacita: "a", change: "c" });
   assert.deepEqual(fuori.errori.map((e) => e.riga), [3]);
   assert.deepEqual(fuori.requisiti, []);
@@ -144,4 +152,117 @@ test("RF-26 legge specifiche principali e change non archiviati di una cartella 
 
 test("RF-26 una cartella di OpenSpec senza specifiche dà un risultato vuoto", () => {
   assert.deepEqual(leggiSpecificheOpenSpec(path.join(tmpdir(), "speccheck-cartella-inesistente")), { requisiti: [], errori: [] });
+});
+
+const CON_METADATI = [
+  "## Requirements",
+  "",
+  "### Requirement: REQ-1 Prestito di un libro",
+  "",
+  "SHALL: Il sistema registra il prestito di un libro disponibile.",
+  "",
+  "Casi d'uso: UC1, UC1.2",
+  "Tipo: funzionale",
+  "**Priorità**: obbligatorio",
+  "",
+  "```",
+  "blocco di codice",
+  "```",
+  "Seconda riga del testo.",
+  "",
+  "#### Scenario: Prestito di un libro",
+  "",
+  "- **WHEN** il bibliotecario registra il prestito",
+  "- **THEN** il libro risulta in prestito",
+  "",
+  "#### Scenario: Senza contenuto",
+  "",
+  "### Requirement: REQ-2 Restituzione",
+  "SHALL: Il sistema registra la restituzione.",
+  "",
+  "#### Scenario: Restituzione",
+  "- **WHEN** il bibliotecario registra la restituzione",
+  "- **THEN** il libro torna disponibile",
+  "",
+].join("\n");
+
+test("RF-26 il testo non ha righe vuote, blocchi di codice, righe **…**: e dichiarazioni; contano gli scenari con un contenuto", () => {
+  const letto = leggiSpecifica(CON_METADATI, { file: "f.md", capacita: "prestiti" });
+  assert.deepEqual(letto.errori, []);
+  assert.equal(letto.requisiti[0]?.testo, "SHALL: Il sistema registra il prestito di un libro disponibile.\nSeconda riga del testo.");
+  assert.deepEqual(letto.requisiti[0]?.scenari, ["Prestito di un libro"]);
+  assert.deepEqual(letto.requisiti[0]?.casiUso, ["UC1", "UC1.2"]);
+});
+
+test("RF-26 testo e scenari coincidono con quelli di openspec show --json della CLI di OpenSpec 2.1.1", () => {
+  const cartella = mkdtempSync(path.join(tmpdir(), "speccheck-openspec-"));
+  try {
+    mkdirSync(path.join(cartella, "openspec", "specs", "prestiti"), { recursive: true });
+    const intestazione = "# Prestiti\n\n## Purpose\nPrestiti della biblioteca, per la prova del confronto.\n\n";
+    writeFileSync(path.join(cartella, "openspec", "specs", "prestiti", "spec.md"), intestazione + CON_METADATI);
+    const cli = fileURLToPath(new URL("../node_modules/@fission-ai/openspec/bin/openspec.js", import.meta.url));
+    const json = execFileSync(process.execPath, [cli, "show", "prestiti", "--type", "spec", "--json"], {
+      cwd: cartella,
+      encoding: "utf8",
+      env: { ...process.env, OPENSPEC_TELEMETRY: "0", DO_NOT_TRACK: "1", OPENSPEC_NO_UPDATE_CHECK: "1" },
+    });
+    const mostrati = (JSON.parse(json) as { requirements: { text: string; scenarios: { name: string }[] }[] }).requirements;
+    // decisione 01: prima del confronto si tolgono dal testo di OpenSpec le righe delle dichiarazioni
+    const atteso = mostrati.map((r) => ({
+      testo: r.text.split("\n").filter((riga) => !/^(casi d['’]uso|tipo)\s*:/i.test(riga)).join("\n"),
+      scenari: r.scenarios.map((s) => s.name),
+    }));
+    const letto = leggiSpecifica(CON_METADATI, { file: "f.md", capacita: "prestiti" });
+    assert.deepEqual(letto.requisiti.map((r) => ({ testo: r.testo, scenari: r.scenari })), atteso);
+  } finally {
+    rmSync(cartella, { recursive: true, force: true });
+  }
+});
+
+const PROPOSAL = [
+  "# Restituzione dei libri",
+  "",
+  "## Why",
+  "Serve registrare la restituzione.",
+  "",
+  "## Casi d'uso",
+  "",
+  "### UC2 Restituzione di un libro",
+  "Il bibliotecario registra la restituzione.",
+  "",
+  "### UC2.1 Restituzione in ritardo",
+  "",
+  "### Note sul ritardo",
+  "",
+  "### UC2 Restituzione di un libro, ripetuto",
+  "",
+  "```",
+  "### UC9 dentro un blocco di codice",
+  "```",
+  "",
+  "## What Changes",
+  "- registrazione della restituzione",
+  "",
+].join("\n");
+
+test("RF-129 legge proposal.md e design.md interi e i casi d'uso della sezione dei casi d'uso, in ordine e senza ripetizioni", () => {
+  const proposal = { file: "openspec/changes/restituzione/proposal.md", testo: PROPOSAL };
+  const design = { file: "openspec/changes/restituzione/design.md", testo: "# Design\n\nDecisioni.\n" };
+  const letto = leggiChange("restituzione", proposal, design);
+  assert.deepEqual(letto.change, { change: "restituzione", proposal, design, casiUso: ["UC2", "UC2.1"] });
+  assert.deepEqual(letto.avvisi, []);
+});
+
+test("RV-33 un titolo della sezione dei casi d'uso senza identificativo è un errore di lettura con file e riga", () => {
+  const letto = leggiChange("restituzione", { file: "p.md", testo: PROPOSAL }, { file: "d.md", testo: "" });
+  assert.deepEqual(letto.errori, [
+    { file: "p.md", riga: 13, motivo: "il titolo non comincia con l'identificativo di un caso d'uso: «Note sul ritardo»" },
+  ]);
+});
+
+test("RF-132 un proposal.md senza la sezione dei casi d'uso dà l'avviso «change senza casi d'uso» con il nome del change", () => {
+  const letto = leggiChange("senza-casi", { file: "p.md", testo: "# Titolo\r\n\r\n## Why\r\nMotivo.\r\n" }, { file: "d.md", testo: "" });
+  assert.deepEqual(letto.avvisi, [{ change: "senza-casi", motivo: "change senza casi d'uso" }]);
+  assert.deepEqual(letto.change.casiUso, []);
+  assert.deepEqual(letto.errori, []);
 });
