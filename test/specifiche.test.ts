@@ -163,12 +163,13 @@ test("RF-26 il testo non ha righe vuote, blocchi di codice, righe **…**: e dic
   assert.deepEqual(letto.requisiti[0]?.casiUso, ["UC1", "UC1.2"]);
 });
 
-test("RF-26 testo e scenari coincidono con quelli di openspec show --json della CLI di OpenSpec 2.1.1", () => {
+/** Testo e scenari di `openspec show --json` (CLI 2.1.1), senza le righe delle dichiarazioni, come chiede la decisione 01. */
+function mostratiDaOpenSpec(specifica: string): { testo: string; scenari: string[] }[] {
   const cartella = mkdtempSync(path.join(tmpdir(), "speccheck-openspec-"));
   try {
     mkdirSync(path.join(cartella, "openspec", "specs", "prestiti"), { recursive: true });
     const intestazione = "# Prestiti\n\n## Purpose\nPrestiti della biblioteca, per la prova del confronto.\n\n";
-    writeFileSync(path.join(cartella, "openspec", "specs", "prestiti", "spec.md"), intestazione + CON_METADATI);
+    writeFileSync(path.join(cartella, "openspec", "specs", "prestiti", "spec.md"), intestazione + specifica);
     const cli = fileURLToPath(new URL("../node_modules/@fission-ai/openspec/bin/openspec.js", import.meta.url));
     const json = execFileSync(process.execPath, [cli, "show", "prestiti", "--type", "spec", "--json"], {
       cwd: cartella,
@@ -177,15 +178,70 @@ test("RF-26 testo e scenari coincidono con quelli di openspec show --json della 
     });
     const mostrati = (JSON.parse(json) as { requirements: { text: string; scenarios: { name: string }[] }[] }).requirements;
     // decisione 01: prima del confronto si tolgono dal testo di OpenSpec le righe delle dichiarazioni
-    const atteso = mostrati.map((r) => ({
+    return mostrati.map((r) => ({
       testo: r.text.split("\n").filter((riga) => !/^(casi d['’]uso|tipo)\s*:/i.test(riga)).join("\n"),
       scenari: r.scenarios.map((s) => s.name),
     }));
-    const letto = leggiSpecifica(CON_METADATI, { file: "f.md", capacita: "prestiti" });
-    assert.deepEqual(letto.requisiti.map((r) => ({ testo: r.testo, scenari: r.scenari })), atteso);
   } finally {
     rmSync(cartella, { recursive: true, force: true });
   }
+}
+
+function lettiDaSpecCheck(specifica: string): { testo: string; scenari: readonly string[] }[] {
+  return leggiSpecifica(specifica, { file: "f.md", capacita: "prestiti" }).requisiti.map((r) => ({ testo: r.testo, scenari: r.scenari }));
+}
+
+test("RF-26 testo e scenari coincidono con quelli di openspec show --json della CLI di OpenSpec 2.1.1", () => {
+  assert.deepEqual(lettiDaSpecCheck(CON_METADATI), mostratiDaOpenSpec(CON_METADATI));
+});
+
+// Recinti di codice e scenari come li legge OpenSpec 2.1.1: codice in linea con tre apici inversi, un blocco `~~~` che
+// contiene una riga di apici inversi, uno scenario il cui contenuto comincia con un titolo di livello 5.
+const BLOCCHI_DI_CODICE = [
+  "## Requirements",
+  "",
+  "### Requirement: REQ-1 Comando in linea",
+  "SHALL: Il sistema esegue",
+  "```npm test```",
+  "prima di registrare il prestito.",
+  "",
+  "#### Scenario: Esecuzione",
+  "- **WHEN** il bibliotecario registra un prestito",
+  "- **THEN** il sistema esegue i test",
+  "",
+  "### Requirement: REQ-2 Blocchi annidati",
+  "SHALL: Il sistema mostra l'esempio.",
+  "",
+  "~~~markdown",
+  "```",
+  "### Requirement: REQ-9 Dentro il blocco",
+  "#### Scenario: Finto",
+  "~~~",
+  "",
+  "#### Scenario: Vero",
+  "- **WHEN** il bibliotecario apre l'esempio",
+  "- **THEN** lo vede",
+  "",
+  "### Requirement: REQ-3 Scenario con sottotitolo",
+  "SHALL: Il sistema registra la restituzione.",
+  "",
+  "#### Scenario: Con dettaglio",
+  "##### Dettaglio",
+  "- **WHEN** il libro torna",
+  "- **THEN** risulta restituito",
+  "",
+].join("\n");
+
+test("RF-26 una riga di codice in linea non apre un blocco: i requisiti che seguono si leggono tutti", () => {
+  const letto = leggiSpecifica(BLOCCHI_DI_CODICE, { file: "f.md", capacita: "prestiti" });
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.requisiti.map((r) => r.id), ["REQ-1", "REQ-2", "REQ-3"]);
+  assert.equal(letto.requisiti[0]?.testo, "SHALL: Il sistema esegue\n```npm test```\nprima di registrare il prestito.");
+  assert.deepEqual(letto.requisiti.map((r) => r.scenari), [["Esecuzione"], ["Vero"], ["Con dettaglio"]]);
+});
+
+test("RF-26 recinti e scenari coincidono con quelli di openspec show --json della CLI di OpenSpec 2.1.1", () => {
+  assert.deepEqual(lettiDaSpecCheck(BLOCCHI_DI_CODICE), mostratiDaOpenSpec(BLOCCHI_DI_CODICE));
 });
 
 const PROPOSAL = [
@@ -219,6 +275,13 @@ test("RF-129 legge proposal.md e design.md interi e i casi d'uso della sezione d
   const design = { file: "openspec/changes/restituzione/design.md", testo: "# Design\n\nDecisioni.\n" };
   const letto = leggiChange("restituzione", proposal, design);
   assert.deepEqual(letto.change, { change: "restituzione", proposal, design, casiUso: ["UC2", "UC2.1"] });
+  assert.deepEqual(letto.avvisi, []);
+});
+
+test("RF-129 una riga di codice in linea in proposal.md non nasconde la sezione dei casi d'uso", () => {
+  const testo = ["# Prestiti", "", "## Why", "Il comando resta in linea:", "```npm test```", "", "## Casi d'uso", "", "### UC1 Prestito", ""].join("\n");
+  const letto = leggiChange("prestiti", { file: "p.md", testo }, { file: "d.md", testo: "" });
+  assert.deepEqual(letto.change.casiUso, ["UC1"]);
   assert.deepEqual(letto.avvisi, []);
 });
 

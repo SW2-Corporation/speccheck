@@ -54,7 +54,8 @@ const ID_CASO = /^[A-Z]+\d+(?:\.\d+)*$/;
 const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
 const RIGA_TIPO = /^tipo\s*:\s*(.*)$/i;
 const SEZIONE_DELTA = /^(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements$/i;
-const RECINTO = /^\s*(```|~~~)/;
+const APERTURA = /^\s*(`{3,}|~{3,})(.*)/;
+const CHIUSURA = /^\s*(`{3,}|~{3,})\s*$/;
 const METADATO = /^\*\*[^*]+\*\*:/;
 const SEZIONE_CASI = /^casi d['’]uso$/i;
 
@@ -64,13 +65,34 @@ interface Titolo {
   readonly indice: number;
 }
 
-/** Titoli Markdown del testo, esclusi quelli dentro i blocchi di codice. */
-function titoli(righe: readonly string[]): Titolo[] {
-  const trovati: Titolo[] = [];
-  let inCodice = false;
+/**
+ * Righe dentro i blocchi di codice, righe del recinto comprese, con le regole di OpenSpec 2.1.1 (decisione 01): il
+ * blocco si chiude solo con lo stesso carattere e un recinto almeno lungo quanto l'apertura, e una riga come
+ * ```` ```npm test``` ```` è codice in linea, non un'apertura.
+ */
+function righeDiCodice(righe: readonly string[]): boolean[] {
+  const maschera = righe.map(() => false);
+  let aperto: { carattere: string; lunghezza: number } | undefined;
   righe.forEach((riga, indice) => {
-    if (RECINTO.test(riga)) inCodice = !inCodice;
-    const titolo = inCodice ? null : TITOLO.exec(riga);
+    if (aperto === undefined) {
+      const apertura = APERTURA.exec(riga);
+      if (!apertura || (apertura[1]![0] === "`" && apertura[2]!.includes("`"))) return;
+      aperto = { carattere: apertura[1]![0]!, lunghezza: apertura[1]!.length };
+      maschera[indice] = true;
+      return;
+    }
+    maschera[indice] = true;
+    const chiusura = CHIUSURA.exec(riga);
+    if (chiusura && chiusura[1]![0] === aperto.carattere && chiusura[1]!.length >= aperto.lunghezza) aperto = undefined;
+  });
+  return maschera;
+}
+
+/** Titoli Markdown del testo, esclusi quelli dentro i blocchi di codice. */
+function titoli(righe: readonly string[], codice = righeDiCodice(righe)): Titolo[] {
+  const trovati: Titolo[] = [];
+  righe.forEach((riga, indice) => {
+    const titolo = codice[indice] ? null : TITOLO.exec(riga);
     if (titolo) trovati.push({ livello: titolo[1]!.length, testo: titolo[2]!, indice });
   });
   return trovati;
@@ -79,7 +101,8 @@ function titoli(righe: readonly string[]): Titolo[] {
 /** Legge i requisiti di un file `spec.md`, principale o delta. */
 export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLette {
   const righe = testo.replace(/\r\n/g, "\n").split("\n");
-  const tutti = titoli(righe);
+  const codice = righeDiCodice(righe);
+  const tutti = titoli(righe, codice);
   const requisiti: Requisito[] = [];
   const errori: ErroreLettura[] = [];
   const errore = (indice: number, motivo: string) => errori.push({ file: contesto.file, riga: indice + 1, motivo });
@@ -106,23 +129,20 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
     const successivo = tutti.slice(posizione + 1).find((t) => t.livello <= 3);
     const fine = successivo?.indice ?? righe.length;
     const fineTesto = tutti[posizione + 1]?.indice ?? righe.length;
+    // uno scenario ha contenuto fino al titolo successivo di livello 1-4, come in OpenSpec 2.1.1
     const scenari = tutti.filter(
       (t, i) => t.indice > titolo.indice && t.indice < fine && t.livello === 4 &&
-        righe.slice(t.indice + 1, tutti[i + 1]?.indice ?? righe.length).some((r) => r.trim() !== ""),
+        righe.slice(t.indice + 1, tutti.slice(i + 1).find((s) => s.livello <= 4)?.indice ?? righe.length)
+          .some((r) => r.trim() !== ""),
     );
 
     const descrizione: string[] = [];
     let casiUso: string[] = [];
     let tipo: TipoRequisito = "funzionale";
     let valido = true;
-    let inCodice = false;
     for (let i = titolo.indice + 1; i < fineTesto; i++) {
       const riga = righe[i]!.trim();
-      if (RECINTO.test(riga)) {
-        inCodice = !inCodice;
-        continue;
-      }
-      if (inCodice || riga === "" || METADATO.test(riga)) continue;
+      if (codice[i] || riga === "" || METADATO.test(riga)) continue;
       const casi = RIGA_CASI.exec(riga);
       const tipoRiga = RIGA_TIPO.exec(riga);
       if (casi) {
