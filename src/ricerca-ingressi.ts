@@ -1,8 +1,9 @@
 // Ricerca dei file degli ingressi, parte della lettura degli ingressi (UC4.1): dice quali file leggere per ogni tipo
 // di ingresso e registra gli ingressi mancanti (RF-29). I lettori ricevono poi testo e percorso di ogni file.
 
+import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileDiIngresso, type Configurazione, type TipoDiIngresso } from "./configurazione.ts";
+import { dentro, type Configurazione, type Ingresso, type TipoDiIngresso } from "./configurazione.ts";
 
 /** File di un change non archiviato; `proposal` e `design` mancano se il change non li ha. */
 export interface ChangeDaLeggere {
@@ -78,4 +79,25 @@ export async function cercaIngressi(radice: string, configurazione: Configurazio
     codice,
     mancanti,
   };
+}
+
+/**
+ * File di un ingresso, relativi alla radice e in ordine (stessi file, stesso risultato: RQ-1).
+ * Le cartelle escluse non si visitano. Un percorso che non esiste non dà file: l'ingresso mancante
+ * (RF-29) e gli errori di lettura (RF-30) li registra la lettura degli ingressi.
+ */
+export async function fileDiIngresso(radice: string, ingresso: Ingresso): Promise<string[]> {
+  const trovati = new Set<string>();
+  const visita = async (relativo: string): Promise<void> => {
+    if (dentro(relativo, ingresso.escludi)) return;
+    const pieno = path.join(radice, relativo);
+    const info = await stat(pieno).catch(() => undefined);
+    if (info?.isFile()) trovati.add(relativo);
+    if (!info?.isDirectory()) return;
+    for (const voce of await readdir(pieno, { withFileTypes: true })) {
+      if (voce.isFile() || voce.isDirectory()) await visita(path.posix.join(relativo, voce.name));
+    }
+  };
+  for (const percorso of ingresso.percorsi) await visita(percorso);
+  return [...trovati].sort();
 }

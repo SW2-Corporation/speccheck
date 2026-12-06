@@ -1,7 +1,7 @@
 // Configurazione della verifica: `speccheck.json`, nella radice del progetto verificato, dice dove si trovano
 // gli ingressi di ciascun tipo e quali percorsi escludere (RF-17). Senza il file la verifica non parte (RF-18).
+// Qui c'è solo l'analisi, una funzione pura: il file lo legge Lettura degli ingressi (decisione 04 della progettazione).
 
-import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 export const FILE_CONFIGURAZIONE = "speccheck.json";
@@ -24,27 +24,6 @@ export type EsitoConfigurazione =
 export const MESSAGGIO_CONFIGURAZIONE_MANCANTE =
   `Manca la configurazione della verifica: il progetto non ha ${FILE_CONFIGURAZIONE} nella radice. ` +
   `Per crearla segui la sezione «Configurazione della verifica» del README di SpecCheck.`;
-
-export type LeggiTesto = (file: string) => Promise<string>;
-
-const leggiDalDisco: LeggiTesto = (file) => readFile(file, "utf8");
-
-/** Legge `speccheck.json` nella radice. Se manca non legge nient'altro e lo dice (RF-18). */
-export async function leggiConfigurazione(
-  radice: string,
-  leggi: LeggiTesto = leggiDalDisco,
-): Promise<EsitoConfigurazione> {
-  let testo: string;
-  try {
-    testo = await leggi(path.join(radice, FILE_CONFIGURAZIONE));
-  } catch (errore) {
-    if ((errore as NodeJS.ErrnoException).code === "ENOENT") {
-      return { stato: "mancante", messaggio: MESSAGGIO_CONFIGURAZIONE_MANCANTE };
-    }
-    return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non si legge: ${(errore as Error).message}`] };
-  }
-  return analizzaConfigurazione(testo);
-}
 
 /** Controlla il contenuto di `speccheck.json` e ne ricava percorsi ed esclusi di ogni tipo di ingresso. */
 export function analizzaConfigurazione(testo: string): EsitoConfigurazione {
@@ -115,7 +94,7 @@ function eOggetto(valore: unknown): valore is Record<string, unknown> {
 }
 
 /** Vero se il percorso relativo è uno dei percorsi dati o sta sotto uno di essi. */
-function dentro(percorso: string, basi: readonly string[]): boolean {
+export function dentro(percorso: string, basi: readonly string[]): boolean {
   return basi.some((base) => base === "." || percorso === base || percorso.startsWith(`${base}/`));
 }
 
@@ -123,25 +102,4 @@ function dentro(percorso: string, basi: readonly string[]): boolean {
 export function appartiene(ingresso: Ingresso, file: string): boolean {
   const percorso = path.posix.normalize(file.replaceAll("\\", "/"));
   return dentro(percorso, ingresso.percorsi) && !dentro(percorso, ingresso.escludi);
-}
-
-/**
- * File di un ingresso, relativi alla radice e in ordine (stessi file, stesso risultato: RQ-1).
- * Le cartelle escluse non si visitano. Un percorso che non esiste non dà file: l'ingresso mancante
- * (RF-29) e gli errori di lettura (RF-30) li registra la lettura degli ingressi.
- */
-export async function fileDiIngresso(radice: string, ingresso: Ingresso): Promise<string[]> {
-  const trovati = new Set<string>();
-  const visita = async (relativo: string): Promise<void> => {
-    if (dentro(relativo, ingresso.escludi)) return;
-    const pieno = path.join(radice, relativo);
-    const info = await stat(pieno).catch(() => undefined);
-    if (info?.isFile()) trovati.add(relativo);
-    if (!info?.isDirectory()) return;
-    for (const voce of await readdir(pieno, { withFileTypes: true })) {
-      if (voce.isFile() || voce.isDirectory()) await visita(path.posix.join(relativo, voce.name));
-    }
-  };
-  for (const percorso of ingresso.percorsi) await visita(percorso);
-  return [...trovati].sort();
 }

@@ -8,10 +8,11 @@ import {
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
   analizzaConfigurazione,
   appartiene,
-  fileDiIngresso,
-  leggiConfigurazione,
   type Configurazione,
 } from "../src/configurazione.ts";
+// la lettura dal disco è di Lettura degli ingressi (decisione 04 della progettazione)
+import { leggiConfigurazione } from "../src/ingressi.ts";
+import { fileDiIngresso } from "../src/ricerca-ingressi.ts";
 
 const CONFIGURAZIONE = {
   casiDUso: { percorsi: ["casi-d-uso"] },
