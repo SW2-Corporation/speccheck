@@ -1,9 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CARTELLA_VERIFICHE, leggiVerifiche, registraVerifica, riepilogoVerifica, type Verifica } from "../src/verifiche.ts";
+import {
+  CARTELLA_VERIFICHE,
+  FORMATO,
+  leggiVerifiche,
+  registraVerifica,
+  riepilogoVerifica,
+  ultimaVerificaDiUnChange,
+  type Verifica,
+} from "../src/verifiche.ts";
 
 const VERIFICA: Verifica = {
   data: "2026-12-01T10:00:00.000Z",
@@ -21,60 +29,126 @@ const VERIFICA: Verifica = {
   avvisi: ["change senza casi d'uso: condivisione"],
 };
 
-async function progettoVuoto(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "speccheck-verifiche-"));
-}
+const REQUISITI: Verifica = {
+  data: "2026-12-01T11:00:00.000Z",
+  tipo: "requisiti e codice",
+  ambito: "progetto",
+  esiti: [
+    { id: "REQ-2", esito: "implementato", motivazione: "m" },
+    { id: "REQ-1", esito: "non giudicato", motivazione: "m" },
+    { id: "REQ-3", esito: "implementato", motivazione: "m" },
+    { id: "REQ-4", esito: "non verificabile sul codice", motivazione: "requisito di qualità" },
+  ],
+  discrepanze: [],
+  avvisi: [],
+};
 
-test("RF-76: registra la verifica con data, tipo, ambito, esiti, discrepanze e avvisi", async () => {
-  const progetto = await progettoVuoto();
+async function conProgetto(prova: (progetto: string) => Promise<void>): Promise<void> {
+  const progetto = await mkdtemp(join(tmpdir(), "speccheck-verifiche-"));
   try {
-    const file = await registraVerifica(progetto, VERIFICA);
-    assert.ok(file.startsWith(join(progetto, CARTELLA_VERIFICHE)));
-    assert.deepEqual(JSON.parse(await readFile(file, "utf8")), VERIFICA);
-    assert.deepEqual(await leggiVerifiche(progetto), [VERIFICA]);
+    await prova(progetto);
   } finally {
     await rm(progetto, { recursive: true, force: true });
   }
-});
+}
 
-test("RF-76: due verifiche con la stessa data restano entrambe registrate", async () => {
-  const progetto = await progettoVuoto();
-  try {
+test("RF-76: registra la verifica con formato, data, tipo, ambito, esiti, discrepanze e avvisi", () =>
+  conProgetto(async (progetto) => {
+    const file = await registraVerifica(progetto, VERIFICA);
+    assert.ok(file.startsWith(join(progetto, CARTELLA_VERIFICHE)));
+    assert.match(file, /2026-12-01T10-00-00\.000Z\.json$/);
+    const scritta = JSON.parse(await readFile(file, "utf8"));
+    assert.deepEqual(scritta, { formato: FORMATO, ...VERIFICA });
+    assert.equal(scritta.formato, 1);
+    assert.deepEqual(await leggiVerifiche(progetto), [{ formato: 1, ...VERIFICA }]);
+  }));
+
+test("RF-76: registra gli esiti dei requisiti nelle verifiche tra requisiti e codice e di un requisito", () =>
+  conProgetto(async (progetto) => {
+    await registraVerifica(progetto, REQUISITI);
+    await registraVerifica(progetto, { ...REQUISITI, tipo: "requisito", ambito: "REQ-4", data: "2026-12-01T12:00:00Z" });
+    assert.deepEqual((await leggiVerifiche(progetto)).map((v) => v.ambito), ["progetto", "REQ-4"]);
+  }));
+
+test("RF-76: due verifiche con la stessa data restano entrambe registrate", () =>
+  conProgetto(async (progetto) => {
     const primo = await registraVerifica(progetto, VERIFICA);
     const secondo = await registraVerifica(progetto, { ...VERIFICA, ambito: "altro" });
     assert.notEqual(primo, secondo);
-    assert.deepEqual((await leggiVerifiche(progetto)).map((v) => v.ambito).sort(), ["altro", "gestione-lista"]);
-  } finally {
-    await rm(progetto, { recursive: true, force: true });
-  }
-});
+    assert.match(secondo, /-2\.json$/);
+    assert.deepEqual((await leggiVerifiche(progetto)).map((v) => v.ambito), ["gestione-lista", "altro"]);
+  }));
 
-test("RF-76: le verifiche si rileggono in ordine di data, saltando i file incompleti o illeggibili", async () => {
-  const progetto = await progettoVuoto();
-  try {
+test("RF-76: una verifica non valida non si registra", () =>
+  conProgetto(async (progetto) => {
+    const nonValide: Verifica[] = [
+      { ...VERIFICA, data: "2026-12-01T11:00:00+01:00" },
+      { ...VERIFICA, data: "1 dicembre 2026" },
+      { ...VERIFICA, discrepanze: [{ tipo: "x", gravita: "bassa" as never, descrizione: "y" }] },
+      { ...VERIFICA, esiti: [{ id: "UC1", esito: "implementato", motivazione: "m" }] },
+      { ...REQUISITI, esiti: [{ id: "REQ-1", esito: "coperto", motivazione: "m" }] },
+    ];
+    for (const verifica of nonValide) await assert.rejects(registraVerifica(progetto, verifica), /verifica non valida/);
+    await assert.rejects(readdir(join(progetto, CARTELLA_VERIFICHE)), { code: "ENOENT" });
+  }));
+
+test("RF-76: le verifiche si rileggono in ordine di data, saltando i file non validi o illeggibili", () =>
+  conProgetto(async (progetto) => {
     await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-03T09:00:00.000Z", ambito: "dopo" });
     await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-02T09:00:00.000Z", ambito: "prima" });
     const cartella = join(progetto, CARTELLA_VERIFICHE);
+    const scrivi = (nome: string, dati: unknown) => writeFile(join(cartella, nome), JSON.stringify(dati));
     await writeFile(join(cartella, "rotto.json"), "{ non è JSON");
-    await writeFile(join(cartella, "incompleto.json"), JSON.stringify({ ...VERIFICA, esiti: [{ id: "UC1" }] }));
-    await writeFile(join(cartella, "gravita.json"), JSON.stringify({ ...VERIFICA, discrepanze: [{ tipo: "x", gravita: "enorme", descrizione: "y" }] }));
-    await writeFile(join(cartella, "tipo.json"), JSON.stringify({ ...VERIFICA, tipo: "sconosciuto" }));
     await writeFile(join(cartella, "nullo.json"), "null");
     await writeFile(join(cartella, "nota.txt"), "non è una verifica");
+    await scrivi("senza-formato.json", VERIFICA);
+    await scrivi("formato-2.json", { ...VERIFICA, formato: 2 });
+    await scrivi("incompleto.json", { formato: 1, ...VERIFICA, esiti: [{ id: "UC1" }] });
+    await scrivi("gravita.json", { formato: 1, ...VERIFICA, discrepanze: [{ tipo: "x", gravita: "bassa", descrizione: "y" }] });
+    await scrivi("tipo.json", { formato: 1, ...VERIFICA, tipo: "sconosciuto" });
+    await scrivi("esito.json", { formato: 1, ...VERIFICA, esiti: [{ id: "UC1", esito: "implementato", motivazione: "m" }] });
+    await scrivi("data.json", { formato: 1, ...VERIFICA, data: "2026-12-04T09:00:00+01:00" });
     assert.deepEqual((await leggiVerifiche(progetto)).map((v) => v.ambito), ["prima", "dopo"]);
-  } finally {
-    await rm(progetto, { recursive: true, force: true });
-  }
+  }));
+
+test("RF-76: senza verifiche registrate la lettura restituisce un elenco vuoto", () =>
+  conProgetto(async (progetto) => {
+    assert.deepEqual(await leggiVerifiche(progetto), []);
+  }));
+
+test("RV-36: l'ultima verifica di un change è la più recente con un caso d'uso giudicato", () => {
+  const nonGiudicata: Verifica = {
+    ...VERIFICA,
+    data: "2026-12-04T09:00:00.000Z",
+    esiti: [{ id: "UC1", esito: "non giudicato", motivazione: "giudizio non ottenuto" }],
+  };
+  const verifiche: Verifica[] = [
+    { ...VERIFICA, data: "2026-12-02T09:00:00.000Z", ambito: "gestione-lista", avvisi: ["prima"] },
+    { ...VERIFICA, data: "2026-12-03T09:00:00.000Z", ambito: "gestione-lista", avvisi: ["seconda"] },
+    { ...VERIFICA, data: "2026-12-03T10:00:00.000Z", ambito: "altro-change" },
+    { ...REQUISITI, data: "2026-12-03T11:00:00.000Z", ambito: "gestione-lista" },
+    nonGiudicata,
+  ];
+  assert.deepEqual(ultimaVerificaDiUnChange(verifiche, "gestione-lista")?.avvisi, ["seconda"]);
+  assert.equal(ultimaVerificaDiUnChange(verifiche, "altro-change")?.data, "2026-12-03T10:00:00.000Z");
+  assert.equal(ultimaVerificaDiUnChange(verifiche, "senza-verifiche"), undefined);
+  assert.equal(ultimaVerificaDiUnChange([nonGiudicata], "gestione-lista"), undefined);
 });
 
-test("RF-76: senza verifiche registrate la lettura restituisce un elenco vuoto", async () => {
-  const progetto = await progettoVuoto();
-  try {
-    assert.deepEqual(await leggiVerifiche(progetto), []);
-  } finally {
-    await rm(progetto, { recursive: true, force: true });
-  }
-});
+test("RV-36: l'ultima verifica si ricava dal registro letto dal disco", () =>
+  conProgetto(async (progetto) => {
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-05T09:00:00.000Z", avvisi: ["ultima"] });
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-01T09:00:00.000Z", avvisi: ["vecchia"] });
+    assert.deepEqual(ultimaVerificaDiUnChange(await leggiVerifiche(progetto), "gestione-lista")?.avvisi, ["ultima"]);
+  }));
+
+test("RV-36: con la stessa data vale l'ultima verifica registrata, anche oltre la decima", () =>
+  conProgetto(async (progetto) => {
+    for (let n = 1; n <= 11; n++) await registraVerifica(progetto, { ...VERIFICA, avvisi: [`registrata ${n}`] });
+    const verifiche = await leggiVerifiche(progetto);
+    assert.deepEqual(verifiche.map((v) => v.avvisi[0]), Array.from({ length: 11 }, (_, i) => `registrata ${i + 1}`));
+    assert.deepEqual(ultimaVerificaDiUnChange(verifiche, "gestione-lista")?.avvisi, ["registrata 11"]);
+  }));
 
 test("RF-78: il riepilogo mostra i casi d'uso per esito, le discrepanze per gravità e gli avvisi", () => {
   assert.equal(
@@ -82,32 +156,20 @@ test("RF-78: il riepilogo mostra i casi d'uso per esito, le discrepanze per grav
     [
       "Verifica di un change: gestione-lista (2026-12-01T10:00:00.000Z)",
       "Casi d'uso per esito: coperto 1, non coperto 1, incoerente 1",
-      "Discrepanze per gravità: alta 1, media 1, bassa 0",
+      "Discrepanze per gravità: alta 1, media 1",
       "Avvisi: 1",
       "- change senza casi d'uso: condivisione",
     ].join("\n"),
   );
 });
 
-test("RF-78: il riepilogo di una verifica tra requisiti e codice conta i requisiti, anche con esiti non previsti", () => {
-  const verifica: Verifica = {
-    data: "2026-12-01T11:00:00.000Z",
-    tipo: "requisiti e codice",
-    ambito: "progetto",
-    esiti: [
-      { id: "REQ-2", esito: "implementato", motivazione: "m" },
-      { id: "REQ-1", esito: "non giudicato", motivazione: "m" },
-      { id: "REQ-3", esito: "implementato", motivazione: "m" },
-    ],
-    discrepanze: [],
-    avvisi: [],
-  };
+test("RF-78: il riepilogo di una verifica tra requisiti e codice conta i requisiti per esito", () => {
   assert.equal(
-    riepilogoVerifica(verifica),
+    riepilogoVerifica(REQUISITI),
     [
       "Verifica tra requisiti e codice: progetto (2026-12-01T11:00:00.000Z)",
-      "Requisiti per esito: non giudicato 1, implementato 2",
-      "Discrepanze per gravità: alta 0, media 0, bassa 0",
+      "Requisiti per esito: non giudicato 1, implementato 2, non verificabile sul codice 1",
+      "Discrepanze per gravità: alta 0, media 0",
       "Avvisi: 0",
     ].join("\n"),
   );
