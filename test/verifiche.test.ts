@@ -111,6 +111,21 @@ test("RF-76: le verifiche si rileggono in ordine di data, saltando i file non va
     assert.deepEqual((await leggiVerifiche(progetto)).map((v) => v.ambito), ["prima", "dopo"]);
   }));
 
+test("RF-76: l'ordine per data vale anche tra date con e senza millisecondi", () =>
+  conProgetto(async (progetto) => {
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-02T09:00:00.500Z", ambito: "dopo" });
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-02T09:00:00Z", ambito: "prima" });
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-02T09:00:00.25Z", ambito: "in mezzo" });
+    assert.deepEqual((await leggiVerifiche(progetto)).map((v) => v.ambito), ["prima", "in mezzo", "dopo"]);
+  }));
+
+test("RV-36: l'ultima verifica di un change è la più recente anche se la data ha i millisecondi", () =>
+  conProgetto(async (progetto) => {
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-05T09:00:00.500Z", avvisi: ["ultima"] });
+    await registraVerifica(progetto, { ...VERIFICA, data: "2026-12-05T09:00:00Z", avvisi: ["precedente"] });
+    assert.deepEqual(ultimaVerificaDiUnChange(await leggiVerifiche(progetto), "gestione-lista")?.avvisi, ["ultima"]);
+  }));
+
 test("RF-76: senza verifiche registrate la lettura restituisce un elenco vuoto", () =>
   conProgetto(async (progetto) => {
     assert.deepEqual(await leggiVerifiche(progetto), []);
