@@ -4,7 +4,13 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { leggiConfigurazione, type Configurazione, type EsitoConfigurazione } from "./configurazione.ts";
+import {
+  FILE_CONFIGURAZIONE,
+  MESSAGGIO_CONFIGURAZIONE_MANCANTE,
+  analizzaConfigurazione,
+  type Configurazione,
+  type EsitoConfigurazione,
+} from "./configurazione.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
 import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
 import {
@@ -45,6 +51,27 @@ export interface IngressiLettiCompleti {
 export type EsitoLettura =
   | { readonly stato: "letti"; readonly ingressi: IngressiLettiCompleti }
   | Exclude<EsitoConfigurazione, { readonly stato: "letta" }>;
+
+export type LeggiTesto = (file: string) => Promise<string>;
+
+const leggiDalDisco: LeggiTesto = (file) => readFile(file, "utf8");
+
+/** Legge `speccheck.json` nella radice. Se manca non legge nient'altro e lo dice (RF-18). */
+export async function leggiConfigurazione(
+  radice: string,
+  leggi: LeggiTesto = leggiDalDisco,
+): Promise<EsitoConfigurazione> {
+  let testo: string;
+  try {
+    testo = await leggi(path.join(radice, FILE_CONFIGURAZIONE));
+  } catch (errore) {
+    if ((errore as NodeJS.ErrnoException).code === "ENOENT") {
+      return { stato: "mancante", messaggio: MESSAGGIO_CONFIGURAZIONE_MANCANTE };
+    }
+    return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non si legge: ${(errore as Error).message}`] };
+  }
+  return analizzaConfigurazione(testo);
+}
 
 const CAPACITA = /(?:^|\/)specs\/([^/]+)\/spec\.md$/;
 

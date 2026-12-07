@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Vincoli della decisione 04 «Architettura del PoC», sezione «Conseguenze»: chi importa OpenCode, chi usa
-// `.speccheck/` e verso delle dipendenze tra i componenti del diagramma.
+// Vincoli della decisione 04 «Architettura del PoC», sezione «Conseguenze»: chi importa OpenCode, chi usa il
+// disco, chi usa `.speccheck/` e verso delle dipendenze tra i componenti del diagramma.
 const SRC = join(import.meta.dirname, "..", "src");
 const moduli = readdirSync(SRC)
   .filter((nome) => nome.endsWith(".ts"))
@@ -41,6 +41,18 @@ test("decisione 04: solo il Registro delle verifiche usa la cartella .speccheck"
   assert.deepEqual(altri, []);
 });
 
+/** Vero se il modulo importato è il file system di Node.js (`node:fs`, `node:fs/promises`, `fs`). */
+const eDisco = (modulo: string) => /^(?:node:)?fs(?:\/promises)?$/.test(modulo);
+
+test("decisione 04: il disco lo usano solo Lettura degli ingressi e Registro delle verifiche", () => {
+  // Lettura degli ingressi: ingressi.ts e ricerca-ingressi.ts; i lettori e l'analisi di speccheck.json sono puri
+  const ammessi = ["ingressi.ts", "ricerca-ingressi.ts", "verifiche.ts"];
+  const altri = moduli
+    .filter(({ nome, testo }) => !ammessi.includes(nome) && importati(testo).some(eDisco))
+    .map(({ nome }) => nome);
+  assert.deepEqual(altri, []);
+});
+
 test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usano altri componenti", () => {
   for (const nome of ["specifiche.ts", "verifiche.ts"]) {
     const modulo = moduli.find((m) => m.nome === nome);
@@ -67,4 +79,8 @@ test("il controllo degli import riconosce le forme usate nel codice", () => {
     "./plugin.ts",
   ]);
   assert.deepEqual(interni(esempio), ["./specifiche.ts", "./configurazione.ts", "../src/stato.ts", "./plugin.ts"]);
+  assert.deepEqual(
+    ["node:fs", "node:fs/promises", "fs", "fs/promises", "node:path", "./fs.ts", "node:fsx"].map(eDisco),
+    [true, true, true, true, false, false, false],
+  );
 });
