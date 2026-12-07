@@ -22,7 +22,7 @@ jobs:
       # Le Norme di Progetto (v0.9.0, struttura del repository del prodotto) fissano le voci della radice
       - name: Struttura del repository
         run: |
-          ammesse=".gitattributes .github .gitignore .npmrc .opencode LICENSE README.md decisioni esempi modello-casi-d-uso package-lock.json package.json src test tsconfig.json"
+          ammesse=".gitattributes .github .gitignore .npmrc .opencode LICENSE README.md decisioni esempi installa.sh modello-casi-d-uso package-lock.json package.json src test tsconfig.json"
           estranee=$(git ls-files | cut -d/ -f1 | sort -u | grep -vxF -f <(tr ' ' '\n' <<< "$ammesse") || true)
           if [ -n "$estranee" ]; then
             echo "Voci non previste dalle Norme di Progetto nella radice del repository:"
