@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -195,3 +195,20 @@ test("RF-78: il riepilogo di una verifica senza esiti lo dice", () => {
   assert.match(riepilogo, /^Verifica di un requisito: REQ-9/);
   assert.match(riepilogo, /Requisiti per esito: nessuno/);
 });
+
+test(
+  "RF-76: un errore di scrittura diverso da un file già presente non si nasconde e la verifica non si registra",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi delle cartelle non bloccano la scrittura" : false },
+  () =>
+    conProgetto(async (progetto) => {
+      const cartella = join(progetto, CARTELLA_VERIFICHE);
+      await mkdir(cartella, { recursive: true });
+      await chmod(cartella, 0o500);
+      try {
+        await assert.rejects(registraVerifica(progetto, VERIFICA), { code: "EACCES" });
+      } finally {
+        await chmod(cartella, 0o700);
+      }
+      assert.deepEqual(await readdir(cartella), []);
+    }),
+);

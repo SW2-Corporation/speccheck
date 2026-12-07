@@ -186,3 +186,17 @@ test("RQ-1 il risultato non dipende dall'ordine degli ingressi e i tipi seguono 
 test("RF-31–RF-34 nessuna discrepanza senza ingressi", () => {
   assert.deepEqual(calcolaDiscrepanzeIngressi(VUOTI), []);
 });
+
+test("RQ-1 due discrepanze dello stesso tipo nella stessa posizione seguono l'ordine degli identificativi", () => {
+  const casi = ["UC9", "UC8"];
+  for (const ordine of [casi, [...casi].reverse()]) {
+    const discrepanze = calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti: [requisito("REQ-1", "specs/prestiti/spec.md", 8, ordine)] });
+    assert.deepEqual(
+      discrepanze.map((d) => d.identificativi),
+      [
+        ["REQ-1", "UC8"],
+        ["REQ-1", "UC9"],
+      ],
+    );
+  }
+});
