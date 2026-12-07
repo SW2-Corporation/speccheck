@@ -61,6 +61,54 @@ test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usan
   }
 });
 
+// Componente dei moduli di src/ di cui è certo (tabella dei componenti della decisione 04); gli altri non si controllano.
+const COMPONENTE_DEL_MODULO: Record<string, string> = {
+  "plugin.ts": "Plugin",
+  "configurazione.ts": "Lettura degli ingressi",
+  "discrepanze.ts": "Lettura degli ingressi",
+  "ingressi.ts": "Lettura degli ingressi",
+  "ricerca-ingressi.ts": "Lettura degli ingressi",
+  "specifiche.ts": "Lettura delle specifiche",
+  "verifiche.ts": "Registro delle verifiche",
+};
+
+// Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04.
+const USA: Record<string, string[]> = {
+  "Plugin": ["Verifica di un change", "Registro delle verifiche"],
+  "Verifica di un change": ["Lettura degli ingressi", "Registro delle verifiche"],
+  "Lettura degli ingressi": ["Lettura dei casi d'uso", "Lettura delle specifiche"],
+  "Lettura dei casi d'uso": [],
+  "Lettura delle specifiche": [],
+  "Registro delle verifiche": [],
+};
+
+/** File di src/ importato, dal percorso scritto nel sorgente (`./x.ts`, `../src/x`). */
+const fileImportato = (modulo: string) => {
+  const nome = modulo.split("/").pop() as string;
+  return nome.endsWith(".ts") ? nome : `${nome}.ts`;
+};
+
+test("decisione 04: le dipendenze tra componenti seguono il verso del diagramma", () => {
+  const fuoriVerso: string[] = [];
+  for (const { nome, testo } of moduli) {
+    const da = COMPONENTE_DEL_MODULO[nome];
+    if (!da) continue;
+    for (const importato of interni(testo).map(fileImportato)) {
+      const a = COMPONENTE_DEL_MODULO[importato];
+      if (a && a !== da && !USA[da]?.includes(a)) fuoriVerso.push(`${nome} (${da}) usa ${importato} (${a})`);
+    }
+  }
+  assert.deepEqual(fuoriVerso, []);
+});
+
+test("decisione 04: i moduli con un componente esistono e i componenti sono quelli del diagramma", () => {
+  const nomi = moduli.map((m) => m.nome);
+  assert.deepEqual(Object.keys(COMPONENTE_DEL_MODULO).filter((n) => !nomi.includes(n)), []);
+  assert.deepEqual(Object.values(COMPONENTE_DEL_MODULO).filter((c) => !(c in USA)), []);
+  assert.deepEqual(fileImportato("./specifiche.ts"), "specifiche.ts");
+  assert.deepEqual(fileImportato("../src/verifiche"), "verifiche.ts");
+});
+
 test("il controllo degli import riconosce le forme usate nel codice", () => {
   const esempio = [
     'import { Plugin } from "@opencode/plugin";',
