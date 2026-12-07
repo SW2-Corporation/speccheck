@@ -119,13 +119,13 @@ Node.js 26 esegue i file `.ts` togliendo i tipi. Per questo il codice usa solo s
 
 ## Installazione in un progetto
 
-Lo script bash `src/installa.sh` (Linux e macOS; su Windows con il bash di Git) installa SpecCheck nella configurazione di OpenCode del progetto da verificare, cioè nella sua cartella `.opencode/`:
+Lo script bash `installa.sh` della radice (Linux e macOS; su Windows con il bash di Git) installa SpecCheck nella configurazione di OpenCode del progetto da verificare, cioè nella sua cartella `.opencode/`:
 
 ```sh
-bash src/installa.sh <cartella-del-progetto>
+bash installa.sh <cartella-del-progetto>
 ```
 
-Lo script copia la logica di `src/` in `.opencode/speccheck/`, scrive il punto d'ingresso del plugin in `.opencode/plugins/speccheck/index.ts` e copia le skill e i comandi di SpecCheck, cioè quelli di `.opencode/skills/` e `.opencode/commands/` il cui nome comincia con `speccheck`. Alla fine mostra la versione installata e l'elenco di comandi, skill e tool. Rieseguito, sostituisce solo questi file: gli altri file del progetto, compresi altri plugin e skill, restano come sono. Il pacchetto `@opencode/plugin` lo fornisce OpenCode.
+Lo script copia la logica di `src/` in `.opencode/speccheck/`, scrive il punto d'ingresso del plugin in `.opencode/plugins/speccheck/index.ts`, copia lì anche `package.json` e `package-lock.json` ed esegue `npm ci --omit=dev --ignore-scripts`, che installa le dipendenze a runtime con le versioni esatte (serve npm con la rete; se non riesce, lo script si ferma con errore), scrive `.opencode/speccheck/.gitignore` con `node_modules/` e copia le skill e i comandi di SpecCheck, cioè quelli di `.opencode/skills/` e `.opencode/commands/` il cui nome comincia con `speccheck`. Alla fine mostra la versione installata e l'elenco di comandi, skill e tool. Rieseguito, sostituisce solo questi file: gli altri file del progetto, compresi altri plugin e skill, restano come sono. Il pacchetto `@opencode/plugin` lo fornisce OpenCode.
 
 ## Controllo del plugin di prova
 
