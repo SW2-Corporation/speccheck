@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Installa SpecCheck nella configurazione di OpenCode di un progetto, cioè nella sua cartella .opencode/:
-# la logica di src/ con il punto d'ingresso del plugin, le skill e i comandi di SpecCheck.
+# la logica di src/ con il punto d'ingresso del plugin, le dipendenze a runtime, le skill e i comandi di SpecCheck.
 # Rieseguito, sostituisce solo i file di SpecCheck: quelli in .opencode/speccheck/ e .opencode/plugins/speccheck/,
 # e le skill e i comandi il cui nome comincia con "speccheck". Non tocca altri file del progetto.
 #
-#   bash src/installa.sh <cartella-del-progetto>
+#   bash installa.sh <cartella-del-progetto>
 set -euo pipefail
 shopt -s nullglob
 
-SORGENTE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SORGENTE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ "$#" -ne 1 ]; then
   echo "Uso: $0 <cartella-del-progetto>" >&2
@@ -37,6 +37,14 @@ cat >"$DESTINAZIONE/plugins/speccheck/index.ts" <<'FINE'
 // Scritto dallo script di installazione di SpecCheck: rimanda alla logica in .opencode/speccheck/.
 export { default } from "../../speccheck/plugin.ts";
 FINE
+
+# Dipendenze a runtime, con le versioni esatte di package-lock.json; git del progetto non vede node_modules/.
+cp "$SORGENTE/package.json" "$SORGENTE/package-lock.json" "$DESTINAZIONE/speccheck/"
+echo "node_modules/" >"$DESTINAZIONE/speccheck/.gitignore"
+if ! (cd "$DESTINAZIONE/speccheck" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error >&2); then
+  echo "Installazione delle dipendenze non riuscita (npm ci in $DESTINAZIONE/speccheck): SpecCheck non è installato." >&2
+  exit 1
+fi
 
 SKILL=()
 for cartella in "$SORGENTE"/.opencode/skills/speccheck*/; do

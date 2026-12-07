@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
-const SCRIPT = path.join(RADICE, "src", "installa.sh");
+const SCRIPT = path.join(RADICE, "installa.sh");
 const VERSIONE: string = JSON.parse(readFileSync(path.join(RADICE, "package.json"), "utf8")).version;
 
 // Su Windows i test girano con il bash di Git, che vuole i percorsi con le barre in avanti.
@@ -29,6 +29,15 @@ function cartellaTemporanea(base = tmpdir()): string {
 function scrivi(radice: string, relativo: string, contenuto: string): void {
   mkdirSync(path.dirname(path.join(radice, relativo)), { recursive: true });
   writeFileSync(path.join(radice, relativo), contenuto);
+}
+
+// package.json e package-lock.json minimi e coerenti, senza dipendenze: npm ci riesce senza la rete.
+function scriviPacchetto(radice: string, versione: string): void {
+  scrivi(radice, "package.json", JSON.stringify({ name: "speccheck", version: versione }, null, 2));
+  scrivi(radice, "package-lock.json", JSON.stringify({
+    name: "speccheck", version: versione, lockfileVersion: 3, requires: true,
+    packages: { "": { name: "speccheck", version: versione } },
+  }, null, 2));
 }
 
 // Percorso relativo e contenuto di ogni file del progetto che non è di SpecCheck.
@@ -88,15 +97,15 @@ test("RF-1, RF-5: lo script installa ed elenca le skill e i comandi di SpecCheck
   const sorgente = cartellaTemporanea();
   const progetto = cartellaTemporanea();
   try {
-    cpSync(SCRIPT, path.join(sorgente, "src", "installa.sh"));
-    scrivi(sorgente, "package.json", '{\n  "name": "speccheck",\n  "version": "9.9.9"\n}\n');
+    cpSync(SCRIPT, path.join(sorgente, "installa.sh"));
+    scriviPacchetto(sorgente, "9.9.9");
     scrivi(sorgente, "src/finto.ts", 'export const strumento = { name: "speccheck_finto" };\n');
     scrivi(sorgente, ".opencode/skills/speccheck-prova/SKILL.md", "skill di SpecCheck\n");
     scrivi(sorgente, ".opencode/skills/altra/SKILL.md", "skill di un altro\n");
     scrivi(sorgente, ".opencode/commands/speccheck-riepilogo.md", "comando di SpecCheck\n");
     scrivi(sorgente, ".opencode/commands/altro.md", "comando di un altro\n");
 
-    const esito = installaCon(path.join(sorgente, "src", "installa.sh"), progetto);
+    const esito = installaCon(path.join(sorgente, "installa.sh"), progetto);
     assert.equal(esito.codice, 0, esito.errori);
     assert.deepEqual(esito.uscita.trim().split("\n").slice(1), [
       "Comandi di SpecCheck in OpenCode: /speccheck-riepilogo",
@@ -155,4 +164,39 @@ test("RF-1: lo script si ferma senza la cartella del progetto, con una cartella 
   assert.equal(stesso.codice, 1);
   assert.match(stesso.errori, /è il repository di SpecCheck/);
   assert.ok(!existsSync(path.join(RADICE, ".opencode", "speccheck")));
+});
+
+test("RF-1: lo script copia package.json e package-lock.json e installa le dipendenze a runtime, nascoste a git", () => {
+  const progetto = cartellaTemporanea();
+  try {
+    const esito = installa(progetto);
+    assert.equal(esito.codice, 0, esito.errori);
+    const installati = path.join(progetto, ".opencode", "speccheck");
+    for (const nome of ["package.json", "package-lock.json"]) {
+      assert.equal(readFileSync(path.join(installati, nome), "utf8"), readFileSync(path.join(RADICE, nome), "utf8"), nome);
+    }
+    assert.equal(readFileSync(path.join(installati, ".gitignore"), "utf8"), "node_modules/\n");
+  } finally {
+    rmSync(progetto, { recursive: true, force: true });
+  }
+});
+
+test("RF-1: se npm ci non riesce, lo script si ferma con errore", () => {
+  const sorgente = cartellaTemporanea();
+  const progetto = cartellaTemporanea();
+  try {
+    cpSync(SCRIPT, path.join(sorgente, "installa.sh"));
+    scriviPacchetto(sorgente, "9.9.9");
+    // una dipendenza dichiarata in package.json e assente da package-lock.json: npm ci rifiuta senza la rete
+    scrivi(sorgente, "package.json", JSON.stringify({ name: "speccheck", version: "9.9.9", dependencies: { "pacchetto-assente": "1.0.0" } }));
+    scrivi(sorgente, "src/finto.ts", "export const finto = 1;\n");
+
+    const esito = installaCon(path.join(sorgente, "installa.sh"), progetto);
+    assert.equal(esito.codice, 1);
+    assert.match(esito.errori, /Installazione delle dipendenze non riuscita/);
+    assert.doesNotMatch(esito.uscita, /installato in/);
+  } finally {
+    rmSync(sorgente, { recursive: true, force: true });
+    rmSync(progetto, { recursive: true, force: true });
+  }
 });
