@@ -87,3 +87,19 @@ test("RF-41 ogni caso d'uso da cercare ha almeno un elemento collegato, quindi s
     assert.ok(collegati.length > 0, `${e.casoUso} senza elementi collegati`);
   }
 });
+
+test("RF-40 un requisito che dichiara due casi d'uso cercati è elemento collegato di tutti e due", () => {
+  const [uc2, uc21] = elementiCollegati(letto.change, LETTI);
+  assert.ok(uc2!.requisiti.some((r) => r.id === "REQ-4"), "REQ-4 collegato a UC2");
+  assert.ok(uc21!.requisiti.some((r) => r.id === "REQ-4"), "REQ-4 collegato a UC2.1");
+});
+
+test("RF-40 un caso d'uso cercato che nessun requisito del change dichiara non ha requisiti collegati", () => {
+  const solo = leggiChange(
+    "restituzione",
+    { file: "openspec/changes/restituzione/proposal.md", testo: PROPOSAL.replace("### UC2.1 Restituzione in ritardo", "### UC8 Prenotazione") },
+    DESIGN,
+  );
+  const uc8 = elementiCollegati(solo.change, LETTI).find((e) => e.casoUso === "UC8");
+  assert.deepEqual(uc8?.requisiti, []);
+});
