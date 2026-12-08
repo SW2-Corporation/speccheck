@@ -1,16 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { changeInesistente } from "../src/change-inesistente.ts";
-import type { IngressiLettiCompleti } from "../src/ingressi.ts";
 
-/** Change letti come li dà la Lettura degli ingressi: qui contano solo i nomi. */
-const letti = (...nomi: string[]): IngressiLettiCompleti["change"] =>
-  nomi.map((change) => ({
-    change,
-    proposal: { file: `openspec/changes/${change}/proposal.md`, testo: "" },
-    design: { file: `openspec/changes/${change}/design.md`, testo: "" },
-    casiUso: [],
-  }));
+/** Change letti dalla Lettura degli ingressi: alla funzione servono solo i nomi. */
+const letti = (...nomi: string[]) => nomi.map((change) => ({ change }));
 
 test("RF-148: un change non letto è indicato come inesistente, con l'elenco dei change letti nell'ordine", () => {
   assert.equal(
