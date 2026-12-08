@@ -144,6 +144,8 @@ OpenCode carica i plugin di una cartella alla prima richiesta, e quella richiest
 3. Dopo qualche secondo si ripete la chiamata. La risposta contiene il plugin `speccheck` con `"status":"active"`.
 4. Si ferma il server con Ctrl+C.
 
+Il test `test/opencode.test.ts` fa lo stesso controllo in automatico con `npm run verifica`: avvia il server su una porta libera e lo ferma alla fine.
+
 Nessuna API elenca i tool. In una sessione di OpenCode si può chiedere all'agente di usare `speccheck_stato`, che risponde `SpecCheck <versione> attivo in <cartella>`.
 
 ## Licenza
