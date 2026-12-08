@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -73,5 +76,30 @@ test("RV-17 OpenCode 2.3.2 avviato davvero carica il plugin speccheck del reposi
     assert.equal(plugin.source.path, join(RADICE, ".opencode", "plugins", "speccheck"));
   } finally {
     server.kill();
+  }
+});
+
+// Passo 2 di speccheck#10: il plugin installato da installa.sh in un progetto fuori dal repository, dove
+// @opencode/plugin lo fornisce solo OpenCode, risulta attivo. Su macOS il job verifica-macos lo esegue con bash 3.2.
+test("RF-1, RV-6, RV-17: il plugin installato da installa.sh in un progetto risulta attivo in OpenCode 2.3.2", { timeout: 3 * ATTESA_MS }, async () => {
+  const progetto = mkdtempSync(join(tmpdir(), ".prova-plugin-installato-"));
+  const unix = (percorso: string): string => percorso.replaceAll("\\", "/");
+  let server: ChildProcess | undefined;
+  try {
+    const installazione = spawnSync("bash", [unix(join(RADICE, "installa.sh")), unix(progetto)], { encoding: "utf8" });
+    assert.equal(installazione.status, 0, installazione.stderr);
+    server = spawn(BINARIO, ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
+      cwd: progetto,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const plugin = await attendiPlugin(await avvio(server), "speccheck");
+    assert.ok(plugin, "OpenCode non ha caricato il plugin speccheck installato");
+    assert.equal(plugin.state.status, "active");
+    assert.equal(plugin.source.type, "local");
+    assert.equal(plugin.source.path, join(progetto, ".opencode", "plugins", "speccheck"));
+  } finally {
+    // su Windows la cartella si cancella solo dopo l'uscita del server, che ci gira dentro
+    if (server && server.exitCode === null && server.kill()) await once(server, "exit");
+    rmSync(progetto, { recursive: true, force: true });
   }
 });
