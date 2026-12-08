@@ -65,12 +65,12 @@ test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usan
 const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "plugin.ts": "Plugin",
   "configurazione.ts": "Lettura degli ingressi",
+  "tentativi-giudizio.ts": "Verifica di un change",
   "discrepanze.ts": "Lettura degli ingressi",
   "ingressi.ts": "Lettura degli ingressi",
   "ricerca-ingressi.ts": "Lettura degli ingressi",
   "specifiche.ts": "Lettura delle specifiche",
   "verifiche.ts": "Registro delle verifiche",
-  "tentativi-giudizio.ts": "Verifica di un change",
 };
 
 // Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04.
