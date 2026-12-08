@@ -274,8 +274,29 @@ test("RF-129 legge proposal.md e design.md interi e i casi d'uso della sezione d
   const proposal = { file: "openspec/changes/restituzione/proposal.md", testo: PROPOSAL };
   const design = { file: "openspec/changes/restituzione/design.md", testo: "# Design\n\nDecisioni.\n" };
   const letto = leggiChange("restituzione", proposal, design);
-  assert.deepEqual(letto.change, { change: "restituzione", proposal, design, casiUso: ["UC2", "UC2.1"] });
+  assert.deepEqual(letto.change, {
+    change: "restituzione",
+    proposal,
+    design,
+    casiUso: ["UC2", "UC2.1"],
+    proposalSenzaCasiUso: letto.change.proposalSenzaCasiUso,
+  });
   assert.deepEqual(letto.avvisi, []);
+});
+
+test("RF-145 la lettura di un change dà proposal.md senza la sezione dei casi d'uso, blocchi di codice compresi", () => {
+  const letto = leggiChange("restituzione", { file: "p.md", testo: PROPOSAL }, { file: "d.md", testo: "" });
+  assert.deepEqual(letto.change.proposalSenzaCasiUso, {
+    file: "p.md",
+    testo: ["# Restituzione dei libri", "", "## Why", "Serve registrare la restituzione.", "", "## What Changes", "- registrazione della restituzione", ""].join("\n"),
+  });
+});
+
+test("RF-145 la sezione dei casi d'uso in fondo a proposal.md si toglie fino alla fine; senza la sezione il testo resta intero", () => {
+  const inFondo = leggiChange("c", { file: "p.md", testo: "# Titolo\r\n\r\n## Why\r\nMotivo.\r\n\r\n## Casi d'uso\r\n\r\n### UC1 Prestito\r\n" }, { file: "d.md", testo: "" });
+  assert.equal(inFondo.change.proposalSenzaCasiUso.testo, "# Titolo\n\n## Why\nMotivo.\n");
+  const senza = leggiChange("c", { file: "p.md", testo: "# Titolo\n\n## Why\nMotivo.\n" }, { file: "d.md", testo: "" });
+  assert.equal(senza.change.proposalSenzaCasiUso.testo, "# Titolo\n\n## Why\nMotivo.\n");
 });
 
 test("RF-129 una riga di codice in linea in proposal.md non nasconde la sezione dei casi d'uso", () => {
