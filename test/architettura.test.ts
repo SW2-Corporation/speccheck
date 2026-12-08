@@ -70,6 +70,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "ricerca-ingressi.ts": "Lettura degli ingressi",
   "specifiche.ts": "Lettura delle specifiche",
   "verifiche.ts": "Registro delle verifiche",
+  "riepilogo-change.ts": "Verifica di un change",
 };
 
 // Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04.
