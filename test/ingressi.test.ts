@@ -218,6 +218,21 @@ test(
   },
 );
 
+test(
+  "RF-30 un design.md che non si legge è un errore di lettura e il change non si legge",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
+  async () => {
+    await conProgetto(PROGETTO, async (radice) => {
+      chmodSync(path.join(radice, "openspec/changes/restituzione/design.md"), 0o000);
+      const ingressi = await letti(radice);
+      assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/changes/restituzione/design.md"]);
+      assert.match(ingressi.errori[0]!.motivo, /non si legge/);
+      assert.deepEqual(ingressi.change, []);
+      assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
+    });
+  },
+);
+
 test("RF-34 le discrepanze si calcolano dopo aver letto casi d'uso e specifiche", async () => {
   await conProgetto(PROGETTO, async (radice) => {
     const ingressi = await letti(radice);

@@ -132,6 +132,22 @@ test("RV-10 RF-30 un errore di sintassi di Mermaid ha la riga del file ed esclud
   assert.deepEqual([letti.attori, letti.casiDUso, letti.relazioni], [[], [], []]);
 });
 
+test("RV-10 RF-30 un blocco senza lingua non è un blocco mermaid: errore alla riga di apertura", async () => {
+  const letti = await leggiDiagramma({ file: "c.md", testo: fileCon('usecase-beta\nUC1("UC1 Prenotare")').replace("```mermaid", "```") });
+  assert.deepEqual(letti.errori, [
+    { file: "c.md", riga: 5, motivo: "la sezione «## Diagramma» non comincia con un blocco di codice `mermaid`" },
+  ]);
+  assert.deepEqual(letti.casiDUso, []);
+});
+
+test("RV-10 RF-30 un testo che non è un diagramma di Mermaid è un errore alla prima riga del diagramma", async () => {
+  const letti = await leggiDiagramma({ file: "c.md", testo: fileCon("casi d'uso\nStudente -- UC1") });
+  assert.equal(letti.errori.length, 1);
+  assert.equal(letti.errori[0]?.riga, R);
+  assert.match(letti.errori[0]?.motivo ?? "", /^sintassi di Mermaid non valida: /);
+  assert.deepEqual([letti.attori, letti.casiDUso, letti.relazioni], [[], [], []]);
+});
+
 test("RV-10 RF-30 un diagramma Mermaid che non è dei casi d'uso è un errore", async () => {
   const letti = await leggiDiagramma({ file: "c.md", testo: fileCon("flowchart LR\n  a --> b") });
   assert.deepEqual(letti.errori, [
