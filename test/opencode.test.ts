@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -73,5 +75,39 @@ test("RV-17 OpenCode 2.3.2 avviato davvero carica il plugin speccheck del reposi
     assert.equal(plugin.source.path, join(RADICE, ".opencode", "plugins", "speccheck"));
   } finally {
     server.kill();
+  }
+});
+
+// Ferma il server e aspetta che esca: su Windows la cartella di prova si cancella solo dopo.
+async function ferma(server: ChildProcess): Promise<void> {
+  if (server.exitCode !== null || server.signalCode !== null) return;
+  const uscito = new Promise((risolvi) => server.once("exit", risolvi));
+  server.kill();
+  await uscito;
+}
+
+test("RF-1, RV-6: dopo installa.sh, OpenCode 2.3.2 avviato nella cartella del progetto carica il plugin installato", { timeout: 2 * ATTESA_MS + 30_000 }, async () => {
+  // Cartella fuori dal repository: OpenCode deve trovare solo il plugin installato, non quello del repository.
+  const progetto = realpathSync.native(mkdtempSync(join(tmpdir(), ".prova-opencode-installato-")));
+  try {
+    // Su Windows il bash di Git vuole i percorsi con le barre in avanti.
+    const unix = (percorso: string): string => percorso.replaceAll("\\", "/");
+    const installazione = spawnSync("bash", [unix(join(RADICE, "installa.sh")), unix(progetto)], { encoding: "utf8" });
+    assert.equal(installazione.status, 0, installazione.stderr);
+    const server = spawn(BINARIO, ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
+      cwd: progetto,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    try {
+      const plugin = await attendiPlugin(await avvio(server), "speccheck");
+      assert.ok(plugin, "OpenCode non ha caricato il plugin speccheck installato");
+      assert.equal(plugin.state.status, "active");
+      assert.equal(plugin.source.type, "local");
+      assert.equal(plugin.source.path, join(progetto, ".opencode", "plugins", "speccheck"));
+    } finally {
+      await ferma(server);
+    }
+  } finally {
+    rmSync(progetto, { recursive: true, force: true });
   }
 });
