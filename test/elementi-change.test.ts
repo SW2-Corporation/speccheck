@@ -72,6 +72,22 @@ test("RF-155 un change senza la sezione dei casi d'uso non ha casi d'uso da cerc
   assert.deepEqual(elementiCollegati(senza.change, LETTI), []);
 });
 
+test("RF-41 ogni caso d'uso da cercare ha almeno un elemento collegato, quindi si giudica, anche senza requisiti del change", () => {
+  const conUc3 = leggiChange(
+    "restituzione",
+    { file: "openspec/changes/restituzione/proposal.md", testo: PROPOSAL.replace("## What Changes", "### UC3 Proroga del prestito\n\n## What Changes") },
+    DESIGN,
+  );
+  const elementi = elementiCollegati(conUc3.change, LETTI);
+  assert.deepEqual(elementi.map((e) => e.casoUso), ["UC2", "UC2.1", "UC3"]);
+  const uc3 = elementi.find((e) => e.casoUso === "UC3")!;
+  assert.deepEqual(uc3.requisiti, []);
+  for (const e of elementi) {
+    const collegati = [e.proposal, e.design, ...e.requisiti];
+    assert.ok(collegati.length > 0, `${e.casoUso} senza elementi collegati`);
+  }
+});
+
 test("RF-40 un requisito che dichiara due casi d'uso cercati è elemento collegato di tutti e due", () => {
   const [uc2, uc21] = elementiCollegati(letto.change, LETTI);
   assert.ok(uc2!.requisiti.some((r) => r.id === "REQ-4"), "REQ-4 collegato a UC2");
