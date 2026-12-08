@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,7 +82,8 @@ test("RV-17 OpenCode 2.3.2 avviato davvero carica il plugin speccheck del reposi
 // Passo 2 di speccheck#10: il plugin installato da installa.sh in un progetto fuori dal repository, dove
 // @opencode/plugin lo fornisce solo OpenCode, risulta attivo. Su macOS il job verifica-macos lo esegue con bash 3.2.
 test("RF-1, RV-6, RV-17: il plugin installato da installa.sh in un progetto risulta attivo in OpenCode 2.3.2", { timeout: 3 * ATTESA_MS }, async () => {
-  const progetto = mkdtempSync(join(tmpdir(), ".prova-plugin-installato-"));
+  // percorso reale: su macOS la cartella temporanea sta sotto /var, un collegamento a /private/var
+  const progetto = realpathSync(mkdtempSync(join(tmpdir(), ".prova-plugin-installato-")));
   const unix = (percorso: string): string => percorso.replaceAll("\\", "/");
   let server: ChildProcess | undefined;
   try {
