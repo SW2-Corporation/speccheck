@@ -200,6 +200,11 @@ export interface ChangeLetto {
   readonly design: Documento;
   /** Identificativi dei casi d'uso della sezione `## Casi d'uso` di `proposal.md`, nell'ordine e senza ripetizioni. */
   readonly casiUso: readonly string[];
+  /**
+   * `proposal.md` senza la sezione `## Casi d'uso`, dal suo titolo al titolo successivo di livello 1 o 2, con le righe
+   * unite da a capo: è l'elemento collegato di RF-145. Senza la sezione è il testo intero.
+   */
+  readonly proposalSenzaCasiUso: Documento;
 }
 
 export interface LetturaChange {
@@ -219,9 +224,13 @@ export function leggiChange(change: string, proposal: Documento, design: Documen
   const errori: ErroreLettura[] = [];
   const casiUso: string[] = [];
   const inizio = tutti.findIndex((t) => t.livello === 2 && SEZIONE_CASI.test(t.testo));
+  let fine = righe.length;
   if (inizio >= 0) {
     for (const titolo of tutti.slice(inizio + 1)) {
-      if (titolo.livello <= 2) break;
+      if (titolo.livello <= 2) {
+        fine = titolo.indice;
+        break;
+      }
       if (titolo.livello !== 3) continue;
       const id = titolo.testo.split(/\s+/)[0]!;
       if (!ID_CASO.test(id)) {
@@ -231,8 +240,9 @@ export function leggiChange(change: string, proposal: Documento, design: Documen
       }
     }
   }
+  const senzaCasi = inizio >= 0 ? [...righe.slice(0, tutti[inizio]!.indice), ...righe.slice(fine)] : righe;
   return {
-    change: { change, proposal, design, casiUso },
+    change: { change, proposal, design, casiUso, proposalSenzaCasiUso: { file: proposal.file, testo: senzaCasi.join("\n") } },
     errori,
     avvisi: inizio >= 0 ? [] : [{ change, motivo: "change senza casi d'uso" }],
   };
