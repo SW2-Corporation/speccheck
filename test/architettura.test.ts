@@ -66,6 +66,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "plugin.ts": "Plugin",
   "configurazione.ts": "Lettura degli ingressi",
   "discrepanze.ts": "Lettura degli ingressi",
+  "elementi-change.ts": "Verifica di un change",
   "ingressi.ts": "Lettura degli ingressi",
   "ricerca-ingressi.ts": "Lettura degli ingressi",
   "specifiche.ts": "Lettura delle specifiche",
