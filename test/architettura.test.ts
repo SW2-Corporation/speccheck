@@ -64,10 +64,10 @@ test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usan
 // Componente dei moduli di src/ di cui è certo (tabella dei componenti della decisione 04); gli altri non si controllano.
 const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "plugin.ts": "Plugin",
-  "esito-caso-d-uso.ts": "Verifica di un change",
   "configurazione.ts": "Lettura degli ingressi",
   "discrepanze.ts": "Lettura degli ingressi",
   "ingressi.ts": "Lettura degli ingressi",
+  "esito-caso-d-uso.ts": "Verifica di un change",
   "ricerca-ingressi.ts": "Lettura degli ingressi",
   "specifiche.ts": "Lettura delle specifiche",
   "verifiche.ts": "Registro delle verifiche",
