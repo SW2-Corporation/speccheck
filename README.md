@@ -111,7 +111,8 @@ I progetti di prova arrivano in `esempi/` con la issue del progetto di prova.
 |---|---|
 | `npm run tipi` | controlla i tipi con `tsc --noEmit` |
 | `npm test` | esegue i test di `test/` con `node --test` |
-| `npm run verifica` | tipi e test, come il workflow `Verifica` |
+| `npm run copertura` | esegue i test con la copertura di `src/`: fallisce sotto il 90% di righe e funzioni o l'80% di rami |
+| `npm run verifica` | tipi, test e copertura (`tipi` e `copertura`), come il workflow `Verifica` |
 | `npm run opencode` | avvia OpenCode con il binario fissato |
 | `npm run openspec -- <comando>` | esegue la CLI di OpenSpec |
 
