@@ -68,6 +68,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "configurazione.ts": "Lettura degli ingressi",
   "discrepanze.ts": "Lettura degli ingressi",
   "ingressi.ts": "Lettura degli ingressi",
+  "esito-caso-d-uso.ts": "Verifica di un change",
   "ricerca-ingressi.ts": "Lettura degli ingressi",
   "specifiche.ts": "Lettura delle specifiche",
   "verifiche.ts": "Registro delle verifiche",
