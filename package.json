@@ -25,5 +25,8 @@
   },
   "allowScripts": {
     "@opencode/cli@2.3.2": true
+  },
+  "dependencies": {
+    "mermaid": "12.3.0"
   }
 }
