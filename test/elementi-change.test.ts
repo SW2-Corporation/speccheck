@@ -71,3 +71,19 @@ test("RF-155 un change senza la sezione dei casi d'uso non ha casi d'uso da cerc
   const senza = leggiChange("restituzione", { file: "p.md", testo: "# Restituzione\n\n## Why\nMotivo.\n" }, DESIGN);
   assert.deepEqual(elementiCollegati(senza.change, LETTI), []);
 });
+
+test("RF-41 ogni caso d'uso da cercare ha almeno un elemento collegato, quindi si giudica, anche senza requisiti del change", () => {
+  const conUc3 = leggiChange(
+    "restituzione",
+    { file: "openspec/changes/restituzione/proposal.md", testo: PROPOSAL.replace("## What Changes", "### UC3 Proroga del prestito\n\n## What Changes") },
+    DESIGN,
+  );
+  const elementi = elementiCollegati(conUc3.change, LETTI);
+  assert.deepEqual(elementi.map((e) => e.casoUso), ["UC2", "UC2.1", "UC3"]);
+  const uc3 = elementi.find((e) => e.casoUso === "UC3")!;
+  assert.deepEqual(uc3.requisiti, []);
+  for (const e of elementi) {
+    const collegati = [e.proposal, e.design, ...e.requisiti];
+    assert.ok(collegati.length > 0, `${e.casoUso} senza elementi collegati`);
+  }
+});
