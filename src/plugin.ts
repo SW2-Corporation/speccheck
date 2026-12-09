@@ -7,6 +7,8 @@ import { VERSIONE, descriviStato } from "./stato.ts";
 import { concludiConfronto, leggiPerConfronto, preparaConfronto } from "./confronto.ts";
 import { ESITI_ELEMENTO } from "./esito-caso-d-uso.ts";
 import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "./richieste.ts";
+import { COMANDO_ULTIMA_VERIFICA, changeDelComando, testoUltimaVerifica } from "./ultima-verifica.ts";
+import { leggiVerifiche } from "./verifiche.ts";
 
 const PROGETTO = {
   type: "string",
@@ -105,6 +107,17 @@ export default Plugin.define({
           if (lettura.stato === "ferma") return { content: lettura.messaggio };
           const { rapporto, nonTrovati } = concludiConfronto(lettura, richiesta.giudizi);
           return { content: rapporto, metadata: { casiNonTrovati: nonTrovati } };
+        },
+      });
+    });
+    // decisione 04: il riepilogo entra nella sessione con session.synthetic e resume false, senza risvegliare il modello
+    await ctx.command.transform((editor) => {
+      editor.add({
+        name: COMANDO_ULTIMA_VERIFICA,
+        description: "Mostra il riepilogo dell'ultima verifica registrata, o dell'ultima verifica del change indicato, senza passare dal modello.",
+        async execute({ sessionID, prompt }) {
+          const testo = testoUltimaVerifica(await leggiVerifiche(ctx.location.directory), changeDelComando(prompt.text));
+          await ctx.session.synthetic({ sessionID, text: testo, resume: false });
         },
       });
     });
