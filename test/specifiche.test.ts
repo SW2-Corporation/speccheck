@@ -380,5 +380,5 @@ test("RF-145 un titolo di livello 1 chiude la sezione dei casi d'uso: quello che
   const testo = ["# Prestiti", "", "## Casi d'uso", "", "### UC1 Prestito", "", "# Appendice", "Note finali.", ""].join("\n");
   const letto = leggiChange("prestiti", { file: "p.md", testo }, { file: "d.md", testo: "" });
   assert.deepEqual(letto.change.casiUso, ["UC1"]);
-  assert.equal(letto.change.proposalSenzaCasiUso.testo, ["# Prestiti", "", "# Appendice", "Note finali.", ""].join("\n"));
+  assert.equal(letto.change.proposalSenzaCasiUso?.testo, ["# Prestiti", "", "# Appendice", "Note finali.", ""].join("\n"));
 });
