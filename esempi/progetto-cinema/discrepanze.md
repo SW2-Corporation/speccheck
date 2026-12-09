@@ -1,4 +1,4 @@
-# Discrepanze intenzionali — Progetto di prova cinema
+# Discrepanze intenzionali — progetto di prova cinema
 
 Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/`) e gli artefatti OpenSpec (`openspec/changes/gestione-biglietteria/`) per verificare l'efficacia di **SpecCheck** (issue SW2-Corporation/docs#144).
 
@@ -34,3 +34,4 @@ Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/
   - `openspec/changes/gestione-biglietteria/proposal.md` (sezione *Ambito*)
   - `openspec/changes/gestione-biglietteria/design.md` (componente *BiglietteriaService*)
 - **Descrizione:** In `spec.md` (e nei relativi `proposal.md` e `design.md`) è presente il requisito *Annullamento del biglietto*, che consente allo Spettatore di annullare un biglietto fino a 2 ore prima della proiezione ottenendo il rimborso, ma nella cartella `casi-d-uso/` non esiste alcun caso d'uso che descriva questa funzionalità.
+- **Chi la trova:** la verifica tra casi d'uso e requisiti, come requisito funzionale senza caso d'uso (RF-44, nell'MVP). La skill `speccheck-confronto` non la trova, perché parte dai casi d'uso della sezione *Casi d'uso* di `proposal.md`. Non la trova nemmeno la lettura degli ingressi, perché le sue discrepanze (RF-31–RF-34) non riguardano un requisito senza la riga `Casi d'uso`.
