@@ -96,6 +96,20 @@ test("RF-17 con una configurazione non valida la lettura si ferma con gli errori
   });
 });
 
+test("RF-17 legge speccheck.json e i documenti salvati in UTF-8 con BOM come quelli senza", async () => {
+  const bom = String.fromCharCode(0xfeff);
+  const conBom = Object.fromEntries(Object.entries(PROGETTO).map(([file, testo]) => [file, bom + testo]));
+  const ricevuti: Documento[][] = [];
+  await conProgetto(PROGETTO, async (radiceSenza) => {
+    const attesi = await letti(radiceSenza);
+    await conProgetto(conBom, async (radice) => {
+      assert.deepEqual(await letti(radice, lettore(ricevuti)), attesi);
+    });
+  });
+  assert.ok(ricevuti.flat().length > 0);
+  assert.ok(ricevuti.flat().every((d) => !d.testo.startsWith(bom)));
+});
+
 test("RF-26 legge i requisiti delle specifiche principali e delle delta dei change, con file relativi alla radice", async () => {
   await conProgetto(PROGETTO, async (radice) => {
     const ingressi = await letti(radice);
