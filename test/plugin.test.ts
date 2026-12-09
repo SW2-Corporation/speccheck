@@ -37,3 +37,43 @@ test("speccheck_stato riporta la versione di SpecCheck e la cartella del progett
   const esito = await stato.execute({}, {});
   assert.equal(esito.content, `SpecCheck ${VERSIONE} attivo in /progetti/prova`);
 });
+
+// Forma dello strumento come la vede OpenCode: nome, descrizione e schema dei parametri.
+interface StrumentoCompleto extends StrumentoRegistrato {
+  readonly description: string;
+  readonly input: { readonly type: string; readonly properties: object; readonly additionalProperties: boolean };
+}
+
+async function statoRegistrato(cartella: string): Promise<StrumentoCompleto> {
+  const registrati: StrumentoRegistrato[] = [];
+  await plugin.setup(contestoDiProva(cartella, registrati));
+  const stato = registrati.find((strumento) => strumento.name === "speccheck_stato");
+  assert.ok(stato);
+  return stato as StrumentoCompleto;
+}
+
+test("il punto d'ingresso di OpenCode esporta lo stesso plugin di src/plugin.ts", async () => {
+  const { default: ingresso } = await import("../.opencode/plugins/speccheck/index.ts");
+  assert.equal(ingresso, plugin);
+});
+
+test("speccheck_stato ha una descrizione e non accetta parametri", async () => {
+  const stato = await statoRegistrato("/progetti/prova");
+  assert.ok(stato.description.trim().length > 0);
+  assert.deepEqual(stato.input, { type: "object", properties: {}, additionalProperties: false });
+});
+
+test("speccheck_stato riporta la cartella così com'è, anche con spazi, accenti e percorsi di Windows", async () => {
+  for (const cartella of ["C:\Progetti\lista della spesa", "/progetti/caffè e più", "/"]) {
+    const stato = await statoRegistrato(cartella);
+    const esito = await stato.execute({}, {});
+    assert.equal(esito.content, `SpecCheck ${VERSIONE} attivo in ${cartella}`);
+  }
+});
+
+test("ogni caricamento del plugin usa la cartella del proprio progetto", async () => {
+  const primo = await statoRegistrato("/progetti/uno");
+  const secondo = await statoRegistrato("/progetti/due");
+  assert.equal((await primo.execute({}, {})).content, `SpecCheck ${VERSIONE} attivo in /progetti/uno`);
+  assert.equal((await secondo.execute({}, {})).content, `SpecCheck ${VERSIONE} attivo in /progetti/due`);
+});
