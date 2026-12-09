@@ -5,9 +5,20 @@ on:
   push:
     branches: [main]
 
+# i job leggono soltanto il repository
+permissions:
+  contents: read
+
+# un push nuovo su una pull request annulla l'esecuzione del commit precedente; su main ogni esecuzione arriva in fondo
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verifica:
     runs-on: ubuntu-latest
+    # oggi dura meno di 2 minuti: un test bloccato non occupa il runner per ore
+    timeout-minutes: 15
     steps:
       # tutta la storia: serve al controllo dei commit della pull request
       - uses: actions/checkout@v4
@@ -80,6 +91,7 @@ jobs:
   # Job a parte: il controllo richiesto dalle regole di main resta «verifica».
   verifica-macos:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 

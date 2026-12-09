@@ -57,7 +57,11 @@ export type EsitoLettura =
 
 export type LeggiTesto = (file: string) => Promise<string>;
 
-const leggiDalDisco: LeggiTesto = (file) => readFile(file, "utf8");
+// Un file salvato in UTF-8 con BOM (per esempio da PowerShell 5) comincia con U+FEFF, che non fa parte del testo.
+const leggiDalDisco: LeggiTesto = async (file) => {
+  const testo = await readFile(file, "utf8");
+  return testo.charCodeAt(0) === 0xfeff ? testo.slice(1) : testo;
+};
 
 /** Legge `speccheck.json` nella radice. Se manca non legge nient'altro e lo dice (RF-18). */
 export async function leggiConfigurazione(
@@ -96,7 +100,7 @@ export async function leggiIngressi(
   /** Testo di un file relativo alla radice; se non si legge, un errore di lettura e nessun testo (RF-30). */
   const documento = async (relativo: string): Promise<Documento | undefined> => {
     try {
-      return { file: relativo, testo: await readFile(path.join(radice, relativo), "utf8") };
+      return { file: relativo, testo: await leggiDalDisco(path.join(radice, relativo)) };
     } catch (errore) {
       // shortcut: un file che non si legge non ha una riga precisa, si indica la prima
       errori.push({ file: relativo, riga: 1, motivo: `il file non si legge: ${(errore as Error).message}` });
@@ -124,10 +128,12 @@ export async function leggiIngressi(
   const avvisi: Avviso[] = [];
   for (const c of file.change) {
     await leggiSpecifiche(c.specifiche, c.nome);
-    // senza `proposal.md` o `design.md` il change resta tra gli ingressi mancanti e non si legge (RF-29)
-    if (c.proposal === undefined || c.design === undefined) continue;
-    const [proposal, design] = [await documento(c.proposal), await documento(c.design)];
-    if (proposal === undefined || design === undefined) continue;
+    // un documento mancante resta tra gli ingressi mancanti (RF-29) e si legge quello presente (RF-146)
+    if (c.proposal === undefined && c.design === undefined) continue;
+    const proposal = c.proposal === undefined ? undefined : await documento(c.proposal);
+    const design = c.design === undefined ? undefined : await documento(c.design);
+    // un documento che c'è ma non si legge è un errore di lettura e il change non si legge (RF-30)
+    if ((c.proposal !== undefined && proposal === undefined) || (c.design !== undefined && design === undefined)) continue;
     const letto = leggiChange(c.nome, proposal, design);
     change.push(letto.change);
     errori.push(...letto.errori);
@@ -147,6 +153,7 @@ export async function leggiIngressi(
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
+        casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
       }),
       avvisi,
     },

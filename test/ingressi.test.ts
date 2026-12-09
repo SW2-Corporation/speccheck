@@ -96,6 +96,20 @@ test("RF-17 con una configurazione non valida la lettura si ferma con gli errori
   });
 });
 
+test("RF-17 legge speccheck.json e i documenti salvati in UTF-8 con BOM come quelli senza", async () => {
+  const bom = String.fromCharCode(0xfeff);
+  const conBom = Object.fromEntries(Object.entries(PROGETTO).map(([file, testo]) => [file, bom + testo]));
+  const ricevuti: Documento[][] = [];
+  await conProgetto(PROGETTO, async (radiceSenza) => {
+    const attesi = await letti(radiceSenza);
+    await conProgetto(conBom, async (radice) => {
+      assert.deepEqual(await letti(radice, lettore(ricevuti)), attesi);
+    });
+  });
+  assert.ok(ricevuti.flat().length > 0);
+  assert.ok(ricevuti.flat().every((d) => !d.testo.startsWith(bom)));
+});
+
 test("RF-26 legge i requisiti delle specifiche principali e delle delta dei change, con file relativi alla radice", async () => {
   await conProgetto(PROGETTO, async (radice) => {
     const ingressi = await letti(radice);
@@ -114,10 +128,10 @@ test("RF-129 legge proposal.md e design.md dei change non archiviati, con i casi
   await conProgetto(PROGETTO, async (radice) => {
     const ingressi = await letti(radice);
     assert.deepEqual(
-      ingressi.change.map((c) => [c.change, c.proposal.file, c.design.file, c.casiUso]),
+      ingressi.change.map((c) => [c.change, c.proposal?.file, c.design?.file, c.casiUso]),
       [["restituzione", "openspec/changes/restituzione/proposal.md", "openspec/changes/restituzione/design.md", ["UC1"]]],
     );
-    assert.equal(ingressi.change[0]!.design.testo, "# Progettazione\n");
+    assert.equal(ingressi.change[0]!.design?.testo, "# Progettazione\n");
   });
 });
 
@@ -135,7 +149,7 @@ test("UC4.1 il lettore dei casi d'uso riceve testo e percorso di ogni file .md, 
   });
 });
 
-test("RF-29 riporta gli ingressi mancanti e non legge un change senza design.md", async () => {
+test("RF-29 riporta gli ingressi mancanti e RF-146 legge un change senza design.md con il solo proposal.md", async () => {
   const progetto = { ...PROGETTO };
   delete progetto["openspec/changes/restituzione/design.md"];
   delete progetto["src/prestiti.ts"];
@@ -145,6 +159,34 @@ test("RF-29 riporta gli ingressi mancanti e non legge un change senza design.md"
       { tipo: "openspec", file: "openspec/changes/restituzione/design.md" },
       { tipo: "codice" },
     ]);
+    assert.deepEqual(
+      ingressi.change.map((c) => [c.change, c.proposal?.file, "design" in c, c.casiUso]),
+      [["restituzione", "openspec/changes/restituzione/proposal.md", false, ["UC1"]]],
+    );
+    assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
+  });
+});
+
+test("RF-146 un change senza proposal.md si legge con il solo design.md, senza casi d'uso né avviso RF-132", async () => {
+  const progetto = { ...PROGETTO };
+  delete progetto["openspec/changes/restituzione/proposal.md"];
+  await conProgetto(progetto, async (radice) => {
+    const ingressi = await letti(radice);
+    assert.deepEqual(ingressi.mancanti, [{ tipo: "openspec", file: "openspec/changes/restituzione/proposal.md" }]);
+    assert.deepEqual(
+      ingressi.change.map((c) => [c.change, "proposal" in c, c.design?.file, c.casiUso]),
+      [["restituzione", false, "openspec/changes/restituzione/design.md", []]],
+    );
+    assert.deepEqual(ingressi.avvisi, []);
+  });
+});
+
+test("RF-29 un change con le sole specifiche delta non si legge come change", async () => {
+  const progetto = { ...PROGETTO };
+  delete progetto["openspec/changes/restituzione/proposal.md"];
+  delete progetto["openspec/changes/restituzione/design.md"];
+  await conProgetto(progetto, async (radice) => {
+    const ingressi = await letti(radice);
     assert.deepEqual(ingressi.change, []);
     assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
   });
@@ -242,6 +284,28 @@ test("RF-34 le discrepanze si calcolano dopo aver letto casi d'uso e specifiche"
         identificativi: ["REQ-2", "UC9"],
         posizioni: [{ file: "openspec/changes/restituzione/specs/prestiti/spec.md", riga: 3 }],
       },
+    ]);
+  });
+});
+
+test("RF-34 non si calcola se i casi d'uso sono un ingresso mancante: resta solo l'avviso", async () => {
+  const progetto = { ...PROGETTO };
+  delete progetto["casi-d-uso/UC1-prestito.md"];
+  delete progetto["casi-d-uso/altri/UC2-ricerca.md"];
+  await conProgetto(progetto, async (radice) => {
+    const ingressi = await letti(radice);
+    assert.deepEqual(ingressi.mancanti, [{ tipo: "casiDUso" }]);
+    assert.deepEqual(ingressi.discrepanze, []);
+  });
+});
+
+test("RF-34 si calcola come sempre se solo alcuni file dei casi d'uso hanno errori di lettura", async () => {
+  const errore = { file: "casi-d-uso/UC1-prestito.md", riga: 2, motivo: "riga del diagramma non valida" };
+  await conProgetto(PROGETTO, async (radice) => {
+    const ingressi = await letti(radice, lettore([], [errore]));
+    assert.deepEqual(ingressi.mancanti, []);
+    assert.deepEqual(ingressi.discrepanze.map((d) => [d.tipo, d.identificativi]), [
+      ["caso d'uso dichiarato inesistente", ["REQ-2", "UC9"]],
     ]);
   });
 });
