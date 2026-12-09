@@ -1,6 +1,6 @@
 // Plugin di SpecCheck per OpenCode 2.
-// Registra gli strumenti usati dalla skill speccheck-confronto e lo strumento speccheck_stato,
-// che conferma il caricamento. È l'unico file che usa l'interfaccia dei plugin di OpenCode.
+// Registra gli strumenti usati dalla skill speccheck-confronto, lo strumento speccheck_stato, che conferma
+// il caricamento, e il comando /speccheck-ultima-verifica (RV-35). È l'unico file che usa l'interfaccia dei plugin di OpenCode.
 
 import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";

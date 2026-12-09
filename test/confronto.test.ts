@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -249,6 +249,29 @@ test("leggiPerConfronto si ferma se proposal.md non ha casi d'uso da cercare (RF
         "Il change senza-casi non ha casi d'uso da cercare: serve in proposal.md la sezione «Casi d'uso», con un titolo " +
         "«### UCn Titolo» per caso d'uso. Il confronto non si fa.",
     });
+  } finally {
+    await rm(cartella, { recursive: true, force: true });
+  }
+});
+
+test("senza design.md i casi d'uso si giudicano con gli elementi presenti e UC3 resta non trovato", async () => {
+  const cartella = await mkdtemp(path.join(tmpdir(), "speccheck-"));
+  try {
+    await cp(CINEMA, cartella, { recursive: true });
+    await rm(path.join(cartella, "openspec", "changes", "gestione-biglietteria", "design.md"));
+    const lettura = await leggiPerConfronto(cartella, "gestione-biglietteria");
+    assert.equal(lettura.stato, "pronta");
+    assert.deepEqual(
+      lettura.richieste.map((r) => [r.casoDUso, r.elementi.map((e) => e.nome)]),
+      [
+        ["UC1", ["proposal.md", "RF-2", "RF-3", "RF-4"]],
+        ["UC2", ["proposal.md", "RF-1"]],
+        ["UC3", ["proposal.md"]],
+      ],
+    );
+    const senzaDesign = GIUDIZI_CINEMA.map((g) => ({ ...g, elementi: g.elementi.filter((e) => e.elemento !== "design.md") }));
+    const esiti = calcolaEsiti(lettura.richieste, validaGiudizi(lettura.richieste, senzaDesign));
+    assert.deepEqual(esiti.filter((e) => e.nonTrovato).map((e) => e.casoDUso), ["UC3"]);
   } finally {
     await rm(cartella, { recursive: true, force: true });
   }

@@ -70,6 +70,8 @@ test("gli strumenti del confronto leggono il progetto cinema e restituiscono mat
   const esito = (await rapporto.execute({ ...progetto, giudizi }, {})) as { content: unknown; metadata?: unknown };
   assert.match(String(esito.content), /UC3 Applicare un codice sconto\*\*: caso d'uso non trovato nella proposta/);
   assert.deepEqual(esito.metadata, { casiNonTrovati: ["UC3"] });
+});
+
 // Forma dello strumento come la vede OpenCode: nome, descrizione e schema dei parametri.
 interface StrumentoCompleto extends StrumentoRegistrato {
   readonly description: string;
