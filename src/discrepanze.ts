@@ -25,6 +25,11 @@ export interface IngressiLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly requisiti: readonly Requisito[];
+  /**
+   * I casi d'uso sono un ingresso mancante (RF-29): RF-34 non si calcola, l'unica causa è già l'avviso dell'ingresso
+   * mancante e un problema tecnico non diventa una discrepanza di contenuto (A9; docs#215, punto 6).
+   */
+  readonly casiDUsoMancanti?: boolean;
 }
 
 export interface DiscrepanzaIngressi {
@@ -92,7 +97,7 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
     }
   }
   // RF-34: un caso d'uso esiste se compare in un diagramma o ha una sezione di testo
-  for (const requisito of ingressi.requisiti) {
+  for (const requisito of ingressi.casiDUsoMancanti ? [] : ingressi.requisiti) {
     for (const caso of new Set(requisito.casiUso)) {
       if (diagrammi.has(caso) || testi.has(caso)) continue;
       discrepanze.push({

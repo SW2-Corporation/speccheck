@@ -68,7 +68,11 @@ export type EsitoLettura =
 
 export type LeggiTesto = (file: string) => Promise<string>;
 
-const leggiDalDisco: LeggiTesto = (file) => readFile(file, "utf8");
+// Un file salvato in UTF-8 con BOM (per esempio da PowerShell 5) comincia con U+FEFF, che non fa parte del testo.
+const leggiDalDisco: LeggiTesto = async (file) => {
+  const testo = await readFile(file, "utf8");
+  return testo.charCodeAt(0) === 0xfeff ? testo.slice(1) : testo;
+};
 
 /** Legge `speccheck.json` nella radice. Se manca non legge nient'altro e lo dice (RF-18). */
 export async function leggiConfigurazione(
@@ -107,7 +111,7 @@ export async function leggiIngressi(
   /** Testo di un file relativo alla radice; se non si legge, un errore di lettura e nessun testo (RF-30). */
   const documento = async (relativo: string): Promise<Documento | undefined> => {
     try {
-      return { file: relativo, testo: await readFile(path.join(radice, relativo), "utf8") };
+      return { file: relativo, testo: await leggiDalDisco(path.join(radice, relativo)) };
     } catch (errore) {
       // shortcut: un file che non si legge non ha una riga precisa, si indica la prima
       errori.push({ file: relativo, riga: 1, motivo: `il file non si legge: ${(errore as Error).message}` });
@@ -158,6 +162,7 @@ export async function leggiIngressi(
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
+        casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
       }),
       avvisi,
     },
