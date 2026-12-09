@@ -1,5 +1,13 @@
 # Proposal: sistema di biglietteria online del cinema
 
+## Casi d'uso
+
+### UC1 Acquistare un biglietto
+
+### UC2 Autenticarsi
+
+### UC3 Applicare un codice sconto
+
 ## Motivazione
 Permettere agli spettatori registrati di consultare le proiezioni disponibili, scegliere la poltrona in sala e acquistare i biglietti online, riducendo le code alle casse fisiche del cinema.
 

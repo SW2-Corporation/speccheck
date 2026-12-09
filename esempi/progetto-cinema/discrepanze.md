@@ -8,7 +8,7 @@ Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/
 - **Tipologia:** Comportamento diverso / incongruenza tra attori e requisiti.
 - **Caso d'uso coinvolto:** `UC1 Acquistare un biglietto` (`casi-d-uso/UC1-acquistare-un-biglietto.md`, passo 9 e postcondizioni).
 - **File OpenSpec coinvolti:**
-  - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md` (Requisito *Pagamento ed emissione del biglietto*)
+  - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md` (requisito *RF-4 Pagamento ed emissione del biglietto*)
   - `openspec/changes/gestione-biglietteria/proposal.md` (sezione *Ambito*)
   - `openspec/changes/gestione-biglietteria/design.md` (componente *SmsNotificationAdapter*)
 - **Descrizione:** In `UC1` è previsto l'attore secondario `Servizio di posta del cinema` e il sistema invia il codice del biglietto **via email**. Nei requisiti e nel design di OpenSpec il servizio email è assente e il sistema invia invece il codice **via SMS** al numero di telefono dello Spettatore.
@@ -22,7 +22,7 @@ Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/
   - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md`
   - `openspec/changes/gestione-biglietteria/proposal.md`
   - `openspec/changes/gestione-biglietteria/design.md`
-- **Descrizione:** Il caso d'uso `UC3` definisce la possibilità per lo Spettatore di inserire un codice sconto promozionale prima della conferma dell'acquisto, ma tale funzionalità è stata completamente omessa dai requisiti in `spec.md`, dall'ambito in `proposal.md` e dai componenti in `design.md`.
+- **Descrizione:** Il caso d'uso `UC3` definisce la possibilità per lo Spettatore di inserire un codice sconto promozionale prima della conferma dell'acquisto, ma tale funzionalità è stata completamente omessa dai requisiti in `spec.md`, dall'ambito in `proposal.md` e dai componenti in `design.md`. `UC3` compare solo nella sezione *Casi d'uso* di `proposal.md`, che dice quali casi d'uso cercare: SpecCheck deve segnalarlo come caso d'uso non trovato nella proposta.
 
 ---
 
@@ -30,7 +30,7 @@ Elenco delle discrepanze inserite deliberatamente tra i casi d'uso (`casi-d-uso/
 - **Tipologia:** Requisito non tracciato da alcun caso d'uso (verifica inversa / feature creep).
 - **Caso d'uso coinvolto:** Nessuno (assente in `casi-d-uso/`).
 - **File OpenSpec coinvolti:**
-  - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md` (Requisito *Annullamento del biglietto*)
+  - `openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md` (requisito *RF-5 Annullamento del biglietto*, senza la riga `Casi d'uso`)
   - `openspec/changes/gestione-biglietteria/proposal.md` (sezione *Ambito*)
   - `openspec/changes/gestione-biglietteria/design.md` (componente *BiglietteriaService*)
 - **Descrizione:** In `spec.md` (e nei relativi `proposal.md` e `design.md`) è presente il requisito *Annullamento del biglietto*, che consente allo Spettatore di annullare un biglietto fino a 2 ore prima della proiezione ottenendo il rimborso, ma nella cartella `casi-d-uso/` non esiste alcun caso d'uso che descriva questa funzionalità.
