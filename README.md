@@ -3,7 +3,7 @@
 SpecCheck è un'estensione di OpenCode che controlla la coincidenza tra i casi d'uso e i documenti di OpenSpec (`proposal.md`, `design.md`), prima che si passi all'implementazione.
 È il prodotto di SW2 Corporation per il capitolato C9 di Zucchetti S.p.A., progetto didattico di Ingegneria del Software 2026/27, Università degli Studi di Padova.
 
-Questo repository contiene per ora l'ambiente di sviluppo del Proof of Concept e un plugin di prova.
+Questo repository contiene il Proof of Concept: il codice del plugin in `src/` con i suoi test, la progettazione in `decisioni/`, il modello di scrittura dei casi d'uso in `modello-casi-d-uso/` e lo script di installazione `installa.sh`.
 
 ## Strumenti e versioni
 
@@ -95,8 +95,11 @@ Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non l
 .github/                   workflow Verifica, modelli di issue e pull request
 .opencode/plugins/         plugin del progetto caricati da OpenCode
   speccheck/index.ts       punto di ingresso del plugin, rimanda a src/
-src/                       codice del plugin
+decisioni/                 progettazione del PoC: lettura di OpenSpec, configurazione e registro, installazione, architettura
+modello-casi-d-uso/        modello di scrittura dei casi d'uso, con esempio e prova dei formati dei diagrammi
+src/                       codice del plugin, diviso nei componenti della decisione 04
 test/                      test con il runner di Node.js
+installa.sh                installazione di SpecCheck in un progetto (sezione Installazione in un progetto)
 .npmrc                     engine-strict: solo Node.js 26
 package.json               dipendenze fissate e script
 tsconfig.json              opzioni di TypeScript
