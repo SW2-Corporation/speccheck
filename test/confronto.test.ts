@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -221,4 +221,35 @@ test("esitoComplessivo distingue singolare e plurale", () => {
     esitoComplessivo(esiti, 2),
     "Esito: 2 casi d'uso mancanti, 2 casi d'uso da controllare, 2 discrepanze della lettura. Non procedere con l'implementazione.",
   );
+});
+
+test("senza casi d'uso il confronto non dice che si può procedere", () => {
+  assert.equal(esitoComplessivo([]), "Esito: nessun caso d'uso confrontato. Non procedere con l'implementazione.");
+});
+
+test("leggiPerConfronto si ferma se proposal.md non ha casi d'uso da cercare (RF-147)", async () => {
+  const cartella = await mkdtemp(path.join(tmpdir(), "speccheck-"));
+  try {
+    const changeDir = path.join(cartella, "openspec", "changes", "senza-casi");
+    await mkdir(changeDir, { recursive: true });
+    await mkdir(path.join(cartella, "casi-d-uso"));
+    await writeFile(
+      path.join(cartella, "speccheck.json"),
+      JSON.stringify({
+        casiDUso: { percorsi: ["casi-d-uso"] },
+        openspec: { percorsi: ["openspec"] },
+        codice: { percorsi: ["codice"] },
+      }),
+    );
+    await writeFile(path.join(changeDir, "proposal.md"), "# Proposta\n\n## Perché\n\nUn change senza la sezione dei casi d'uso.\n");
+    await writeFile(path.join(changeDir, "design.md"), "# Design\n\nNessun componente.\n");
+    assert.deepEqual(await leggiPerConfronto(cartella, "senza-casi"), {
+      stato: "ferma",
+      messaggio:
+        "Il change senza-casi non ha casi d'uso da cercare: proposal.md non ha la sezione «Casi d'uso» con un titolo " +
+        "«### UCn Titolo» per caso d'uso. Il confronto non si fa.",
+    });
+  } finally {
+    await rm(cartella, { recursive: true, force: true });
+  }
 });

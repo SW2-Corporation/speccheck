@@ -61,7 +61,8 @@ const DEFINIZIONI: Readonly<Record<EsitoElementoCollegato, string>> = {
 
 /**
  * Legge gli ingressi del progetto e prepara le richieste del change. Si ferma, con il messaggio da mostrare, se manca
- * la configurazione, se non è valida o se il change non è tra quelli letti (RF-18, RF-148).
+ * la configurazione, se non è valida, se il change non è tra quelli letti o se non ha casi d'uso da cercare (RF-18,
+ * RF-147, RF-148).
  */
 export async function leggiPerConfronto(radice: string, change: string): Promise<LetturaConfronto> {
   const esito = await leggiIngressi(radice);
@@ -72,6 +73,14 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
   const { ingressi } = esito;
   const letto = ingressi.change.find((c) => c.change === change);
   if (letto === undefined) return { stato: "ferma", messaggio: changeInesistente(change, ingressi.change) ?? "" };
+  if (letto.casiUso.length === 0) {
+    return {
+      stato: "ferma",
+      messaggio:
+        `Il change ${change} non ha casi d'uso da cercare: proposal.md non ha la sezione «Casi d'uso» con un titolo ` +
+        "«### UCn Titolo» per caso d'uso. Il confronto non si fa.",
+    };
+  }
   const testi = ingressi.casiDUso.testi ?? [];
   const richieste = elementiCollegati(letto, ingressi.requisiti).map((collegati): Richiesta => {
     const testo = testi.find((t) => t.id === collegati.casoUso);
@@ -321,16 +330,17 @@ function unaRiga(testo: string): string {
 }
 
 /**
- * Si può procedere solo se tutti i casi d'uso sono coperti e la lettura non ha discrepanze. Un caso d'uso non trovato
- * nella proposta è mancante; ogni altro esito diverso da «coperto» è da controllare.
+ * Si può procedere solo se c'è almeno un caso d'uso, tutti i casi d'uso sono coperti e la lettura non ha discrepanze.
+ * Un caso d'uso non trovato nella proposta è mancante; ogni altro esito diverso da «coperto» è da controllare.
  */
 export function esitoComplessivo(esiti: readonly Pick<EsitoConfronto, "esito" | "nonTrovato">[], discrepanze = 0): string {
   const mancanti = esiti.filter((e) => e.nonTrovato).length;
   const daControllare = esiti.filter((e) => !e.nonTrovato && e.esito !== "coperto").length;
-  if (mancanti === 0 && daControllare === 0 && discrepanze === 0) {
+  if (esiti.length > 0 && mancanti === 0 && daControllare === 0 && discrepanze === 0) {
     return "Esito: tutti i casi d'uso sono coperti. Si può procedere con l'implementazione.";
   }
   const parti: string[] = [];
+  if (esiti.length === 0) parti.push("nessun caso d'uso confrontato");
   if (mancanti > 0) parti.push(mancanti === 1 ? "1 caso d'uso mancante" : `${mancanti} casi d'uso mancanti`);
   if (daControllare > 0) {
     parti.push(daControllare === 1 ? "1 caso d'uso da controllare" : `${daControllare} casi d'uso da controllare`);
