@@ -163,7 +163,7 @@ La skill controlla che ogni caso d'uso di un progetto compaia in `proposal.md` e
 
 1. lo strumento `speccheck_prepara_confronto` legge i casi d'uso di `casi-d-uso/`, scritti secondo il modello dei casi d'uso, e `proposal.md` e `design.md` del change. Restituisce all'LLM le istruzioni e i testi;
 2. l'LLM dà a ogni caso d'uso uno dei cinque esiti della decisione VE-2026-11-26.2 (`coperto`, `parzialmente coperto`, `non coperto`, `incoerente`, `non determinabile`), con una motivazione che cita i file;
-3. lo strumento `speccheck_rapporto_confronto` controlla gli esiti e scrive il rapporto `speccheck.md` nella cartella del change. Il rapporto elenca per primi i casi d'uso non trovati (`non coperto`) e finisce con l'esito complessivo: se manca un caso d'uso, «Non procedere con l'implementazione».
+3. lo strumento `speccheck_rapporto_confronto` controlla gli esiti e scrive il rapporto `speccheck.md` nella cartella del change. Il rapporto elenca per primi i casi d'uso non trovati (`non coperto`) e finisce con l'esito complessivo: «Si può procedere con l'implementazione» solo se tutti i casi d'uso sono `coperto`, altrimenti «Non procedere con l'implementazione».
 
 `tasks.md`, `specs/` e il codice non entrano nel confronto.
 

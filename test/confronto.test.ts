@@ -43,14 +43,30 @@ test("sul progetto cinema il rapporto segnala UC3 come caso d'uso non trovato", 
   const rapporto = componiRapporto(change, casi, esiti);
   assert.match(rapporto, /## Casi d'uso non trovati\n\n- \*\*UC3 Applicare un codice sconto\*\* \(`UC3-applicare-un-codice-sconto\.md`\)/);
   assert.match(rapporto, /\| UC1 Acquistare un biglietto \| incoerente \|/);
-  assert.ok(rapporto.trimEnd().endsWith("Esito: 1 caso d'uso mancante. Non procedere con l'implementazione."));
+  assert.ok(
+    rapporto.trimEnd().endsWith("Esito: 1 caso d'uso mancante, 1 caso d'uso da controllare. Non procedere con l'implementazione."),
+  );
 });
 
-test("senza casi d'uso non coperti il rapporto non ne elenca e permette di procedere", () => {
+test("con tutti i casi d'uso coperti il rapporto non ne elenca e permette di procedere", () => {
   const esiti = validaEsiti(casi, ESITI_CINEMA.map((voce) => ({ ...voce, esito: "coperto" })));
   const rapporto = componiRapporto(change, casi, esiti);
   assert.match(rapporto, /## Casi d'uso non trovati\n\nNessuno\./);
-  assert.ok(rapporto.includes(esitoComplessivo(0)));
+  assert.ok(rapporto.trimEnd().endsWith("Esito: tutti i casi d'uso sono coperti. Si può procedere con l'implementazione."));
+});
+
+test("senza casi d'uso mancanti ma con uno incoerente il rapporto non permette di procedere", () => {
+  const esiti = validaEsiti(casi, ESITI_CINEMA.map((voce) => ({ ...voce, esito: voce.id === "UC1" ? "incoerente" : "coperto" })));
+  const rapporto = componiRapporto(change, casi, esiti);
+  assert.match(rapporto, /## Casi d'uso non trovati\n\nNessuno\./);
+  assert.ok(rapporto.trimEnd().endsWith("Esito: 1 caso d'uso da controllare. Non procedere con l'implementazione."));
+  assert.ok(!rapporto.includes("Si può procedere"));
+});
+
+test("parzialmente coperto e non determinabile non permettono di procedere", () => {
+  for (const esito of ["parzialmente coperto", "non determinabile"] as const) {
+    assert.match(esitoComplessivo([{ id: "UC1", esito, motivazione: "x" }]), /Non procedere/, esito);
+  }
 });
 
 test("componiRapporto protegge le barre verticali della tabella", () => {
@@ -81,5 +97,14 @@ test("validaEsiti non ripete 'manca l'esito' per un caso d'uso con esito sbaglia
 });
 
 test("esitoComplessivo distingue singolare e plurale", () => {
-  assert.equal(esitoComplessivo(2), "Esito: 2 casi d'uso mancanti. Non procedere con l'implementazione.");
+  const esiti: EsitoCasoDUso[] = [
+    { id: "UC1", esito: "non coperto", motivazione: "x" },
+    { id: "UC2", esito: "non coperto", motivazione: "x" },
+    { id: "UC3", esito: "incoerente", motivazione: "x" },
+    { id: "UC4", esito: "parzialmente coperto", motivazione: "x" },
+  ];
+  assert.equal(
+    esitoComplessivo(esiti),
+    "Esito: 2 casi d'uso mancanti, 2 casi d'uso da controllare. Non procedere con l'implementazione.",
+  );
 });

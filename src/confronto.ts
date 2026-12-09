@@ -154,12 +154,24 @@ export function componiRapporto(change: Change, casi: readonly CasoDUso[], esiti
     const voce = perId.get(caso.id);
     righe.push(`| ${caso.id} ${caso.titolo} | ${voce?.esito ?? ""} | ${(voce?.motivazione ?? "").replaceAll("|", "\\|").replaceAll("\n", " ")} |`);
   }
-  righe.push("", esitoComplessivo(mancanti.length));
+  righe.push("", esitoComplessivo(esiti));
   return righe.join("\n") + "\n";
 }
 
-export function esitoComplessivo(mancanti: number): string {
-  if (mancanti === 0) return "Esito: nessun caso d'uso mancante. Si può procedere con l'implementazione.";
-  const quanti = mancanti === 1 ? "1 caso d'uso mancante" : `${mancanti} casi d'uso mancanti`;
-  return `Esito: ${quanti}. Non procedere con l'implementazione.`;
+/**
+ * Si può procedere solo se tutti i casi d'uso sono coperti. Un caso d'uso non coperto è mancante;
+ * uno parzialmente coperto, incoerente o non determinabile è da controllare.
+ */
+export function esitoComplessivo(esiti: readonly EsitoCasoDUso[]): string {
+  const mancanti = esiti.filter((voce) => voce.esito === NON_TROVATO).length;
+  const daControllare = esiti.filter((voce) => voce.esito !== NON_TROVATO && voce.esito !== "coperto").length;
+  if (mancanti === 0 && daControllare === 0) {
+    return "Esito: tutti i casi d'uso sono coperti. Si può procedere con l'implementazione.";
+  }
+  const parti: string[] = [];
+  if (mancanti > 0) parti.push(mancanti === 1 ? "1 caso d'uso mancante" : `${mancanti} casi d'uso mancanti`);
+  if (daControllare > 0) {
+    parti.push(daControllare === 1 ? "1 caso d'uso da controllare" : `${daControllare} casi d'uso da controllare`);
+  }
+  return `Esito: ${parti.join(", ")}. Non procedere con l'implementazione.`;
 }

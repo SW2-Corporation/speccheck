@@ -20,7 +20,7 @@ Controlla la coincidenza tra i casi d'uso di un progetto e un change di OpenSpec
    Giudica solo dai testi dati dallo strumento: non leggere specs/, tasks.md o il codice, e non dedurre contenuti che i file non scrivono.
 3. Chiama lo strumento `speccheck_rapporto_confronto` con `progetto`, `change` ed `esiti`: un elenco con un oggetto `{ "id", "esito", "motivazione" }` per ogni caso d'uso. Se lo strumento rifiuta gli esiti, correggi quelli indicati e richiamalo.
 4. Mostra all'utente il rapporto restituito, senza riassumerlo.
-5. Se il rapporto finisce con «Non procedere con l'implementazione», non implementare il change e non continuare con openspec apply: indica i casi d'uso non trovati e chiedi all'utente come procedere (aggiornare proposal.md e design.md, oppure i casi d'uso). Altrimenti di' che si può procedere.
+5. Se il rapporto finisce con «Non procedere con l'implementazione», non implementare il change e non continuare con openspec apply: indica i casi d'uso non trovati e quelli da controllare (parzialmente coperti, incoerenti o non determinabili) e chiedi all'utente come procedere (aggiornare proposal.md e design.md, oppure i casi d'uso). Si può procedere solo se il rapporto dice che tutti i casi d'uso sono coperti.
 
 **Regole**
 - Non modificare casi d'uso, proposal.md né design.md: SpecCheck controlla, non corregge.
