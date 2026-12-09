@@ -13,6 +13,7 @@ interface StrumentoRegistrato {
 function contestoDiProva(cartella: string, registrati: StrumentoRegistrato[]): Plugin.Context {
   const contesto = {
     location: { directory: cartella },
+    command: { transform: async () => {} },
     tool: {
       transform: async (modifica: (editor: { add(strumento: StrumentoRegistrato): void }) => void) => {
         modifica({ add: (strumento) => registrati.push(strumento) });

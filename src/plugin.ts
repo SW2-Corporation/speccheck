@@ -1,8 +1,10 @@
 // Plugin di SpecCheck per OpenCode 2.
-// Per ora registra solo lo strumento speccheck_stato, che conferma il caricamento.
+// Registra lo strumento speccheck_stato, che conferma il caricamento, e il comando /speccheck-ultima-verifica (RV-35).
 
 import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";
+import { COMANDO_ULTIMA_VERIFICA, changeDelComando, testoUltimaVerifica } from "./ultima-verifica.ts";
+import { leggiVerifiche } from "./verifiche.ts";
 
 export default Plugin.define({
   id: "speccheck",
@@ -20,6 +22,17 @@ export default Plugin.define({
           return {
             content: descriviStato({ versione: VERSIONE, cartella: ctx.location.directory }),
           };
+        },
+      });
+    });
+    // decisione 04: il riepilogo entra nella sessione con session.synthetic e resume false, senza risvegliare il modello
+    await ctx.command.transform((editor) => {
+      editor.add({
+        name: COMANDO_ULTIMA_VERIFICA,
+        description: "Mostra il riepilogo dell'ultima verifica registrata, o dell'ultima verifica del change indicato, senza passare dal modello.",
+        async execute({ sessionID, prompt }) {
+          const testo = testoUltimaVerifica(await leggiVerifiche(ctx.location.directory), changeDelComando(prompt.text));
+          await ctx.session.synthetic({ sessionID, text: testo, resume: false });
         },
       });
     });
