@@ -67,6 +67,28 @@ OpenSpec invia a PostHog statistiche d'uso anonime, legate a un identificativo c
 - bash e zsh: `export OPENSPEC_TELEMETRY=0` nel file di avvio della shell;
 - Windows (PowerShell): `[Environment]::SetEnvironmentVariable("OPENSPEC_TELEMETRY", "0", "User")`, poi si riapre il terminale.
 
+## Configurazione della verifica
+
+Il progetto verificato dice a SpecCheck dove si trovano i suoi ingressi con il file `speccheck.json` nella propria radice. Per ciascuno dei tre tipi di ingresso ci sono uno o più percorsi da leggere e, se servono, i percorsi da escludere:
+
+```json
+{
+  "casiDUso": { "percorsi": ["casi-d-uso"] },
+  "openspec": { "percorsi": ["openspec"] },
+  "codice": { "percorsi": ["src", "test"], "escludi": ["src/generato"] }
+}
+```
+
+- `casiDUso`: i file dei casi d'uso, con diagramma e testo.
+- `openspec`: la cartella di OpenSpec, con le specifiche e i change; un solo percorso.
+- `codice`: il codice TypeScript con i suoi test.
+- `percorsi`: obbligatorio, almeno un file o una cartella; le cartelle si leggono con tutte le sottocartelle.
+- `escludi`: facoltativo; un file o una cartella esclusi non si leggono, anche se stanno sotto un percorso da leggere.
+
+I percorsi sono relativi alla radice del progetto, con `/` o `\`; non possono essere assoluti né uscire dal progetto (`..`). Chiavi diverse da queste rendono la configurazione non valida, con il motivo.
+
+Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non legge altri file del progetto.
+
 ## Struttura
 
 ```
@@ -97,11 +119,22 @@ LICENSE                    licenza MIT
 |---|---|
 | `npm run tipi` | controlla i tipi con `tsc --noEmit` |
 | `npm test` | esegue i test di `test/` con `node --test` |
-| `npm run verifica` | tipi e test, come il workflow `Verifica` |
+| `npm run copertura` | esegue i test con la copertura di `src/`: fallisce sotto il 90% di righe e funzioni o l'80% di rami |
+| `npm run verifica` | tipi, test e copertura (`tipi` e `copertura`), come il workflow `Verifica` |
 | `npm run opencode` | avvia OpenCode con il binario fissato |
 | `npm run openspec -- <comando>` | esegue la CLI di OpenSpec |
 
 Node.js 26 esegue i file `.ts` togliendo i tipi. Per questo il codice usa solo sintassi cancellabile (niente `enum` né `namespace`) e gli import locali con l'estensione `.ts`. `tsconfig.json` lo controlla con `erasableSyntaxOnly`.
+
+## Installazione in un progetto
+
+Lo script bash `installa.sh` della radice (Linux e macOS; su Windows con il bash di Git) installa SpecCheck nella configurazione di OpenCode del progetto da verificare, cioè nella sua cartella `.opencode/`:
+
+```sh
+bash installa.sh <cartella-del-progetto>
+```
+
+Lo script copia la logica di `src/` in `.opencode/speccheck/`, scrive il punto d'ingresso del plugin in `.opencode/plugins/speccheck/index.ts`, copia lì anche `package.json` e `package-lock.json` ed esegue `npm ci --omit=dev --ignore-scripts`, che installa le dipendenze a runtime con le versioni esatte (serve npm con la rete; se non riesce, lo script si ferma con errore), scrive `.opencode/speccheck/.gitignore` con `node_modules/` e copia le skill e i comandi di SpecCheck, cioè quelli di `.opencode/skills/` e `.opencode/commands/` il cui nome comincia con `speccheck`. Alla fine mostra la versione installata e l'elenco di comandi, skill e tool. Rieseguito, sostituisce solo questi file: gli altri file del progetto, compresi altri plugin e skill, restano come sono. Il pacchetto `@opencode/plugin` lo fornisce OpenCode.
 
 ## Controllo del plugin di prova
 
@@ -119,6 +152,8 @@ OpenCode carica i plugin di una cartella alla prima richiesta, e quella richiest
    La prima chiamata avvia il caricamento e risponde con una lista vuota.
 3. Dopo qualche secondo si ripete la chiamata. La risposta contiene il plugin `speccheck` con `"status":"active"`.
 4. Si ferma il server con Ctrl+C.
+
+Il test `test/opencode.test.ts` fa lo stesso controllo in automatico con `npm run verifica`: avvia il server su una porta libera e lo ferma alla fine.
 
 Nessuna API elenca i tool. In una sessione di OpenCode si può chiedere all'agente di usare `speccheck_stato`, che risponde `SpecCheck <versione> attivo in <cartella>`. Le skill invece si elencano: con lo stesso server, `npx opencode api --server http://127.0.0.1:47124 GET /api/skill` deve contenere `speccheck-confronto`. In Git Bash su Windows si imposta prima `MSYS_NO_PATHCONV=1`, altrimenti `/api/...` diventa un percorso di Windows.
 

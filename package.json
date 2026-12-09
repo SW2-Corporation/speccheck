@@ -13,7 +13,8 @@
     "openspec": "openspec",
     "tipi": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
-    "verifica": "npm run tipi && npm test"
+    "copertura": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include-all --test-coverage-lines=90 --test-coverage-functions=90 --test-coverage-branches=80 \"test/**/*.test.ts\"",
+    "verifica": "npm run tipi && npm run copertura"
   },
   "devDependencies": {
     "@fission-ai/openspec": "2.1.1",
@@ -24,5 +25,8 @@
   },
   "allowScripts": {
     "@opencode/cli@2.3.2": true
+  },
+  "dependencies": {
+    "mermaid": "12.3.0"
   }
 }

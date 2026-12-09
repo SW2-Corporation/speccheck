@@ -9,12 +9,38 @@ jobs:
   verifica:
     runs-on: ubuntu-latest
     steps:
+      # tutta la storia: serve al controllo dei commit della pull request
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
           cache: npm
+
+      # Le Norme di Progetto (v0.9.0, struttura del repository del prodotto) fissano le voci della radice
+      - name: Struttura del repository
+        run: |
+          ammesse=".gitattributes .github .gitignore .npmrc .opencode LICENSE README.md decisioni esempi installa.sh modello-casi-d-uso package-lock.json package.json src test tsconfig.json"
+          estranee=$(git ls-files | cut -d/ -f1 | sort -u | grep -vxF -f <(tr ' ' '\n' <<< "$ammesse") || true)
+          if [ -n "$estranee" ]; then
+            echo "Voci non previste dalle Norme di Progetto nella radice del repository:"
+            echo "$estranee"
+            exit 1
+          fi
+
+      # Ogni commit porta solo l'identità git del membro: nessuna riga di trailer
+      - name: Commit della pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          trovati=$(git log --format='%h %(trailers:only,unfold,separator=%x20)' \
+            "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" | awk 'NF > 1')
+          if [ -n "$trovati" ]; then
+            echo "Commit con righe di trailer:"
+            echo "$trovati"
+            exit 1
+          fi
 
       # allowScripts in package.json permette il postinstall di @opencode/cli, che copia il binario
       - name: Installazione
@@ -27,5 +53,56 @@ jobs:
           echo "atteso: $atteso, trovato: $trovato"
           test "$trovato" = "$atteso"
 
-      - name: Tipi e test
+      - name: Tipi, test e copertura
+        run: npm run verifica
+
+      # OpenCode carica il plugin da questo file: deve importarsi con Node.js
+      - name: Caricamento del plugin
+        run: |
+          node --input-type=module -e '
+            const { default: plugin } = await import("./.opencode/plugins/speccheck/index.ts");
+            if (plugin?.id !== "speccheck") throw new Error("punto di ingresso senza il plugin speccheck");
+            console.log("plugin caricato:", plugin.id);
+          '
+
+      - name: Progetti di prova di OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          openspec="$GITHUB_WORKSPACE/node_modules/.bin/openspec"
+          for progetto in esempi/*/; do
+            [ -d "$progetto/openspec" ] || continue
+            echo "== $progetto"
+            (cd "$progetto" && "$openspec" validate --all --strict --no-interactive)
+          done
+
+  # RV-6: lo script di installazione è bash eseguibile anche su macOS, dove la bash di sistema è la 3.2.
+  # Job a parte: il controllo richiesto dalle regole di main resta «verifica».
+  verifica-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+
+      # i test lanciano «bash» dal PATH: davanti va quella di sistema, non quella di Homebrew
+      - name: Bash di sistema
+        run: |
+          mkdir -p "$RUNNER_TEMP/bash-di-sistema"
+          ln -sf /bin/bash "$RUNNER_TEMP/bash-di-sistema/bash"
+          echo "$RUNNER_TEMP/bash-di-sistema" >> "$GITHUB_PATH"
+
+      - name: Versione della bash
+        run: |
+          versione="$(bash -c 'echo "$BASH_VERSION"')"
+          echo "bash $versione"
+          case "$versione" in 3.2.*) ;; *) echo "attesa la bash 3.2 di macOS"; exit 1 ;; esac
+
+      - name: Installazione
+        run: npm ci
+
+      - name: Tipi, test e copertura
         run: npm run verifica
