@@ -144,6 +144,21 @@ test("RF-34 segnala un requisito che dichiara come origine un caso d'uso inesist
   );
 });
 
+test("RF-34 non si calcola quando i casi d'uso sono un ingresso mancante; RF-31 sui requisiti sì", () => {
+  const requisiti = [
+    requisito("REQ-1", "specs/prestiti/spec.md", 8, ["UC1"]),
+    requisito("REQ-1", "specs/prestiti/spec.md", 20, ["UC2"]),
+  ];
+  assert.deepEqual(
+    calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti, casiDUsoMancanti: true }).map((d) => [d.tipo, d.identificativi]),
+    [["identificativo duplicato", ["REQ-1"]]],
+  );
+  assert.deepEqual(
+    calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti, casiDUsoMancanti: false }).map((d) => d.tipo),
+    ["identificativo duplicato", "caso d'uso dichiarato inesistente", "caso d'uso dichiarato inesistente"],
+  );
+});
+
 test("RQ-1 il risultato non dipende dall'ordine degli ingressi e i tipi seguono l'ordine RF-31–RF-34", () => {
   const ingressi: IngressiLetti = {
     casiNeiDiagrammi: [
