@@ -21,37 +21,50 @@ export interface Dipendenze {
 export class BiglietteriaService {
   readonly #dipendenze: Dipendenze;
   readonly #biglietti: Biglietto[];
+  /** Poltrone bloccate da un acquisto in corso, come proiezione/poltrona (design.md, BiglietteriaService). */
+  readonly #bloccate = new Set<string>();
 
   constructor(dipendenze: Dipendenze, biglietti: Biglietto[]) {
     this.#dipendenze = dipendenze;
     this.#biglietti = biglietti;
   }
 
-  /** Prezzo base del biglietto per una poltrona libera. */
+  /** Prezzo base del biglietto per una poltrona libera e non bloccata da un altro acquisto. */
   prezzoBase(proiezioneId: string, poltrona: string): number {
-    if (!this.#dipendenze.proiezioni.poltronaLibera(proiezioneId, poltrona)) {
+    if (this.#bloccate.has(`${proiezioneId}/${poltrona}`) || !this.#dipendenze.proiezioni.poltronaLibera(proiezioneId, poltrona)) {
       throw new Error("La poltrona non è disponibile");
     }
     return this.#dipendenze.proiezioni.proiezione(proiezioneId).prezzoBase;
   }
 
-  /** Addebita il prezzo base, registra il biglietto e invia il codice via SMS. */
+  /**
+   * Blocca la poltrona, addebita il prezzo base, registra il biglietto e invia il codice via SMS.
+   * Il blocco precede l'addebito: due acquisti insieme della stessa poltrona non riescono entrambi.
+   */
   async acquista(token: string, proiezioneId: string, poltrona: string): Promise<Biglietto> {
     const { auth, pagamenti, sms } = this.#dipendenze;
     const sessione = auth.sessioneAttiva(token);
     const importo = this.prezzoBase(proiezioneId, poltrona);
-    if (!(await pagamenti.addebita(sessione.spettatoreId, importo))) {
-      throw new Error("Il pagamento non è riuscito");
+    const chiave = `${proiezioneId}/${poltrona}`;
+    this.#bloccate.add(chiave);
+    let biglietto: Biglietto;
+    try {
+      if (!(await pagamenti.addebita(sessione.spettatoreId, importo))) {
+        throw new Error("Il pagamento non è riuscito");
+      }
+      biglietto = {
+        codice: randomUUID(),
+        spettatoreId: sessione.spettatoreId,
+        proiezioneId,
+        poltrona,
+        importo,
+        stato: "valido",
+      };
+      this.#biglietti.push(biglietto);
+    } finally {
+      // registrato il biglietto, la poltrona resta occupata; con il pagamento rifiutato torna libera
+      this.#bloccate.delete(chiave);
     }
-    const biglietto: Biglietto = {
-      codice: randomUUID(),
-      spettatoreId: sessione.spettatoreId,
-      proiezioneId,
-      poltrona,
-      importo,
-      stato: "valido",
-    };
-    this.#biglietti.push(biglietto);
     await sms.inviaCodice(auth.spettatore(sessione.spettatoreId).telefono, biglietto.codice);
     return biglietto;
   }

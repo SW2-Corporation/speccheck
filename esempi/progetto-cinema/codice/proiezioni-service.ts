@@ -1,5 +1,6 @@
 // ProiezioniService di design.md: proiezioni programmate e poltrone libere.
 
+import type { AuthService } from "./auth-service.ts";
 import type { Biglietto, Proiezione } from "./modello.ts";
 
 export interface ProiezioneDisponibile {
@@ -8,10 +9,12 @@ export interface ProiezioneDisponibile {
 }
 
 export class ProiezioniService {
+  readonly #auth: AuthService;
   readonly #proiezioni: readonly Proiezione[];
   readonly #biglietti: () => readonly Biglietto[];
 
-  constructor(proiezioni: readonly Proiezione[], biglietti: () => readonly Biglietto[]) {
+  constructor(auth: AuthService, proiezioni: readonly Proiezione[], biglietti: () => readonly Biglietto[]) {
+    this.#auth = auth;
     this.#proiezioni = proiezioni;
     this.#biglietti = biglietti;
   }
@@ -29,8 +32,9 @@ export class ProiezioniService {
     );
   }
 
-  /** Proiezioni non ancora iniziate, con il numero di poltrone libere. */
-  elenca(ora: Date): ProiezioneDisponibile[] {
+  /** Proiezioni non ancora iniziate, con il numero di poltrone libere. Solo per lo Spettatore autenticato (spec.md). */
+  elenca(token: string, ora: Date): ProiezioneDisponibile[] {
+    this.#auth.sessioneAttiva(token);
     return this.#proiezioni
       .filter((p) => p.inizio > ora)
       .map((proiezione) => ({
