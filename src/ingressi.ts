@@ -11,6 +11,7 @@ import {
   type Configurazione,
   type EsitoConfigurazione,
 } from "./configurazione.ts";
+import { leggiCasiDUso as leggiCasiDUsoUniti } from "./casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
 import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
 import {
@@ -33,7 +34,20 @@ export interface CasiDUsoLetti {
 }
 
 /** Lettore dei casi d'uso: riceve i file `.md` dei casi d'uso, in ordine di percorso, e non legge il disco. */
-export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti;
+export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti | Promise<CasiDUsoLetti>;
+
+/**
+ * Lettura dei casi d'uso della decisione 04 (diagrammi e testo, uniti per identificativo), nella forma che serve alle
+ * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo.
+ */
+export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
+  const { casiDUso, testi, errori } = await leggiCasiDUsoUniti(documenti);
+  return {
+    casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) => occorrenze.map(({ file, riga }) => ({ id, file, riga }))),
+    sezioniDiTesto: testi.map(({ id, file, riga }) => ({ id, file, riga })),
+    errori,
+  };
+}
 
 /** Risultato della lettura, con le parti della tabella della decisione 04. */
 export interface IngressiLettiCompleti {
@@ -79,8 +93,11 @@ function confronta(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Legge gli ingressi del progetto con radice `radice`. */
-export async function leggiIngressi(radice: string, leggiCasiDUso: LettoreCasiDUso): Promise<EsitoLettura> {
+/** Legge gli ingressi del progetto con radice `radice`; i casi d'uso con la Lettura dei casi d'uso, se non se ne passa un altro lettore. */
+export async function leggiIngressi(
+  radice: string,
+  leggiCasiDUso: LettoreCasiDUso = lettoreCasiDUso,
+): Promise<EsitoLettura> {
   const esito = await leggiConfigurazione(radice);
   if (esito.stato !== "letta") return esito;
   const { configurazione } = esito;
@@ -100,7 +117,7 @@ export async function leggiIngressi(radice: string, leggiCasiDUso: LettoreCasiDU
   const documenti = async (elenco: readonly string[]): Promise<Documento[]> =>
     (await Promise.all(elenco.map(documento))).filter((d): d is Documento => d !== undefined);
 
-  const casiDUso = leggiCasiDUso(await documenti(file.casiDUso));
+  const casiDUso = await leggiCasiDUso(await documenti(file.casiDUso));
   errori.push(...casiDUso.errori);
 
   // specifiche principali, poi le delta di ogni change in ordine di nome, come in OpenSpec
