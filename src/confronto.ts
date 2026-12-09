@@ -77,7 +77,7 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
     return {
       stato: "ferma",
       messaggio:
-        `Il change ${change} non ha casi d'uso da cercare: proposal.md non ha la sezione «Casi d'uso» con un titolo ` +
+        `Il change ${change} non ha casi d'uso da cercare: serve in proposal.md la sezione «Casi d'uso», con un titolo ` +
         "«### UCn Titolo» per caso d'uso. Il confronto non si fa.",
     };
   }

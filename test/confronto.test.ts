@@ -246,7 +246,7 @@ test("leggiPerConfronto si ferma se proposal.md non ha casi d'uso da cercare (RF
     assert.deepEqual(await leggiPerConfronto(cartella, "senza-casi"), {
       stato: "ferma",
       messaggio:
-        "Il change senza-casi non ha casi d'uso da cercare: proposal.md non ha la sezione «Casi d'uso» con un titolo " +
+        "Il change senza-casi non ha casi d'uso da cercare: serve in proposal.md la sezione «Casi d'uso», con un titolo " +
         "«### UCn Titolo» per caso d'uso. Il confronto non si fa.",
     });
   } finally {
