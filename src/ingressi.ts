@@ -141,6 +141,7 @@ export async function leggiIngressi(radice: string, leggiCasiDUso: LettoreCasiDU
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
+        casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
       }),
       avvisi,
     },

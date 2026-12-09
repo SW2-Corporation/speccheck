@@ -246,6 +246,28 @@ test("RF-34 le discrepanze si calcolano dopo aver letto casi d'uso e specifiche"
   });
 });
 
+test("RF-34 non si calcola se i casi d'uso sono un ingresso mancante: resta solo l'avviso", async () => {
+  const progetto = { ...PROGETTO };
+  delete progetto["casi-d-uso/UC1-prestito.md"];
+  delete progetto["casi-d-uso/altri/UC2-ricerca.md"];
+  await conProgetto(progetto, async (radice) => {
+    const ingressi = await letti(radice);
+    assert.deepEqual(ingressi.mancanti, [{ tipo: "casiDUso" }]);
+    assert.deepEqual(ingressi.discrepanze, []);
+  });
+});
+
+test("RF-34 si calcola come sempre se solo alcuni file dei casi d'uso hanno errori di lettura", async () => {
+  const errore = { file: "casi-d-uso/UC1-prestito.md", riga: 2, motivo: "riga del diagramma non valida" };
+  await conProgetto(PROGETTO, async (radice) => {
+    const ingressi = await letti(radice, lettore([], [errore]));
+    assert.deepEqual(ingressi.mancanti, []);
+    assert.deepEqual(ingressi.discrepanze.map((d) => [d.tipo, d.identificativi]), [
+      ["caso d'uso dichiarato inesistente", ["REQ-2", "UC9"]],
+    ]);
+  });
+});
+
 test("RF-132 un change senza la sezione dei casi d'uso dà un avviso", async () => {
   const progetto = { ...PROGETTO, "openspec/changes/restituzione/proposal.md": "# Restituzione\n" };
   await conProgetto(progetto, async (radice) => {
