@@ -86,7 +86,8 @@ const RIGA_DEL_PARSER = /at line (\d+)/;
 
 const elenco = <T>(valori: Elenco<T>): T[] => (valori instanceof Map ? [...valori.values()] : [...(valori as T[])]);
 
-const escapeRegExp = (testo: string) => testo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Testo letterale in un'espressione regolare: i caratteri speciali dell'identificativo non valgono come operatori. */
+const letterale = (testo: string) => testo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Legge il diagramma di ogni file, nell'ordine dato: un file con errori non ferma gli altri (RF-30). */
 export async function leggiDiagrammi(files: readonly FileCasiDUso[]): Promise<DiagrammiLetti> {
@@ -154,8 +155,8 @@ export async function leggiDiagramma({ file, testo }: FileCasiDUso): Promise<Dia
 
   /** Riga del file in cui l'elemento è dichiarato (`id(` o `actor id`), altrimenti la prima in cui compare. */
   const rigaDi = (id: string): number => {
-    const parola = new RegExp(`(?<![\\w-])${escapeRegExp(id)}(?![\\w-])`);
-    const dichiarazione = new RegExp(`^\\s*(?:actor\\s+)?${escapeRegExp(id)}\\s*(?:\\(|$)`);
+    const parola = new RegExp(`(?<![\\w-])${letterale(id)}(?![\\w-])`);
+    const dichiarazione = new RegExp(`^\\s*(?:actor\\s+)?${letterale(id)}\\s*(?:\\(|$)`);
     const i = sorgente.findIndex((r) => dichiarazione.test(r));
     const j = i >= 0 ? i : sorgente.findIndex((r) => parola.test(r));
     return primaRiga + Math.max(j, 0);

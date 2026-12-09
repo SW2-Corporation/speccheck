@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CARTELLA_VERIFICHE,
+  ESITI_REQUISITO,
   FORMATO,
   leggiVerifiche,
   registraVerifica,
@@ -183,11 +184,22 @@ test("RF-78: il riepilogo di una verifica tra requisiti e codice conta i requisi
     riepilogoVerifica(REQUISITI),
     [
       "Verifica tra requisiti e codice: progetto (2026-12-01T11:00:00.000Z)",
-      "Requisiti per esito: non giudicato 1, implementato 2, non verificabile sul codice 1",
+      "Requisiti per esito: implementato 2, non verificabile sul codice 1, non giudicato 1",
       "Discrepanze per gravità: alta 0, media 0",
       "Avvisi: 0",
     ].join("\n"),
   );
+});
+
+test("RF-78: i requisiti per esito seguono l'ordine degli esiti di un requisito (A14), non quello dei casi d'uso", () => {
+  const esiti = [...ESITI_REQUISITO].reverse().map((esito, n) => ({ id: `REQ-${n + 1}`, esito, motivazione: "m" }));
+  const riepilogo = riepilogoVerifica({ ...REQUISITI, tipo: "requisito", ambito: "REQ-1", esiti });
+  assert.ok(riepilogo.includes(`Requisiti per esito: ${ESITI_REQUISITO.map((e) => `${e} 1`).join(", ")}\n`), riepilogo);
+});
+
+test("RF-78: un esito fuori dall'elenco del tipo di verifica va in fondo al riepilogo, in ordine alfabetico", () => {
+  const esiti = [{ id: "REQ-8", esito: "sconosciuto", motivazione: "m" }, { id: "REQ-9", esito: "altro", motivazione: "m" }, ...REQUISITI.esiti];
+  assert.match(riepilogoVerifica({ ...REQUISITI, esiti }), /Requisiti per esito: implementato 2, non verificabile sul codice 1, non giudicato 1, altro 1, sconosciuto 1\n/);
 });
 
 test("RF-78: il riepilogo di una verifica senza esiti lo dice", () => {
