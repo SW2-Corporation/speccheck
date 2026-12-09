@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leggiRichiestaConfronto, leggiRichiestaRapporto } from "../src/richieste.ts";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "../src/richieste.ts";
+
+const RADICE = fileURLToPath(new URL("..", import.meta.url));
+const CINEMA = path.join(RADICE, "esempi", "progetto-cinema");
 
 test("leggiRichiestaConfronto usa la cartella aperta se manca il progetto", () => {
   assert.deepEqual(leggiRichiestaConfronto({ change: "gestione-biglietteria" }), { progetto: ".", change: "gestione-biglietteria" });
@@ -16,10 +21,22 @@ test("leggiRichiestaConfronto rifiuta input senza change o non oggetto", () => {
   assert.throws(() => leggiRichiestaConfronto(null), /deve essere un oggetto/);
 });
 
-test("leggiRichiestaRapporto accetta gli esiti come elenco o come testo JSON", () => {
-  const esiti = [{ id: "UC1", esito: "coperto", motivazione: "x" }];
-  assert.deepEqual(leggiRichiestaRapporto({ change: "c", esiti }).esiti, esiti);
-  assert.deepEqual(leggiRichiestaRapporto({ change: "c", esiti: JSON.stringify(esiti) }).esiti, esiti);
-  assert.throws(() => leggiRichiestaRapporto({ change: "c" }), /Manca il campo "esiti"/);
-  assert.throws(() => leggiRichiestaRapporto({ change: "c", esiti: "non json" }), /non è un elenco/);
+test("leggiRichiestaRapporto accetta i giudizi come elenco o come testo JSON", () => {
+  const giudizi = [{ casoDUso: "UC1", elementi: [], nonRiportati: [] }];
+  assert.deepEqual(leggiRichiestaRapporto({ change: "c", giudizi }).giudizi, giudizi);
+  assert.deepEqual(leggiRichiestaRapporto({ change: "c", giudizi: JSON.stringify(giudizi) }).giudizi, giudizi);
+  assert.throws(() => leggiRichiestaRapporto({ change: "c" }), /Manca il campo "giudizi"/);
+  assert.throws(() => leggiRichiestaRapporto({ change: "c", giudizi: "non json" }), /non è un elenco/);
+});
+
+test("risolviCartellaProgetto resta dentro la cartella aperta in OpenCode", () => {
+  assert.equal(risolviCartellaProgetto(RADICE, "esempi/progetto-cinema"), CINEMA);
+  assert.equal(risolviCartellaProgetto(RADICE, "."), path.resolve(RADICE));
+  assert.throws(() => risolviCartellaProgetto(RADICE, ".."), /fuori da/);
+  assert.throws(() => risolviCartellaProgetto(CINEMA, "../../src"), /fuori da/);
+});
+
+test("risolviCartellaProgetto accetta una cartella il cui nome comincia con due punti", () => {
+  assert.equal(risolviCartellaProgetto(RADICE, "..bozze"), path.join(path.resolve(RADICE), "..bozze"));
+  assert.equal(risolviCartellaProgetto(RADICE, "esempi/..cinema"), path.join(path.resolve(RADICE), "esempi", "..cinema"));
 });

@@ -1,5 +1,7 @@
 // Lettura dell'input degli strumenti del confronto. OpenCode lo passa come valore non tipizzato.
 
+import path from "node:path";
+
 export interface RichiestaConfronto {
   /** Cartella del progetto, relativa a quella in cui gira OpenCode. */
   readonly progetto: string;
@@ -7,8 +9,8 @@ export interface RichiestaConfronto {
 }
 
 export interface RichiestaRapporto extends RichiestaConfronto {
-  /** Esiti dell'LLM, ancora da controllare con validaEsiti. */
-  readonly esiti: unknown;
+  /** Giudizi del modello, ancora da controllare con validaGiudizi. */
+  readonly giudizi: unknown;
 }
 
 export function leggiRichiestaConfronto(input: unknown): RichiestaConfronto {
@@ -21,8 +23,22 @@ export function leggiRichiestaConfronto(input: unknown): RichiestaConfronto {
 
 export function leggiRichiestaRapporto(input: unknown): RichiestaRapporto {
   const campi = comeOggetto(input);
-  if (!("esiti" in campi)) throw new Error('Manca il campo "esiti"');
-  return { ...leggiRichiestaConfronto(campi), esiti: daTestoJson(campi["esiti"]) };
+  if (!("giudizi" in campi)) throw new Error('Manca il campo "giudizi"');
+  return { ...leggiRichiestaConfronto(campi), giudizi: daTestoJson(campi["giudizi"]) };
+}
+
+/**
+ * Risolve la cartella del progetto rispetto a quella in cui gira OpenCode.
+ * Rifiuta le cartelle esterne, per non leggere fuori dal progetto aperto.
+ */
+export function risolviCartellaProgetto(radice: string, progetto: string): string {
+  const cartella = path.resolve(radice, progetto);
+  const relativo = path.relative(path.resolve(radice), cartella);
+  // `..` o `../...` escono dal progetto; una cartella che si chiama `..qualcosa` no
+  if (relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) {
+    throw new Error(`La cartella ${progetto} è fuori da ${radice}`);
+  }
+  return cartella;
 }
 
 /** Alcuni modelli passano l'elenco come testo JSON invece che come elenco. */
@@ -31,7 +47,7 @@ function daTestoJson(valore: unknown): unknown {
   try {
     return JSON.parse(valore);
   } catch {
-    throw new Error('Il campo "esiti" non è un elenco né un testo JSON valido');
+    throw new Error('Il campo "giudizi" non è un elenco né un testo JSON valido');
   }
 }
 

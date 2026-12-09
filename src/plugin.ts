@@ -4,13 +4,13 @@
 
 import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";
-import { componiRapporto, casiNonTrovati, preparaConfronto, validaEsiti, ESITI } from "./confronto.ts";
-import { leggiProgetto, risolviCartellaProgetto } from "./file-progetto.ts";
-import { leggiRichiestaConfronto, leggiRichiestaRapporto } from "./richieste.ts";
+import { concludiConfronto, leggiPerConfronto, preparaConfronto } from "./confronto.ts";
+import { ESITI_ELEMENTO } from "./esito-caso-d-uso.ts";
+import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "./richieste.ts";
 
 const PROGETTO = {
   type: "string",
-  description: "Cartella del progetto, relativa a quella aperta in OpenCode: contiene casi-d-uso/ e openspec/. Predefinita: \".\".",
+  description: "Cartella del progetto, relativa a quella aperta in OpenCode: contiene speccheck.json. Predefinita: \".\".",
 } as const;
 
 const CHANGE = {
@@ -40,7 +40,7 @@ export default Plugin.define({
       editor.add({
         name: "speccheck_prepara_confronto",
         description:
-          "Primo passo della skill speccheck-confronto. Legge i casi d'uso di casi-d-uso/ e proposal.md e design.md del change di OpenSpec, e restituisce le istruzioni e i testi per giudicare ogni caso d'uso.",
+          "Primo passo della skill speccheck-confronto. Legge gli ingressi del progetto secondo speccheck.json e, per ogni caso d'uso della sezione «Casi d'uso» di proposal.md del change, restituisce il testo del caso d'uso e gli elementi collegati da giudicare.",
         input: {
           type: "object",
           properties: { progetto: PROGETTO, change: CHANGE },
@@ -49,48 +49,62 @@ export default Plugin.define({
         },
         async execute(input) {
           const richiesta = leggiRichiestaConfronto(input);
-          const cartella = risolviCartellaProgetto(ctx.location.directory, richiesta.progetto);
-          const { casi, change } = await leggiProgetto(cartella, richiesta.change);
-          return { content: preparaConfronto(casi, change) };
+          const lettura = await leggiPerConfronto(risolviCartellaProgetto(ctx.location.directory, richiesta.progetto), richiesta.change);
+          return { content: lettura.stato === "ferma" ? lettura.messaggio : preparaConfronto(lettura) };
         },
       });
 
       editor.add({
         name: "speccheck_rapporto_confronto",
         description:
-          "Ultimo passo della skill speccheck-confronto. Riceve un esito per ogni caso d'uso, lo controlla e restituisce il rapporto, con l'elenco dei casi d'uso non trovati. Non scrive file.",
+          "Ultimo passo della skill speccheck-confronto. Riceve il giudizio di ogni elemento collegato a ogni caso d'uso, lo controlla, calcola gli esiti dei casi d'uso e restituisce il rapporto, con i casi d'uso non trovati nella proposta. Non scrive file.",
         input: {
           type: "object",
           properties: {
             progetto: PROGETTO,
             change: CHANGE,
-            esiti: {
+            giudizi: {
               type: "array",
-              description: "Un esito per ogni caso d'uso.",
+              description: "Un giudizio per ogni caso d'uso da giudicare.",
               items: {
                 type: "object",
                 properties: {
-                  id: { type: "string", description: "Identificativo del caso d'uso, per esempio UC3." },
-                  esito: { type: "string", enum: [...ESITI] },
-                  motivazione: { type: "string", description: "Frase citata da proposal.md o design.md, oppure che cosa manca." },
+                  casoDUso: { type: "string", description: "Identificativo del caso d'uso, per esempio UC3." },
+                  elementi: {
+                    type: "array",
+                    description: "Un giudizio per ogni elemento collegato: proposal.md, design.md e i requisiti della richiesta.",
+                    items: {
+                      type: "object",
+                      properties: {
+                        elemento: { type: "string" },
+                        esito: { type: "string", enum: [...ESITI_ELEMENTO] },
+                        motivazione: { type: "string" },
+                        citazioni: { type: "array", items: { type: "string" }, description: "Frasi copiate parola per parola dai testi." },
+                      },
+                      required: ["elemento", "esito", "motivazione", "citazioni"],
+                      additionalProperties: false,
+                    },
+                  },
+                  nonRiportati: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Passi (\"9\") e scenari alternativi (\"4a\") del caso d'uso che nessun elemento riporta.",
+                  },
                 },
-                required: ["id", "esito", "motivazione"],
+                required: ["casoDUso", "elementi", "nonRiportati"],
                 additionalProperties: false,
               },
             },
           },
-          required: ["change", "esiti"],
+          required: ["change", "giudizi"],
           additionalProperties: false,
         },
         async execute(input) {
           const richiesta = leggiRichiestaRapporto(input);
-          const cartella = risolviCartellaProgetto(ctx.location.directory, richiesta.progetto);
-          const { casi, change } = await leggiProgetto(cartella, richiesta.change);
-          const esiti = validaEsiti(casi, richiesta.esiti);
-          return {
-            content: componiRapporto(change, casi, esiti),
-            metadata: { casiNonTrovati: casiNonTrovati(casi, esiti).map((caso) => caso.id) },
-          };
+          const lettura = await leggiPerConfronto(risolviCartellaProgetto(ctx.location.directory, richiesta.progetto), richiesta.change);
+          if (lettura.stato === "ferma") return { content: lettura.messaggio };
+          const { rapporto, nonTrovati } = concludiConfronto(lettura, richiesta.giudizi);
+          return { content: rapporto, metadata: { casiNonTrovati: nonTrovati } };
         },
       });
     });

@@ -153,13 +153,13 @@ Nessuna API elenca i tool. In una sessione di OpenCode si può chiedere all'agen
 
 ## Skill speccheck-confronto
 
-La skill controlla che ogni caso d'uso di un progetto compaia in `proposal.md` e `design.md` di un change di OpenSpec, ed elenca quelli che non trova (decisione VE-2026-11-17.4). Lavora in tre passi:
+La skill controlla che i casi d'uso di un change di OpenSpec siano trattati nella sua proposta, ed elenca quelli che non trova (decisione VE-2026-11-17.4). I casi d'uso da cercare sono quelli della sezione `## Casi d'uso` di `proposal.md`, con un titolo `### UCn Titolo` per caso d'uso. Il progetto dice dove sono i suoi ingressi con `speccheck.json` (sezione «Configurazione della verifica»). La skill lavora in tre passi:
 
-1. lo strumento `speccheck_prepara_confronto` legge i casi d'uso di `casi-d-uso/`, scritti secondo il modello dei casi d'uso, e `proposal.md` e `design.md` del change. Restituisce all'LLM le istruzioni e i testi;
-2. l'LLM dà a ogni caso d'uso uno dei cinque esiti della decisione VE-2026-11-26.2 (`coperto`, `parzialmente coperto`, `non coperto`, `incoerente`, `non determinabile`), con una motivazione che cita i file;
-3. lo strumento `speccheck_rapporto_confronto` controlla gli esiti e restituisce il rapporto, senza scrivere file. Il rapporto elenca per primi i casi d'uso non trovati (`non coperto`) e finisce con l'esito complessivo: «Si può procedere con l'implementazione» solo se tutti i casi d'uso sono `coperto`, altrimenti «Non procedere con l'implementazione».
+1. lo strumento `speccheck_prepara_confronto` legge gli ingressi del progetto e, per ogni caso d'uso da cercare, restituisce al modello il testo del caso d'uso e gli elementi collegati: `proposal.md` senza la sezione dei casi d'uso, `design.md` e i requisiti delle specifiche del change che dichiarano il caso d'uso con la riga `Casi d'uso: UCn`;
+2. il modello giudica ogni elemento con uno dei quattro esiti `coerente`, `incoerente`, `non pertinente` e `non determinabile`, con una motivazione e almeno una citazione, ed elenca i passi e gli scenari del caso d'uso che nessun elemento riporta;
+3. lo strumento `speccheck_rapporto_confronto` controlla i giudizi e calcola senza il modello l'esito di ogni caso d'uso, con la regola dell'assunzione A9 (`esitoCasoDUso` di `src/esito-caso-d-uso.ts`). Un caso d'uso che né `proposal.md` né `design.md` trattano è un caso d'uso non trovato nella proposta. Restituisce il rapporto, senza scrivere file: casi d'uso non trovati, esiti con i giudizi degli elementi, segnalazioni della lettura degli ingressi ed esito complessivo. Si può procedere con l'implementazione solo se tutti i casi d'uso sono `coperto` e la lettura non ha discrepanze.
 
-`tasks.md`, `specs/` e il codice non entrano nel confronto.
+Il controllo testuale delle citazioni e il limite di dimensione delle richieste (SW2-Corporation/docs#215, punti 11 e 12) non sono ancora fatti.
 
 ### Esecuzione
 
@@ -181,7 +181,7 @@ Senza interfaccia, con un modello gratuito di OpenCode:
 npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria."
 ```
 
-Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati: è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`.
+Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
 
 ### Prima dell'implementazione
 
@@ -205,7 +205,7 @@ L'uscita finisce con la sezione `Operation Guidance`. Un progetto che usa SpecCh
 
 ### Progetto cinema
 
-`esempi/progetto-cinema/` è il progetto di prova della issue SW2-Corporation/docs#144: tre casi d'uso, il change `gestione-biglietteria` e l'elenco delle discrepanze note in `discrepanze.md`. Il change si controlla con:
+`esempi/progetto-cinema/` è il progetto di prova della issue SW2-Corporation/docs#144: tre casi d'uso, il change `gestione-biglietteria`, la configurazione `speccheck.json` e l'elenco delle discrepanze note in `discrepanze.md`. I requisiti del change hanno un identificativo (`RF-1` e seguenti) e, tranne `RF-5`, la riga `Casi d'uso`. Il change si controlla con:
 
 ```sh
 cd esempi/progetto-cinema

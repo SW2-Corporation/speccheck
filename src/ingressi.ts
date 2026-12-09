@@ -4,6 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { leggiCasiDUso as leggiTestiEDiagrammi, type CasoDUso } from "./casi-d-uso.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -30,10 +31,12 @@ export interface CasiDUsoLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly errori: readonly ErroreLettura[];
+  /** Testo dei casi d'uso, per le richieste di giudizio della Verifica di un change; c'è se il lettore lo dà. */
+  readonly testi?: readonly CasoDUso[];
 }
 
 /** Lettore dei casi d'uso: riceve i file `.md` dei casi d'uso, in ordine di percorso, e non legge il disco. */
-export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti;
+export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti | Promise<CasiDUsoLetti>;
 
 /** Risultato della lettura, con le parti della tabella della decisione 04. */
 export interface IngressiLettiCompleti {
@@ -79,8 +82,11 @@ function confronta(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Legge gli ingressi del progetto con radice `radice`. */
-export async function leggiIngressi(radice: string, leggiCasiDUso: LettoreCasiDUso): Promise<EsitoLettura> {
+/** Legge gli ingressi del progetto con radice `radice`. Il lettore dei casi d'uso predefinito è quello di casi-d-uso.ts. */
+export async function leggiIngressi(
+  radice: string,
+  leggiCasiDUso: LettoreCasiDUso = leggiTestiEDiagrammi,
+): Promise<EsitoLettura> {
   const esito = await leggiConfigurazione(radice);
   if (esito.stato !== "letta") return esito;
   const { configurazione } = esito;
@@ -100,7 +106,7 @@ export async function leggiIngressi(radice: string, leggiCasiDUso: LettoreCasiDU
   const documenti = async (elenco: readonly string[]): Promise<Documento[]> =>
     (await Promise.all(elenco.map(documento))).filter((d): d is Documento => d !== undefined);
 
-  const casiDUso = leggiCasiDUso(await documenti(file.casiDUso));
+  const casiDUso = await leggiCasiDUso(await documenti(file.casiDUso));
   errori.push(...casiDUso.errori);
 
   // specifiche principali, poi le delta di ogni change in ordine di nome, come in OpenSpec

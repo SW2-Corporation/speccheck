@@ -1,110 +1,224 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { leggiProgetto } from "../src/file-progetto.ts";
-import { casiNonTrovati, componiRapporto, esitoComplessivo, preparaConfronto, validaEsiti, type EsitoCasoDUso } from "../src/confronto.ts";
+import {
+  calcolaEsiti,
+  componiRapporto,
+  concludiConfronto,
+  esitoComplessivo,
+  leggiPerConfronto,
+  preparaConfronto,
+  validaGiudizi,
+  type LetturaPronta,
+  type Richiesta,
+} from "../src/confronto.ts";
 
 // Progetto di prova con discrepanze note: UC3 non compare in proposal.md né in design.md (discrepanze.md, punto 2).
-const CINEMA = fileURLToPath(new URL("../esempi/progetto-cinema/", import.meta.url));
-const { casi, change } = await leggiProgetto(CINEMA, "gestione-biglietteria");
+const RADICE = fileURLToPath(new URL("..", import.meta.url));
+const CINEMA = path.join(RADICE, "esempi", "progetto-cinema");
 
-// Esiti come li darebbe l'LLM seguendo la skill sul progetto cinema.
-const ESITI_CINEMA: EsitoCasoDUso[] = [
-  { id: "UC1", esito: "incoerente", motivazione: 'proposal.md: "emissione del biglietto con invio codice via SMS"; UC1 lo invia via email.' },
-  { id: "UC2", esito: "coperto", motivazione: 'proposal.md: "Autenticazione degli utenti registrati tramite email e password."' },
-  { id: "UC3", esito: "non coperto", motivazione: "Né proposal.md né design.md parlano di codici sconto o di riduzioni del prezzo." },
+async function letturaCinema(): Promise<LetturaPronta> {
+  const lettura = await leggiPerConfronto(CINEMA, "gestione-biglietteria");
+  assert.equal(lettura.stato, "pronta");
+  return lettura;
+}
+
+const elemento = (nome: string, esito: string, motivazione = "motivazione", citazioni = ["una frase citata"]) => ({
+  elemento: nome,
+  esito,
+  motivazione,
+  citazioni,
+});
+
+// Giudizi come li darebbe il modello seguendo la skill sul progetto cinema.
+const GIUDIZI_CINEMA = [
+  {
+    casoDUso: "UC1",
+    elementi: [
+      elemento("proposal.md", "incoerente", "Il codice del biglietto va via SMS, in UC1 via email.", ["emissione del biglietto con invio codice via SMS"]),
+      elemento("design.md", "incoerente"),
+      elemento("RF-2", "coerente"),
+      elemento("RF-3", "coerente"),
+      elemento("RF-4", "incoerente"),
+    ],
+    nonRiportati: [],
+  },
+  {
+    casoDUso: "UC2",
+    elementi: [elemento("proposal.md", "coerente"), elemento("design.md", "coerente"), elemento("RF-1", "coerente")],
+    nonRiportati: [],
+  },
+  {
+    casoDUso: "UC3",
+    elementi: [elemento("proposal.md", "non pertinente", "Nessun codice sconto."), elemento("design.md", "non pertinente")],
+    nonRiportati: ["1", "2", "3"],
+  },
 ];
 
-test("preparaConfronto contiene istruzioni, tutti i casi d'uso, proposal.md e design.md", () => {
-  const materiale = preparaConfronto(casi, change);
-  for (const titolo of ["UC1 Acquistare un biglietto", "UC2 Autenticarsi", "UC3 Applicare un codice sconto"]) {
-    assert.ok(materiale.includes(`### ${titolo}`), titolo);
+const tutteCoerenti = () =>
+  GIUDIZI_CINEMA.map((g) => ({ ...g, elementi: g.elementi.map((e) => ({ ...e, esito: "coerente" })), nonRiportati: [] }));
+
+test("leggiPerConfronto prepara una richiesta per caso d'uso con i suoi elementi collegati", async () => {
+  const lettura = await letturaCinema();
+  assert.deepEqual(
+    lettura.richieste.map((r) => [r.casoDUso, r.elementi.map((e) => e.nome)]),
+    [
+      ["UC1", ["proposal.md", "design.md", "RF-2", "RF-3", "RF-4"]],
+      ["UC2", ["proposal.md", "design.md", "RF-1"]],
+      ["UC3", ["proposal.md", "design.md"]],
+    ],
+  );
+  assert.ok(lettura.richieste.every((r) => r.testo !== undefined));
+  assert.deepEqual(lettura.segnalazioni.discrepanze, []);
+  const proposal = lettura.richieste[0]?.elementi[0]?.testo ?? "";
+  assert.ok(!proposal.includes("### UC3"), "proposal.md va dato senza la sezione dei casi d'uso");
+  assert.match(lettura.richieste[0]?.elementi[4]?.testo ?? "", /^RF-4 Pagamento ed emissione del biglietto\n\n.*via SMS/s);
+});
+
+test("leggiPerConfronto si ferma senza speccheck.json, con una configurazione non valida o un change inesistente", async () => {
+  const senza = await leggiPerConfronto(path.join(CINEMA, "casi-d-uso"), "gestione-biglietteria");
+  assert.equal(senza.stato, "ferma");
+  assert.match(senza.stato === "ferma" ? senza.messaggio : "", /speccheck\.json/);
+
+  const inesistente = await leggiPerConfronto(CINEMA, "inesistente");
+  assert.deepEqual(inesistente, {
+    stato: "ferma",
+    messaggio: "Il change inesistente non esiste tra quelli letti. Change letti: gestione-biglietteria.",
+  });
+
+  const cartella = await mkdtemp(path.join(tmpdir(), "speccheck-"));
+  try {
+    await writeFile(path.join(cartella, "speccheck.json"), "{ non è json");
+    const nonValida = await leggiPerConfronto(cartella, "c");
+    assert.equal(nonValida.stato, "ferma");
+    assert.match(nonValida.stato === "ferma" ? nonValida.messaggio : "", /^La configurazione della verifica non è valida:\n- /);
+  } finally {
+    await rm(cartella, { recursive: true, force: true });
   }
-  for (const esito of ["coperto", "parzialmente coperto", "non coperto", "incoerente", "non determinabile"]) {
-    assert.ok(materiale.includes(`\`${esito}\``), esito);
+});
+
+test("preparaConfronto contiene istruzioni, esiti, testi dei casi d'uso ed elementi collegati", async () => {
+  const materiale = preparaConfronto(await letturaCinema());
+  for (const esito of ["coerente", "incoerente", "non pertinente", "non determinabile"]) assert.ok(materiale.includes(`\`${esito}\``), esito);
+  for (const titolo of ["## UC1 Acquistare un biglietto", "## UC2 Autenticarsi", "## UC3 Applicare un codice sconto"]) {
+    assert.ok(materiale.includes(titolo), titolo);
   }
+  assert.ok(materiale.includes("#### RF-4"));
   assert.ok(materiale.includes("SmsNotificationAdapter"), "manca design.md");
-  assert.ok(materiale.includes("riducendo le code alle casse"), "manca proposal.md");
-  assert.ok(!materiale.includes("SHALL"), "specs/ non va dato all'LLM");
   assert.ok(materiale.includes("speccheck_rapporto_confronto"));
+  assert.ok(materiale.includes('"nonRiportati":[]'));
+  assert.ok(materiale.includes("##### Scenario principale"), "i titoli del caso d'uso si abbassano di tre livelli");
 });
 
-test("preparaConfronto abbassa i titoli dei file inclusi ma non tocca il diagramma", () => {
-  const materiale = preparaConfronto(casi, change);
-  assert.ok(materiale.includes("#### UC3 Applicare un codice sconto"));
-  assert.ok(materiale.includes("##### Scenario principale"));
-  assert.ok(materiale.includes("### Proposal: sistema di biglietteria online del cinema"));
-  assert.ok(!/^#+ (?:usecase-beta|direction LR)/m.test(materiale));
-});
-
-test("sul progetto cinema il rapporto segnala UC3 come caso d'uso non trovato", () => {
-  const esiti = validaEsiti(casi, ESITI_CINEMA);
-  assert.deepEqual(casiNonTrovati(casi, esiti).map((caso) => caso.id), ["UC3"]);
-  const rapporto = componiRapporto(change, casi, esiti);
-  assert.match(rapporto, /## Casi d'uso non trovati\n\n- \*\*UC3 Applicare un codice sconto\*\* \(`UC3-applicare-un-codice-sconto\.md`\)/);
-  assert.match(rapporto, /\| UC1 Acquistare un biglietto \| incoerente \|/);
+test("sul progetto cinema UC3 risulta non trovato nella proposta e UC1 incoerente", async () => {
+  const lettura = await letturaCinema();
+  const { rapporto, nonTrovati } = concludiConfronto(lettura, GIUDIZI_CINEMA);
+  assert.deepEqual(nonTrovati, ["UC3"]);
+  assert.match(rapporto, /## Casi d'uso non trovati nella proposta\n\n- \*\*UC3 Applicare un codice sconto\*\*: caso d'uso non trovato nella proposta/);
+  assert.match(rapporto, /### UC1 Acquistare un biglietto: incoerente/);
+  assert.match(rapporto, /### UC2 Autenticarsi: coperto/);
+  assert.match(rapporto, /### UC3 Applicare un codice sconto: non coperto/);
+  assert.match(rapporto, /- proposal\.md: incoerente\. Il codice del biglietto va via SMS, in UC1 via email\. Citazioni: «emissione del biglietto/);
+  assert.match(rapporto, /- Passi e scenari non riportati: 1, 2, 3\./);
   assert.ok(
     rapporto.trimEnd().endsWith("Esito: 1 caso d'uso mancante, 1 caso d'uso da controllare. Non procedere con l'implementazione."),
   );
 });
 
-test("con tutti i casi d'uso coperti il rapporto non ne elenca e permette di procedere", () => {
-  const esiti = validaEsiti(casi, ESITI_CINEMA.map((voce) => ({ ...voce, esito: "coperto" })));
-  const rapporto = componiRapporto(change, casi, esiti);
-  assert.match(rapporto, /## Casi d'uso non trovati\n\nNessuno\./);
+test("con tutti gli elementi coerenti e la lettura senza discrepanze si può procedere", async () => {
+  const lettura = await letturaCinema();
+  const { rapporto, nonTrovati } = concludiConfronto(lettura, tutteCoerenti());
+  assert.deepEqual(nonTrovati, []);
+  assert.match(rapporto, /## Casi d'uso non trovati nella proposta\n\nNessuno\./);
   assert.ok(rapporto.trimEnd().endsWith("Esito: tutti i casi d'uso sono coperti. Si può procedere con l'implementazione."));
 });
 
-test("senza casi d'uso mancanti ma con uno incoerente il rapporto non permette di procedere", () => {
-  const esiti = validaEsiti(casi, ESITI_CINEMA.map((voce) => ({ ...voce, esito: voce.id === "UC1" ? "incoerente" : "coperto" })));
-  const rapporto = componiRapporto(change, casi, esiti);
-  assert.match(rapporto, /## Casi d'uso non trovati\n\nNessuno\./);
-  assert.ok(rapporto.trimEnd().endsWith("Esito: 1 caso d'uso da controllare. Non procedere con l'implementazione."));
-  assert.ok(!rapporto.includes("Si può procedere"));
+test("un passo non riportato rende il caso d'uso parzialmente coperto e non permette di procedere", async () => {
+  const lettura = await letturaCinema();
+  const giudizi = tutteCoerenti().map((g) => (g.casoDUso === "UC2" ? { ...g, nonRiportati: ["2a"] } : g));
+  const esiti = calcolaEsiti(lettura.richieste, validaGiudizi(lettura.richieste, giudizi));
+  assert.deepEqual(esiti.map((e) => e.esito), ["coperto", "parzialmente coperto", "coperto"]);
+  assert.match(componiRapporto(lettura, esiti), /Esito: 1 caso d'uso da controllare\. Non procedere/);
 });
 
-test("parzialmente coperto e non determinabile non permettono di procedere", () => {
-  for (const esito of ["parzialmente coperto", "non determinabile"] as const) {
-    assert.match(esitoComplessivo([{ id: "UC1", esito, motivazione: "x" }]), /Non procedere/, esito);
-  }
+test("validaGiudizi rifiuta giudizi mancanti, ripetuti, inventati o incompleti", async () => {
+  const { richieste } = await letturaCinema();
+  const [uc1, uc2, uc3] = GIUDIZI_CINEMA as [(typeof GIUDIZI_CINEMA)[number], (typeof GIUDIZI_CINEMA)[number], (typeof GIUDIZI_CINEMA)[number]];
+  const errore = (risposta: unknown) => {
+    try {
+      validaGiudizi(richieste, risposta);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    return "";
+  };
+  assert.match(errore({ giudizi: [] }), /devono essere un elenco/);
+  assert.match(errore([uc1, uc2]), /manca il giudizio di UC3/);
+  assert.match(errore([uc1, uc1, uc2, uc3]), /giudizio 2: UC1 ha già un giudizio/);
+  assert.match(errore([...GIUDIZI_CINEMA, { ...uc3, casoDUso: "UC9" }]), /il caso d'uso UC9 non è tra quelli da giudicare/);
+  assert.match(errore([...GIUDIZI_CINEMA, 3]), /giudizio 4: non è un oggetto/);
+  assert.match(errore([uc1, uc2, { ...uc3, elementi: "x" }]), /UC3: «elementi» deve essere un elenco/);
+  assert.match(errore([uc1, uc2, { ...uc3, nonRiportati: undefined }]), /UC3: «nonRiportati» deve essere un elenco/);
+  assert.match(errore([uc1, uc2, { ...uc3, elementi: [uc3.elementi[0]] }]), /UC3: manca il giudizio dell'elemento design\.md/);
+  assert.match(errore([uc1, uc2, { ...uc3, elementi: [...uc3.elementi, uc3.elementi[0]] }]), /UC3: l'elemento proposal\.md ha già un giudizio/);
+  assert.match(errore([uc1, uc2, { ...uc3, elementi: [...uc3.elementi, elemento("RF-9", "coerente")] }]), /l'elemento RF-9 non è tra quelli collegati/);
+  assert.match(errore([uc1, uc2, { ...uc3, elementi: [...uc3.elementi, 7] }]), /l'elemento undefined non è tra quelli collegati/);
+  const conElemento = (e: object) => [uc1, uc2, { ...uc3, elementi: [e, uc3.elementi[1]] }];
+  assert.match(errore(conElemento(elemento("proposal.md", "assente"))), /"assente" non è un esito ammesso/);
+  assert.match(errore(conElemento(elemento("proposal.md", "non pertinente", " "))), /UC3, proposal\.md: manca la motivazione/);
+  assert.match(errore(conElemento(elemento("proposal.md", "non pertinente", "m", [" "]))), /serve almeno una citazione/);
+  assert.match(errore(conElemento({ ...elemento("proposal.md", "non pertinente"), citazioni: "frase" })), /serve almeno una citazione/);
 });
 
-test("componiRapporto protegge le barre verticali della tabella", () => {
-  const esiti = validaEsiti(casi, ESITI_CINEMA.map((voce) => ({ ...voce, motivazione: "a | b" })));
-  assert.ok(componiRapporto(change, casi, esiti).includes("a \| b"));
+test("validaGiudizi rimette giudizi ed elementi nell'ordine delle richieste e ripulisce gli spazi", async () => {
+  const { richieste } = await letturaCinema();
+  const giudizi = [...GIUDIZI_CINEMA].reverse().map((g) => ({
+    ...g,
+    elementi: [...g.elementi].reverse().map((e) => ({ ...e, motivazione: ` ${e.motivazione} `, citazioni: [" a ", "", "b"] })),
+    nonRiportati: g.nonRiportati.map((n) => ` ${n} `),
+  }));
+  const validi = validaGiudizi(richieste, giudizi);
+  assert.deepEqual(validi.map((g) => g.casoDUso), ["UC1", "UC2", "UC3"]);
+  assert.deepEqual(validi[0]?.elementi.map((e) => e.elemento), ["proposal.md", "design.md", "RF-2", "RF-3", "RF-4"]);
+  assert.deepEqual(validi[0]?.elementi[0]?.citazioni, ["a", "b"]);
+  assert.equal(validi[2]?.elementi[0]?.motivazione, "Nessun codice sconto.");
+  assert.deepEqual(validi[2]?.nonRiportati, ["1", "2", "3"]);
 });
 
-test("validaEsiti rimette gli esiti nell'ordine dei casi d'uso", () => {
-  assert.deepEqual(validaEsiti(casi, [...ESITI_CINEMA].reverse()).map((voce) => voce.id), ["UC1", "UC2", "UC3"]);
-});
-
-test("validaEsiti rifiuta esiti mancanti, ripetuti, inventati o non ammessi", () => {
-  const [uc1, uc2, uc3] = ESITI_CINEMA;
-  assert.throws(() => validaEsiti(casi, [uc1, uc2]), /manca l'esito di UC3 Applicare un codice sconto/);
-  assert.throws(() => validaEsiti(casi, [uc1, uc1, uc2, uc3]), /UC1 ha già un esito/);
-  assert.throws(() => validaEsiti(casi, [...ESITI_CINEMA, { id: "UC9", esito: "coperto", motivazione: "x" }]), /UC9 non esiste/);
-  assert.throws(() => validaEsiti(casi, [uc1, uc2, { ...uc3, esito: "assente" }]), /"assente" non è un esito ammesso/);
-  assert.throws(() => validaEsiti(casi, [uc1, uc2, { ...uc3, motivazione: " " }]), /UC3 non ha la motivazione/);
-  assert.throws(() => validaEsiti(casi, { esiti: ESITI_CINEMA }), /devono essere un elenco/);
-});
-
-test("validaEsiti non ripete 'manca l'esito' per un caso d'uso con esito sbagliato", () => {
-  const [uc1, uc2, uc3] = ESITI_CINEMA;
-  assert.throws(
-    () => validaEsiti(casi, [uc1, uc2, { ...uc3, esito: "assente" }]),
-    (errore: Error) => !errore.message.includes("manca l'esito"),
+test("un caso d'uso senza testo non si giudica e risulta non giudicato", () => {
+  const richieste: Richiesta[] = [{ casoDUso: "UC7", elementi: [{ nome: "proposal.md", testo: "p" }, { nome: "design.md", testo: "d" }] }];
+  const lettura: LetturaPronta = {
+    stato: "pronta",
+    change: "c",
+    richieste,
+    segnalazioni: {
+      discrepanze: [{ tipo: "caso d'uso senza testo", gravita: "media", descrizione: "UC7 (casi-d-uso/a.md:3)" }],
+      avvisi: ["ingresso mancante: codice"],
+    },
+  };
+  const materiale = preparaConfronto(lettura);
+  assert.match(materiale, /## UC7\n\nNessun file dei casi d'uso ha il testo di questo caso d'uso: non si giudica\./);
+  assert.ok(materiale.includes('{"giudizi":[]}'));
+  const { rapporto } = concludiConfronto(lettura, []);
+  assert.match(rapporto, /### UC7: non giudicato\n\nNessun file dei casi d'uso ha il testo/);
+  assert.match(rapporto, /- media: caso d'uso senza testo: UC7 \(casi-d-uso\/a\.md:3\)\n- avviso: ingresso mancante: codice/);
+  assert.ok(
+    rapporto.trimEnd().endsWith("Esito: 1 caso d'uso da controllare, 1 discrepanza della lettura. Non procedere con l'implementazione."),
   );
 });
 
 test("esitoComplessivo distingue singolare e plurale", () => {
-  const esiti: EsitoCasoDUso[] = [
-    { id: "UC1", esito: "non coperto", motivazione: "x" },
-    { id: "UC2", esito: "non coperto", motivazione: "x" },
-    { id: "UC3", esito: "incoerente", motivazione: "x" },
-    { id: "UC4", esito: "parzialmente coperto", motivazione: "x" },
-  ];
+  const esiti = [
+    { esito: "non coperto", nonTrovato: true },
+    { esito: "non coperto", nonTrovato: true },
+    { esito: "incoerente", nonTrovato: false },
+    { esito: "non determinabile", nonTrovato: false },
+  ] as const;
   assert.equal(
-    esitoComplessivo(esiti),
-    "Esito: 2 casi d'uso mancanti, 2 casi d'uso da controllare. Non procedere con l'implementazione.",
+    esitoComplessivo(esiti, 2),
+    "Esito: 2 casi d'uso mancanti, 2 casi d'uso da controllare, 2 discrepanze della lettura. Non procedere con l'implementazione.",
   );
 });
