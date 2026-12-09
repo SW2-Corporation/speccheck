@@ -83,7 +83,7 @@ test("RF-41 ogni caso d'uso da cercare ha almeno un elemento collegato, quindi s
   const uc3 = elementi.find((e) => e.casoUso === "UC3")!;
   assert.deepEqual(uc3.requisiti, []);
   for (const e of elementi) {
-    const collegati = [e.proposal, e.design, ...e.requisiti];
+    const collegati = [e.proposal, e.design, ...e.requisiti].filter((x) => x !== undefined);
     assert.ok(collegati.length > 0, `${e.casoUso} senza elementi collegati`);
   }
 });
@@ -102,4 +102,20 @@ test("RF-40 un caso d'uso cercato che nessun requisito del change dichiara non h
   );
   const uc8 = elementiCollegati(solo.change, LETTI).find((e) => e.casoUso === "UC8");
   assert.deepEqual(uc8?.requisiti, []);
+});
+
+test("RF-146 senza design.md gli elementi collegati sono proposal.md e i requisiti del change", () => {
+  const senzaDesign = leggiChange("restituzione", { file: "openspec/changes/restituzione/proposal.md", testo: PROPOSAL }, undefined);
+  const elementi = elementiCollegati(senzaDesign.change, LETTI);
+  assert.deepEqual(elementi.map((e) => e.casoUso), ["UC2", "UC2.1"]);
+  for (const e of elementi) {
+    assert.equal(e.proposal, senzaDesign.change.proposalSenzaCasiUso);
+    assert.ok(!("design" in e), `${e.casoUso} con un design.md che il change non ha`);
+  }
+  assert.deepEqual(elementi[0]!.requisiti.map((r) => r.id), ["REQ-3", "REQ-4"]);
+});
+
+test("RF-146 un change senza proposal.md non ha casi d'uso da cercare", () => {
+  const senzaProposal = leggiChange("restituzione", undefined, DESIGN);
+  assert.deepEqual(elementiCollegati(senzaProposal.change, LETTI), []);
 });

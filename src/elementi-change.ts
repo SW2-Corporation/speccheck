@@ -6,14 +6,15 @@ import type { IngressiLettiCompleti } from "./ingressi.ts";
 
 type ChangeLetto = IngressiLettiCompleti["change"][number];
 type Requisito = IngressiLettiCompleti["requisiti"][number];
-type Documento = ChangeLetto["design"];
+type Documento = NonNullable<ChangeLetto["design"]>;
 
 /** Elementi delle specifiche collegati a un caso d'uso da cercare. */
 export interface ElementiCollegati {
   readonly casoUso: string;
   /** `proposal.md` senza la sua sezione dei casi d'uso. */
   readonly proposal: Documento;
-  readonly design: Documento;
+  /** Manca se il change non ha `design.md` (ingresso mancante): il caso d'uso si giudica con gli elementi presenti. */
+  readonly design?: Documento;
   /** Requisiti delle specifiche delta del change che dichiarano il caso d'uso, nell'ordine della lettura. */
   readonly requisiti: readonly Requisito[];
 }
@@ -24,10 +25,13 @@ export interface ElementiCollegati {
  * requisiti collegati sono solo quelli che dichiarano il caso d'uso (RF-145, decisione 04).
  */
 export function elementiCollegati(change: ChangeLetto, requisiti: readonly Requisito[]): ElementiCollegati[] {
+  const proposal = change.proposalSenzaCasiUso;
+  // senza `proposal.md` il change non ha casi d'uso da cercare
+  if (proposal === undefined) return [];
   return change.casiUso.map((casoUso) => ({
     casoUso,
-    proposal: change.proposalSenzaCasiUso,
-    design: change.design,
+    proposal,
+    ...(change.design === undefined ? {} : { design: change.design }),
     requisiti: requisiti.filter((r) => r.change === change.change && r.casiUso.includes(casoUso)),
   }));
 }
