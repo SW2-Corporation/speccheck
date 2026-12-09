@@ -47,7 +47,9 @@ test("@req RF-23 senza un lettore indicato la Lettura degli ingressi usa la Lett
         ["UC3", "casi-d-uso/UC1-prenotare-un-posto.md"],
       ],
     );
-    assert.deepEqual(ingressi.casiDUso.sezioniDiTesto, [{ id: "UC1", file: "casi-d-uso/UC1-prenotare-un-posto.md", riga: 1 }]);
+    assert.deepEqual(ingressi.casiDUso.sezioniDiTesto, [
+      { id: "UC1", nome: "Prenotare un posto", file: "casi-d-uso/UC1-prenotare-un-posto.md", riga: 1 },
+    ]);
     assert.deepEqual(ingressi.errori, []);
   });
 });
@@ -99,4 +101,37 @@ test("@req RF-30 il lettore degli ingressi passa gli errori della Lettura dei ca
   assert.deepEqual(letti.sezioniDiTesto, []);
   assert.notDeepEqual(letti.errori, []);
   assert.deepEqual(letti.errori, (await leggiCasiDUso(documenti)).errori);
+});
+
+test("@req RF-31 le occorrenze dei diagrammi e del testo portano il nome del caso d'uso", async () => {
+  const letti = await lettoreCasiDUso([{ file: "casi-d-uso/UC1-prenotare-un-posto.md", testo: ESEMPIO }]);
+  assert.deepEqual(
+    letti.casiNeiDiagrammi.map((c) => [c.id, c.nome]),
+    [
+      ["UC1", "Prenotare un posto"],
+      ["UC2", "Autenticarsi"],
+      ["UC3", "Iscriversi alla lista d'attesa"],
+    ],
+  );
+  assert.deepEqual(letti.sezioniDiTesto.map((s) => [s.id, s.nome]), [["UC1", "Prenotare un posto"]]);
+});
+
+test("@req RF-31 un nome nel diagramma diverso dal titolo del testo è un identificativo duplicato", async () => {
+  const diverso = ESEMPIO.replace('UC1("UC1 Prenotare un posto")', 'UC1("UC1 Prenotare un tavolo")');
+  await conProgetto({ "casi-d-uso/UC1-prenotare-un-posto.md": diverso }, async (radice) => {
+    const duplicati = (await letti(radice)).discrepanze.filter((d) => d.tipo === "identificativo duplicato");
+    assert.deepEqual(duplicati.map((d) => d.identificativi), [["UC1"]]);
+    assert.deepEqual(
+      duplicati[0]?.posizioni.map((p) => p.file),
+      ["casi-d-uso/UC1-prenotare-un-posto.md", "casi-d-uso/UC1-prenotare-un-posto.md"],
+    );
+  });
+});
+
+test("@req RF-31 nomi uguali a meno degli spazi non sono un identificativo duplicato", async () => {
+  const spazi = ESEMPIO.replace('UC1("UC1 Prenotare un posto")', 'UC1("UC1 Prenotare  un posto")');
+  await conProgetto({ "casi-d-uso/UC1-prenotare-un-posto.md": spazi }, async (radice) => {
+    const duplicati = (await letti(radice)).discrepanze.filter((d) => d.tipo === "identificativo duplicato");
+    assert.deepEqual(duplicati, []);
+  });
 });

@@ -38,13 +38,16 @@ export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti
 
 /**
  * Lettura dei casi d'uso della decisione 04 (diagrammi e testo, uniti per identificativo), nella forma che serve alle
- * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo.
+ * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo, con il nome,
+ * che serve a RF-31 per gli identificativi usati da casi d'uso con nomi diversi.
  */
 export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
   const { casiDUso, testi, errori } = await leggiCasiDUsoUniti(documenti);
   return {
-    casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) => occorrenze.map(({ file, riga }) => ({ id, file, riga }))),
-    sezioniDiTesto: testi.map(({ id, file, riga }) => ({ id, file, riga })),
+    casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) =>
+      occorrenze.map(({ file, riga, nome }) => ({ id, nome, file, riga })),
+    ),
+    sezioniDiTesto: testi.map(({ id, nome, file, riga }) => ({ id, nome, file, riga })),
     errori,
   };
 }
