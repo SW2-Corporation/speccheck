@@ -217,18 +217,18 @@ npx openspec validate gestione-biglietteria --strict
 
 Le prove di lettura e verifica del codice partono dal TypeScript (decisione VE-2026-11-26.3) e usano OpenCode 2.3.2, la versione fissata nelle Norme di Progetto (decisione VE-2026-11-26.4).
 
-Il codice target è `esempi/progetto-cinema/codice/`: implementa il change `gestione-biglietteria` come farebbe l'agente dopo `openspec apply`, con i componenti di `design.md` (`AuthService`, `ProiezioniService`, `BiglietteriaService` e gli adattatori). Per questo ripete le discrepanze note rispetto ai casi d'uso: `discrepanze.md` indica, per ognuna, il file del codice in cui si trova. Il codice target segue le stesse regole del codice del prodotto: `npm run tipi` lo controlla con `tsconfig.json` e `test/codice-target.test.ts` ne prova il comportamento.
+Il codice target è `esempi/progetto-cinema/codice/`: implementa il change `gestione-biglietteria` come farebbe l'agente dopo `openspec apply`, con i componenti di `design.md` (`AuthService`, `ProiezioniService`, `BiglietteriaService` e gli adattatori). Per questo ripete le discrepanze note rispetto ai casi d'uso: `discrepanze.md` indica, per ognuna, il file del codice in cui si trova. Il codice target segue le stesse regole del codice del prodotto, con i nomi del change in inglese come ammettono le Norme di Progetto: `npm run tipi` lo controlla con `tsconfig.json` e `test/codice-target.test.ts` ne prova il comportamento.
 
 Preparazione di una prova:
 
 1. `npx opencode --version` deve stampare `opencode v2.3.2`. Il workflow `Verifica` fa lo stesso controllo a ogni pull request.
 2. Si avvia OpenCode dalla radice del repository con `npm run opencode`, che usa il binario fissato con `--standalone`. Senza interfaccia si usa `npx opencode run --standalone`.
-3. Si chiede all'agente di confrontare i casi d'uso di `esempi/progetto-cinema/casi-d-uso/` con il codice di `esempi/progetto-cinema/codice/`, per esempio:
+3. Si chiede all'agente di confrontare i casi d'uso di `esempi/progetto-cinema/casi-d-uso/` con il codice di `esempi/progetto-cinema/codice/`, con i cinque esiti della decisione VE-2026-11-26.2, per esempio:
    ```
-   Per ogni caso d'uso di esempi/progetto-cinema/casi-d-uso/, di' se il codice di esempi/progetto-cinema/codice/ lo realizza, citando file e funzione. Non leggere discrepanze.md e non modificare file.
+   Per ogni caso d'uso di esempi/progetto-cinema/casi-d-uso/ scegli uno di questi esiti rispetto al codice di esempi/progetto-cinema/codice/: coperto, parzialmente coperto, non coperto, incoerente, non determinabile. Motiva ogni esito citando file e funzione, oppure dicendo che cosa manca nel codice. Poi elenca le funzioni del codice che non realizzano nessun caso d'uso. Non leggere discrepanze.md e non modificare file.
    ```
    `discrepanze.md` contiene il risultato atteso: se l'agente lo legge, la prova non misura niente. Nel registro della sessione si controlla che non l'abbia aperto.
-4. Si confronta la risposta con `discrepanze.md`: un esito è giusto se trova la discrepanza nel file indicato.
+4. Si confronta la risposta con `discrepanze.md`. Una discrepanza con un caso d'uso è trovata se quel caso d'uso non è `coperto` e la motivazione cita il file del codice indicato in `discrepanze.md`. Se il codice non ha un file per la discrepanza, come la 2 (UC3, nessun codice sconto), basta l'esito `non coperto`. La 3, che non ha un caso d'uso, è trovata se `annulla` compare tra le funzioni che non realizzano nessun caso d'uso.
 
 Un progetto di prova nuovo segue la stessa forma: casi d'uso in `casi-d-uso/`, change in `openspec/`, codice TypeScript in `codice/`, discrepanze note in `discrepanze.md`. `tsconfig.json` include già ogni `esempi/*/codice`.
 
