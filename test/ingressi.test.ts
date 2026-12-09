@@ -96,6 +96,20 @@ test("RF-17 con una configurazione non valida la lettura si ferma con gli errori
   });
 });
 
+test("RF-17 legge speccheck.json e i documenti salvati in UTF-8 con BOM come quelli senza", async () => {
+  const bom = String.fromCharCode(0xfeff);
+  const conBom = Object.fromEntries(Object.entries(PROGETTO).map(([file, testo]) => [file, bom + testo]));
+  const ricevuti: Documento[][] = [];
+  await conProgetto(PROGETTO, async (radiceSenza) => {
+    const attesi = await letti(radiceSenza);
+    await conProgetto(conBom, async (radice) => {
+      assert.deepEqual(await letti(radice, lettore(ricevuti)), attesi);
+    });
+  });
+  assert.ok(ricevuti.flat().length > 0);
+  assert.ok(ricevuti.flat().every((d) => !d.testo.startsWith(bom)));
+});
+
 test("RF-26 legge i requisiti delle specifiche principali e delle delta dei change, con file relativi alla radice", async () => {
   await conProgetto(PROGETTO, async (radice) => {
     const ingressi = await letti(radice);
@@ -242,6 +256,28 @@ test("RF-34 le discrepanze si calcolano dopo aver letto casi d'uso e specifiche"
         identificativi: ["REQ-2", "UC9"],
         posizioni: [{ file: "openspec/changes/restituzione/specs/prestiti/spec.md", riga: 3 }],
       },
+    ]);
+  });
+});
+
+test("RF-34 non si calcola se i casi d'uso sono un ingresso mancante: resta solo l'avviso", async () => {
+  const progetto = { ...PROGETTO };
+  delete progetto["casi-d-uso/UC1-prestito.md"];
+  delete progetto["casi-d-uso/altri/UC2-ricerca.md"];
+  await conProgetto(progetto, async (radice) => {
+    const ingressi = await letti(radice);
+    assert.deepEqual(ingressi.mancanti, [{ tipo: "casiDUso" }]);
+    assert.deepEqual(ingressi.discrepanze, []);
+  });
+});
+
+test("RF-34 si calcola come sempre se solo alcuni file dei casi d'uso hanno errori di lettura", async () => {
+  const errore = { file: "casi-d-uso/UC1-prestito.md", riga: 2, motivo: "riga del diagramma non valida" };
+  await conProgetto(PROGETTO, async (radice) => {
+    const ingressi = await letti(radice, lettore([], [errore]));
+    assert.deepEqual(ingressi.mancanti, []);
+    assert.deepEqual(ingressi.discrepanze.map((d) => [d.tipo, d.identificativi]), [
+      ["caso d'uso dichiarato inesistente", ["REQ-2", "UC9"]],
     ]);
   });
 });

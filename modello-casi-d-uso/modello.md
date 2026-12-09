@@ -1,6 +1,11 @@
 # Modello dei casi d'uso letti da SpecCheck
 
-Bozza del 2026-11-21, prima versione per il PoC, aggiornata il 2026-11-25 con il formato dei diagrammi e il 2026-11-30 con le decisioni dell'incontro del 2026-11-26. Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141).
+Prima versione per il PoC, del 2026-11-21. È aggiornata:
+- il 2026-11-25 con il formato dei diagrammi;
+- il 2026-11-30 con le decisioni dell'incontro del 2026-11-26;
+- il 2026-12-09 con le cartelle dei casi d'uso della configurazione.
+
+Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141).
 
 ## Scopo
 
@@ -12,15 +17,15 @@ SpecCheck classifica la verifica di ogni caso d'uso con uno dei cinque esiti del
 
 ## File e identificativi
 
-La struttura di file e cartelle è fissa: la decide il gruppo (decisione VE-2026-11-26.1) e SpecCheck non ne supporta altre.
+La struttura dei file è fissa: la decide il gruppo (decisione VE-2026-11-26.1) e SpecCheck non ne supporta altre. Le cartelle le indica la configurazione di SpecCheck.
 
 - Ogni caso d'uso ha un file, e ogni file contiene un solo caso d'uso. Anche un sotto-caso d'uso ha un file proprio.
-- I file stanno direttamente nella cartella `casi-d-uso/`, alla radice del progetto: la cartella che contiene anche `openspec/`. La cartella `casi-d-uso/` non ha sottocartelle.
-- Il nome del file è l'identificativo, un trattino e il titolo in minuscolo, senza accenti, con un trattino al posto di ogni spazio e di ogni apostrofo: `UC1-prenotare-un-posto.md`, `UC1.1-scegliere-la-fascia-oraria.md`, `UC3-iscriversi-alla-lista-d-attesa.md`.
+- I file stanno nelle cartelle dei casi d'uso indicate in `speccheck.json`, sottocartelle comprese ([decisione 02](../decisioni/02-configurazione-e-registro-delle-verifiche.md)). Per convenzione la cartella è `casi-d-uso/`, alla radice del progetto.
+- Per convenzione, il nome del file è l'identificativo, un trattino e il titolo in minuscolo, senza accenti, con un trattino al posto di ogni spazio e di ogni apostrofo: `UC1-prenotare-un-posto.md`, `UC1.1-scegliere-la-fascia-oraria.md`, `UC3-iscriversi-alla-lista-d-attesa.md`. SpecCheck non controlla il nome.
 - L'identificativo è `UC` seguito da un numero progressivo. Un sotto-caso d'uso aggiunge un secondo numero: `UC1.1`.
 - Un identificativo non si riusa, nemmeno dopo l'eliminazione del suo caso d'uso.
 
-SpecCheck legge solo i file di `casi-d-uso/` che seguono queste regole: segnala gli altri file e le sottocartelle di `casi-d-uso/`, e non cerca casi d'uso in altre cartelle.
+SpecCheck legge ogni file `.md` delle cartelle dei casi d'uso, e non cerca casi d'uso in altre cartelle. Un file che non segue la struttura descritta sotto dà un errore di lettura, con file e riga. SpecCheck poi prosegue con gli altri file.
 
 ## Struttura del file
 
@@ -85,7 +90,7 @@ SpecCheck non legge altri formati di diagramma: né PlantUML, né XMI, che il ca
 
 ## Esempio
 
-[UC1 Prenotare un posto](esempio/UC1-prenotare-un-posto.md) applica il modello a un sistema inventato, per la prenotazione dei posti nelle aule studio di un ateneo. In un progetto il file starebbe in `casi-d-uso/`.
+[UC1 Prenotare un posto](esempio/UC1-prenotare-un-posto.md) applica il modello a un sistema inventato, per la prenotazione dei posti nelle aule studio di un ateneo. In un progetto il file starebbe in una cartella dei casi d'uso, per esempio `casi-d-uso/`.
 
 ## Scelte
 
@@ -93,7 +98,7 @@ Le scelte del modello, con le loro fonti:
 
 - Mermaid per i diagrammi: la scelta è del gruppo, perché Zucchetti non ha preferenze (verbale esterno del 2026-11-26, punto 4). I motivi sono nella sezione Formato dei diagrammi.
 - Casi d'uso in lingua italiana (decisione VE-2026-11-26.1).
-- Un file per caso d'uso, nella cartella `casi-d-uso/`: la scelta è del gruppo, come consente la decisione VE-2026-11-26.1.
+- Un file per caso d'uso, nelle cartelle dei casi d'uso della configurazione: la scelta è del gruppo, come consente la decisione VE-2026-11-26.1.
 - Gli spunti del proponente sull'estensione dei casi d'uso, cioè dati scambiati, grafo delle dipendenze e punti di responsabilità, non sono vincolanti (verbale esterno del 2026-11-26, punto 2): il modello non li adotta in questa versione.
 
 ## Riferimenti
