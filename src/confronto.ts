@@ -89,7 +89,8 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
       ...(testo === undefined ? {} : { testo }),
       elementi: [
         { nome: "proposal.md", testo: collegati.proposal.testo },
-        { nome: "design.md", testo: collegati.design.testo },
+        // senza design.md il caso d'uso si giudica con gli elementi presenti
+        ...(collegati.design === undefined ? [] : [{ nome: "design.md", testo: collegati.design.testo }]),
         ...collegati.requisiti.map((r) => ({
           nome: r.id,
           testo: [`${r.id} ${r.nome}`, r.testo, ...(r.scenari.length ? [`Scenari: ${r.scenari.join("; ")}.`] : [])].join("\n\n"),
@@ -266,9 +267,10 @@ export function calcolaEsiti(richieste: readonly Richiesta[], giudizi: readonly 
       esitiElementi: giudizio.elementi.map((e) => e.esito),
       nonRiportati: giudizio.nonRiportati,
     });
-    const nonTrovato = ["proposal.md", "design.md"].every(
-      (nome) => giudizio.elementi.find((e) => e.elemento === nome)?.esito === "non pertinente",
-    );
+    // solo i documenti del change: senza design.md basta proposal.md
+    const nonTrovato = ["proposal.md", "design.md"]
+      .filter((nome) => richiesta.elementi.some((e) => e.nome === nome))
+      .every((nome) => giudizio.elementi.find((e) => e.elemento === nome)?.esito === "non pertinente");
     return { ...base, esito, nonTrovato, giudizio };
   });
 }
