@@ -17,6 +17,8 @@ export interface Posizione {
 /** Un caso d'uso trovato in un diagramma, oppure una sezione di testo di un caso d'uso. */
 export interface Occorrenza extends Posizione {
   readonly id: string;
+  /** Nome senza l'identificativo: dall'etichetta del diagramma o dal titolo del testo. Senza nome non si confronta. */
+  readonly nome?: string;
 }
 
 export interface IngressiLetti {
@@ -25,6 +27,11 @@ export interface IngressiLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly requisiti: readonly Requisito[];
+  /**
+   * I casi d'uso sono un ingresso mancante (RF-29): RF-34 non si calcola, l'unica causa è già l'avviso dell'ingresso
+   * mancante e un problema tecnico non diventa una discrepanza di contenuto (A9; docs#215, punto 6).
+   */
+  readonly casiDUsoMancanti?: boolean;
 }
 
 export interface DiscrepanzaIngressi {
@@ -61,6 +68,11 @@ function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): 
   return gruppi;
 }
 
+/** Nomi uguali «a meno degli spazi»: ogni sequenza di spazi e di a capo vale uno spazio, ai lati nessuno. */
+function normalizzaNome(nome: string): string {
+  return nome.trim().replace(/\s+/g, " ");
+}
+
 function posizioni(elementi: readonly Posizione[]): Posizione[] {
   return elementi.map(({ file, riga }) => ({ file, riga })).sort(confrontaPosizioni);
 }
@@ -71,17 +83,22 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
   const duplicato = (id: string, trovati: readonly Posizione[]) =>
     discrepanze.push({ tipo: "identificativo duplicato", identificativi: [id], posizioni: posizioni(trovati) });
 
-  // RF-31: due sezioni di testo con lo stesso caso d'uso; nei diagrammi lo stesso identificativo si unisce (A3)
-  for (const [id, sezioni] of raggruppa(ingressi.sezioniDiTesto, (s) => s.id)) {
-    if (sezioni.length > 1) duplicato(id, sezioni);
+  const diagrammi = raggruppa(ingressi.casiNeiDiagrammi, (c) => c.id);
+  const testi = raggruppa(ingressi.sezioniDiTesto, (s) => s.id);
+  // RF-31: lo stesso identificativo si unisce se il nome è uguale a meno degli spazi (A3, RF-23); con nomi diversi,
+  // tra diagrammi o tra diagramma e titolo del testo, lo usano due casi d'uso (docs#215, punto 3), come con due
+  // sezioni di testo. Una sola discrepanza per identificativo.
+  const tutte = raggruppa([...ingressi.casiNeiDiagrammi, ...ingressi.sezioniDiTesto], (o) => o.id);
+  for (const [id, occorrenze] of tutte) {
+    const nomi = new Set(occorrenze.flatMap((o) => (o.nome === undefined ? [] : [normalizzaNome(o.nome)])));
+    if (nomi.size > 1) duplicato(id, occorrenze);
+    else if ((testi.get(id)?.length ?? 0) > 1) duplicato(id, testi.get(id)!);
   }
   // RF-31: due requisiti delle specifiche principali, o dello stesso change
   for (const requisiti of raggruppa(ingressi.requisiti, (r) => JSON.stringify([r.change ?? null, r.id])).values()) {
     if (requisiti.length > 1) duplicato(requisiti[0]!.id, requisiti);
   }
 
-  const diagrammi = raggruppa(ingressi.casiNeiDiagrammi, (c) => c.id);
-  const testi = raggruppa(ingressi.sezioniDiTesto, (s) => s.id);
   // RF-32 e RF-33
   for (const [id, occorrenze] of diagrammi) {
     if (!testi.has(id)) discrepanze.push({ tipo: "caso d'uso senza testo", identificativi: [id], posizioni: posizioni(occorrenze) });
@@ -92,7 +109,7 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
     }
   }
   // RF-34: un caso d'uso esiste se compare in un diagramma o ha una sezione di testo
-  for (const requisito of ingressi.requisiti) {
+  for (const requisito of ingressi.casiDUsoMancanti ? [] : ingressi.requisiti) {
     for (const caso of new Set(requisito.casiUso)) {
       if (diagrammi.has(caso) || testi.has(caso)) continue;
       discrepanze.push({

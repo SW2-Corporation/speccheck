@@ -196,15 +196,17 @@ export interface Avviso {
 
 export interface ChangeLetto {
   readonly change: string;
-  readonly proposal: Documento;
-  readonly design: Documento;
+  /** Manca se il change non ha `proposal.md`, che resta un ingresso mancante (RF-29): il change non ha casi d'uso. */
+  readonly proposal?: Documento;
+  /** Manca se il change non ha `design.md`, che resta un ingresso mancante (RF-29). */
+  readonly design?: Documento;
   /** Identificativi dei casi d'uso della sezione `## Casi d'uso` di `proposal.md`, nell'ordine e senza ripetizioni. */
   readonly casiUso: readonly string[];
   /**
    * `proposal.md` senza la sezione `## Casi d'uso`, dal suo titolo al titolo successivo di livello 1 o 2, con le righe
-   * unite da a capo: è l'elemento collegato di RF-145. Senza la sezione è il testo intero.
+   * unite da a capo: è l'elemento collegato di RF-145. Senza la sezione è il testo intero; manca senza `proposal.md`.
    */
-  readonly proposalSenzaCasiUso: Documento;
+  readonly proposalSenzaCasiUso?: Documento;
 }
 
 export interface LetturaChange {
@@ -216,9 +218,12 @@ export interface LetturaChange {
 /**
  * Legge `proposal.md` e `design.md` di un change, interi, e ricava i casi d'uso della sezione `## Casi d'uso` di
  * `proposal.md`: una sottosezione `###` per caso d'uso, con il titolo che comincia con l'identificativo (RF-129, RV-33).
- * Senza la sezione il risultato ha l'avviso «change senza casi d'uso» (RF-132). Non legge il disco.
+ * Senza la sezione il risultato ha l'avviso «change senza casi d'uso» (RF-132). Di un documento che manca si legge
+ * quello presente (RF-146): senza `proposal.md` il change non ha casi d'uso da cercare né l'avviso. Non legge il disco.
  */
-export function leggiChange(change: string, proposal: Documento, design: Documento): LetturaChange {
+export function leggiChange(change: string, proposal: Documento | undefined, design: Documento | undefined): LetturaChange {
+  const conDesign = design === undefined ? {} : { design };
+  if (proposal === undefined) return { change: { change, ...conDesign, casiUso: [] }, errori: [], avvisi: [] };
   const righe = proposal.testo.replace(/\r\n/g, "\n").split("\n");
   const tutti = titoli(righe);
   const errori: ErroreLettura[] = [];
@@ -242,7 +247,7 @@ export function leggiChange(change: string, proposal: Documento, design: Documen
   }
   const senzaCasi = inizio >= 0 ? [...righe.slice(0, tutti[inizio]!.indice), ...righe.slice(fine)] : righe;
   return {
-    change: { change, proposal, design, casiUso, proposalSenzaCasiUso: { file: proposal.file, testo: senzaCasi.join("\n") } },
+    change: { change, proposal, ...conDesign, casiUso, proposalSenzaCasiUso: { file: proposal.file, testo: senzaCasi.join("\n") } },
     errori,
     avvisi: inizio >= 0 ? [] : [{ change, motivo: "change senza casi d'uso" }],
   };
