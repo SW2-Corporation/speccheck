@@ -70,3 +70,44 @@ test("RQ-1: le segnalazioni seguono l'ordine della lettura; una lettura senza pr
   assert.deepEqual(segnalazioniLettura(lettura).avvisi, ["errore di lettura: a.md:1: primo", "errore di lettura: b.md:2: secondo"]);
   assert.deepEqual(segnalazioniLettura(lettura), segnalazioniLettura(lettura));
 });
+
+test("RF-29–RF-34, RF-132: discrepanze e avvisi della stessa lettura restano ciascuno nel proprio elenco", () => {
+  const { discrepanze, avvisi } = segnalazioniLettura({
+    discrepanze: [
+      { tipo: "identificativo duplicato", identificativi: ["REQ-1"], posizioni: [{ file: "spec.md", riga: 5 }] },
+    ],
+    errori: [{ file: "casi-d-uso/a.md", riga: 2, motivo: "blocco mermaid non chiuso" }],
+    mancanti: [{ tipo: "codice" }],
+    avvisi: [{ change: "condivisione", motivo: "change senza casi d'uso" }],
+  });
+  assert.deepEqual(discrepanze, [{ tipo: "identificativo duplicato", gravita: "media", descrizione: "REQ-1 (spec.md:5)" }]);
+  assert.deepEqual(avvisi, [
+    "errore di lettura: casi-d-uso/a.md:2: blocco mermaid non chiuso",
+    "ingresso mancante: codice",
+    "change senza casi d'uso: condivisione",
+  ]);
+});
+
+test("RF-29: un ingresso mancante dei casi d'uso con il file è segnalato con il file", () => {
+  const { avvisi } = segnalazioniLettura({ ...NESSUN_PROBLEMA, mancanti: [{ tipo: "casiDUso", file: "casi-d-uso/UC1.md" }] });
+  assert.deepEqual(avvisi, ["ingresso mancante: casi-d-uso/UC1.md"]);
+});
+
+test("RQ-1: la funzione non modifica il risultato della lettura e dà sempre le stesse segnalazioni", () => {
+  const lettura = Object.freeze({
+    discrepanze: Object.freeze([
+      Object.freeze({
+        tipo: "identificativo duplicato" as const,
+        identificativi: Object.freeze(["UC1"]),
+        posizioni: Object.freeze([Object.freeze({ file: "a.md", riga: 1 }), Object.freeze({ file: "b.md", riga: 4 })]),
+      }),
+    ]),
+    errori: Object.freeze([Object.freeze({ file: "a.md", riga: 9, motivo: "riga non riconosciuta" })]),
+    mancanti: Object.freeze([Object.freeze({ tipo: "openspec" as const })]),
+    avvisi: Object.freeze([Object.freeze({ change: "lista", motivo: "change senza casi d'uso" })]),
+  });
+  const copia = structuredClone(lettura);
+  const prima = segnalazioniLettura(lettura);
+  assert.deepEqual(lettura, copia);
+  assert.deepEqual(segnalazioniLettura(lettura), prima);
+});

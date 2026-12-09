@@ -294,9 +294,9 @@ test("RF-145 la lettura di un change dà proposal.md senza la sezione dei casi d
 
 test("RF-145 la sezione dei casi d'uso in fondo a proposal.md si toglie fino alla fine; senza la sezione il testo resta intero", () => {
   const inFondo = leggiChange("c", { file: "p.md", testo: "# Titolo\r\n\r\n## Why\r\nMotivo.\r\n\r\n## Casi d'uso\r\n\r\n### UC1 Prestito\r\n" }, { file: "d.md", testo: "" });
-  assert.equal(inFondo.change.proposalSenzaCasiUso.testo, "# Titolo\n\n## Why\nMotivo.\n");
+  assert.equal(inFondo.change.proposalSenzaCasiUso?.testo, "# Titolo\n\n## Why\nMotivo.\n");
   const senza = leggiChange("c", { file: "p.md", testo: "# Titolo\n\n## Why\nMotivo.\n" }, { file: "d.md", testo: "" });
-  assert.equal(senza.change.proposalSenzaCasiUso.testo, "# Titolo\n\n## Why\nMotivo.\n");
+  assert.equal(senza.change.proposalSenzaCasiUso?.testo, "# Titolo\n\n## Why\nMotivo.\n");
 });
 
 test("RF-129 una riga di codice in linea in proposal.md non nasconde la sezione dei casi d'uso", () => {
@@ -313,6 +313,20 @@ test("RV-33 un titolo della sezione dei casi d'uso senza identificativo è un er
   ]);
 });
 
+test("RF-146 senza design.md il change si legge con il solo proposal.md e i suoi casi d'uso", () => {
+  const letto = leggiChange("restituzione", { file: "p.md", testo: PROPOSAL }, undefined);
+  assert.ok(!("design" in letto.change), "design.md che il change non ha");
+  assert.equal(letto.change.proposal?.file, "p.md");
+  assert.ok(letto.change.casiUso.length > 0);
+  assert.deepEqual(letto.avvisi, []);
+});
+
+test("RF-146 senza proposal.md il change non ha casi d'uso, né l'avviso RF-132 né errori", () => {
+  const design = { file: "d.md", testo: "# Progettazione" };
+  const letto = leggiChange("restituzione", undefined, design);
+  assert.deepEqual(letto, { change: { change: "restituzione", design, casiUso: [] }, errori: [], avvisi: [] });
+});
+
 test("RF-132 un proposal.md senza la sezione dei casi d'uso dà l'avviso «change senza casi d'uso» con il nome del change", () => {
   const letto = leggiChange("senza-casi", { file: "p.md", testo: "# Titolo\r\n\r\n## Why\r\nMotivo.\r\n" }, { file: "d.md", testo: "" });
   assert.deepEqual(letto.avvisi, [{ change: "senza-casi", motivo: "change senza casi d'uso" }]);
@@ -325,4 +339,60 @@ test("RF-129 un titolo di livello 4 nella sezione dei casi d'uso non è un caso 
   const letto = leggiChange("prestiti", { file: "p.md", testo }, { file: "d.md", testo: "" });
   assert.deepEqual(letto.change.casiUso, ["UC1", "UC2"]);
   assert.deepEqual(letto.errori, []);
+});
+
+test("RF-26 una sezione RENAMED non porta requisiti da leggere, come REMOVED", () => {
+  const testo = ["## RENAMED Requirements", "", "### Requirement: REQ-2 Tempo di risposta del catalogo", "- FROM: REQ-2 Tempo di risposta", ""].join("\n");
+  const letto = leggiSpecifica(testo, { file: "d.md", capacita: "prestiti", change: "c1" });
+  assert.deepEqual(letto, { requisiti: [], errori: [] });
+});
+
+test("RF-26 le sezioni delta si riconoscono senza distinguere maiuscole e minuscole", () => {
+  const testo = [
+    "## added requirements", "", "### Requirement: REQ-3 Restituzione", "Il sistema SHALL registrare la restituzione.", "",
+    "## Modified Requirements", "", "### Requirement: REQ-1 Prestito di un libro", "Il sistema SHALL registrare il prestito.", "",
+    "## removed requirements", "", "### Requirement: REQ-2 Tempo di risposta", "**Reason**: non serve più", "",
+  ].join("\n");
+  const letto = leggiSpecifica(testo, { file: "d.md", capacita: "prestiti", change: "c1" });
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.requisiti.map((r) => [r.id, r.riga]), [["REQ-3", 3], ["REQ-1", 8]]);
+});
+
+test("RV-15 le dichiarazioni si leggono anche con l'apostrofo tipografico e senza distinguere maiuscole e minuscole", () => {
+  const testo = ["## Requirements", "", "### Requirement: REQ-1 Prestito", "Il sistema SHALL registrare il prestito.", "casi d’uso: UC1", "TIPO: Qualità", ""].join("\n");
+  const letto = leggiSpecifica(testo, { file: "f.md", capacita: "prestiti" });
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.requisiti.map((r) => [r.casiUso, r.tipo, r.testo]), [[["UC1"], "qualità", "Il sistema SHALL registrare il prestito."]]);
+});
+
+test("RF-26 nella riga dei casi d'uso le voci vuote si ignorano e una riga senza valori non dichiara casi d'uso", () => {
+  const testo = [
+    "## Requirements", "",
+    "### Requirement: REQ-1 Prestito", "Testo.", "Casi d'uso: UC1, , UC2,", "",
+    "### Requirement: REQ-2 Ricerca", "Testo.", "Casi d'uso:", "",
+  ].join("\n");
+  const letto = leggiSpecifica(testo, { file: "f.md", capacita: "prestiti" });
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.requisiti.map((r) => [r.id, r.casiUso]), [["REQ-1", ["UC1", "UC2"]], ["REQ-2", []]]);
+});
+
+test("RV-12 un requisito con il solo identificativo si legge con il nome vuoto", () => {
+  const letto = leggiSpecifica("## Requirements\n\n### Requirement: REQ-8\nTesto.\n", { file: "f.md", capacita: "a" });
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.requisiti.map((r) => [r.id, r.nome, r.testo]), [["REQ-8", "", "Testo."]]);
+});
+
+test("RF-129 la sezione dei casi d'uso si riconosce con l'apostrofo tipografico e in minuscolo, e un titolo con il solo identificativo è un caso d'uso", () => {
+  for (const sezione of ["## Casi d’uso", "## casi d'uso"]) {
+    const testo = ["# Prestiti", "", sezione, "", "### UC1", "", "### UC2 Restituzione", ""].join("\n");
+    const letto = leggiChange("prestiti", { file: "p.md", testo }, { file: "d.md", testo: "" });
+    assert.deepEqual([letto.change.casiUso, letto.errori, letto.avvisi], [["UC1", "UC2"], [], []], sezione);
+  }
+});
+
+test("RF-145 un titolo di livello 1 chiude la sezione dei casi d'uso: quello che segue resta nel proposal.md letto", () => {
+  const testo = ["# Prestiti", "", "## Casi d'uso", "", "### UC1 Prestito", "", "# Appendice", "Note finali.", ""].join("\n");
+  const letto = leggiChange("prestiti", { file: "p.md", testo }, { file: "d.md", testo: "" });
+  assert.deepEqual(letto.change.casiUso, ["UC1"]);
+  assert.equal(letto.change.proposalSenzaCasiUso?.testo, ["# Prestiti", "", "# Appendice", "Note finali.", ""].join("\n"));
 });
