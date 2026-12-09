@@ -17,7 +17,7 @@ export const FORMATO = 1;
 /** Esiti di un caso d'uso (RF-42), nell'ordine del riepilogo: i cinque di VE-2026-11-26.2, poi «non giudicato». */
 export const ESITI_CASO_D_USO = ["coperto", "parzialmente coperto", "non coperto", "incoerente", "non determinabile", "non giudicato"] as const;
 
-/** Esiti di un requisito sul codice (A14). */
+/** Esiti di un requisito sul codice (A14), nell'ordine del riepilogo. */
 export const ESITI_REQUISITO = [
   "implementato",
   "parzialmente implementato",
@@ -161,7 +161,8 @@ export function riepilogoVerifica(verifica: Verifica): string {
   const elementi = verifica.tipo === "change" || verifica.tipo === "casi d'uso e requisiti" ? "Casi d'uso" : "Requisiti";
   const perEsito = new Map<string, number>();
   for (const { esito } of verifica.esiti) perEsito.set(esito, (perEsito.get(esito) ?? 0) + 1);
-  const esiti = [...perEsito.keys()].sort((a, b) => posizione(a) - posizione(b) || a.localeCompare(b));
+  const ordine = esitiAmmessi(verifica.tipo);
+  const esiti = [...perEsito.keys()].sort((a, b) => posizione(ordine, a) - posizione(ordine, b) || a.localeCompare(b));
   const conteggio = (g: Gravita) => verifica.discrepanze.filter((d) => d.gravita === g).length;
   return [
     `Verifica ${verifica.tipo === "requisito" ? "di un requisito" : verifica.tipo === "change" ? "di un change" : `tra ${verifica.tipo}`}: ${verifica.ambito} (${verifica.data})`,
@@ -172,8 +173,8 @@ export function riepilogoVerifica(verifica: Verifica): string {
   ].join("\n");
 }
 
-function posizione(esito: string): number {
-  const ordine: readonly string[] = ESITI_CASO_D_USO;
+/** Posizione di un esito nell'ordine del suo tipo di verifica; un esito sconosciuto va in fondo, in ordine alfabetico. */
+function posizione(ordine: readonly string[], esito: string): number {
   const i = ordine.indexOf(esito);
   return i === -1 ? ordine.length : i;
 }

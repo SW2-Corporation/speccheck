@@ -188,3 +188,54 @@ test("RF-30 RF-19 la lettura di più file prosegue dopo un file con errori, nell
   assert.deepEqual(letti.relazioni, [{ tipo: "associazione", da: "B", a: "UC2", file: "casi-d-uso/UC2-b.md" }]);
   assert.deepEqual(await leggiDiagrammi([]), { attori: [], casiDUso: [], relazioni: [], errori: [] });
 });
+
+test("RV-10 RF-30 un blocco mermaid in un'altra sezione non conta: la sezione Diagramma resta senza blocco", async () => {
+  const testo = '# UC1 A\n\n## Diagramma\n\nTesto.\n\n## Descrizione\n\n```mermaid\nusecase-beta\nUC1("UC1 A")\n```\n';
+  const letti = await leggiDiagramma({ file: "c.md", testo });
+  assert.deepEqual(letti.errori, [
+    { file: "c.md", riga: 3, motivo: "la sezione «## Diagramma» non comincia con un blocco di codice `mermaid`" },
+  ]);
+  assert.deepEqual(letti.casiDUso, []);
+  const dopoTitolo1 = await leggiDiagramma({ file: "c.md", testo: "# UC1 A\n\n## Diagramma\n\nTesto.\n\n# Altro\n\n```mermaid\nusecase-beta\n```\n" });
+  assert.deepEqual(dopoTitolo1.errori.map((e) => e.riga), [3]);
+});
+
+test("RV-10 RF-30 un blocco che si chiude solo dopo il titolo successivo non è chiuso", async () => {
+  const testo = "# UC1 A\n\n## Diagramma\n\n```mermaid\nusecase-beta\n\n## Descrizione\n\n```\n";
+  const letti = await leggiDiagramma({ file: "c.md", testo });
+  assert.deepEqual(letti.errori, [
+    { file: "c.md", riga: 5, motivo: "il blocco di codice della sezione «## Diagramma» non è chiuso" },
+  ]);
+});
+
+test("RV-10 il titolo della sezione è fisso: spazi in fondo ammessi, «## Diagrammi» o un testo vuoto no", async () => {
+  const conSpazi = await leggiDiagramma({ file: "c.md", testo: '# UC1 A\n\n## Diagramma  \n\n```mermaid\nusecase-beta\nUC1("UC1 A")\n```\n' });
+  assert.deepEqual(conSpazi.errori, []);
+  assert.deepEqual(conSpazi.casiDUso, [{ id: "UC1", nome: "A", file: "c.md", riga: 7 }]);
+  const manca = { file: "c.md", riga: 1, motivo: "manca la sezione «## Diagramma» del modello dei casi d'uso" };
+  const diagrammi = await leggiDiagramma({ file: "c.md", testo: '# UC1 A\n\n## Diagrammi\n\n```mermaid\nusecase-beta\nUC1("UC1 A")\n```\n' });
+  assert.deepEqual(diagrammi.errori, [manca]);
+  assert.deepEqual((await leggiDiagramma({ file: "c.md", testo: "" })).errori, [manca]);
+});
+
+test("RV-10 un titolo di livello 3 dentro la sezione Diagramma non la chiude", async () => {
+  const testo = '# UC1 A\n\n## Diagramma\n\n### Vista d\'insieme\n\n```mermaid\nusecase-beta\nUC1("UC1 A")\n```\n';
+  const letti = await leggiDiagramma({ file: "c.md", testo });
+  assert.deepEqual(letti.errori, []);
+  assert.deepEqual(letti.casiDUso, [{ id: "UC1", nome: "A", file: "c.md", riga: 9 }]);
+});
+
+test("RF-19 la riga di un caso d'uso è quella della dichiarazione, anche se una relazione lo usa prima", async () => {
+  const letti = await leggiDiagramma({ file: "c.md", testo: fileCon('usecase-beta\nactor S\nS -- UC1\nUC1("UC1 Prenotare")') });
+  assert.deepEqual(letti.errori, []);
+  assert.deepEqual(letti.casiDUso, [{ id: "UC1", nome: "Prenotare", file: "c.md", riga: R + 3 }]);
+  assert.deepEqual(letti.relazioni.map(({ tipo, da, a }) => [tipo, da, a]), [["associazione", "S", "UC1"]]);
+});
+
+test("RV-10 RF-30 un identificativo con un terzo numero (UC1.1.1) è fuori dal modello ed è un errore", async () => {
+  const letti = await leggiDiagramma({ file: "c.md", testo: fileCon('usecase-beta\nUC1_1_1("UC1.1.1 Sotto")') });
+  assert.deepEqual(letti.casiDUso, []);
+  assert.deepEqual(letti.errori, [
+    { file: "c.md", riga: R + 1, motivo: "l'etichetta «UC1.1.1 Sotto» non è nella forma «UCn Titolo» del modello" },
+  ]);
+});
