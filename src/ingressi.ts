@@ -118,10 +118,12 @@ export async function leggiIngressi(radice: string, leggiCasiDUso: LettoreCasiDU
   const avvisi: Avviso[] = [];
   for (const c of file.change) {
     await leggiSpecifiche(c.specifiche, c.nome);
-    // senza `proposal.md` o `design.md` il change resta tra gli ingressi mancanti e non si legge (RF-29)
-    if (c.proposal === undefined || c.design === undefined) continue;
-    const [proposal, design] = [await documento(c.proposal), await documento(c.design)];
-    if (proposal === undefined || design === undefined) continue;
+    // un documento mancante resta tra gli ingressi mancanti (RF-29) e si legge quello presente (RF-146)
+    if (c.proposal === undefined && c.design === undefined) continue;
+    const proposal = c.proposal === undefined ? undefined : await documento(c.proposal);
+    const design = c.design === undefined ? undefined : await documento(c.design);
+    // un documento che c'è ma non si legge è un errore di lettura e il change non si legge (RF-30)
+    if ((c.proposal !== undefined && proposal === undefined) || (c.design !== undefined && design === undefined)) continue;
     const letto = leggiChange(c.nome, proposal, design);
     change.push(letto.change);
     errori.push(...letto.errori);

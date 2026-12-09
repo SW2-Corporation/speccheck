@@ -294,9 +294,9 @@ test("RF-145 la lettura di un change dà proposal.md senza la sezione dei casi d
 
 test("RF-145 la sezione dei casi d'uso in fondo a proposal.md si toglie fino alla fine; senza la sezione il testo resta intero", () => {
   const inFondo = leggiChange("c", { file: "p.md", testo: "# Titolo\r\n\r\n## Why\r\nMotivo.\r\n\r\n## Casi d'uso\r\n\r\n### UC1 Prestito\r\n" }, { file: "d.md", testo: "" });
-  assert.equal(inFondo.change.proposalSenzaCasiUso.testo, "# Titolo\n\n## Why\nMotivo.\n");
+  assert.equal(inFondo.change.proposalSenzaCasiUso?.testo, "# Titolo\n\n## Why\nMotivo.\n");
   const senza = leggiChange("c", { file: "p.md", testo: "# Titolo\n\n## Why\nMotivo.\n" }, { file: "d.md", testo: "" });
-  assert.equal(senza.change.proposalSenzaCasiUso.testo, "# Titolo\n\n## Why\nMotivo.\n");
+  assert.equal(senza.change.proposalSenzaCasiUso?.testo, "# Titolo\n\n## Why\nMotivo.\n");
 });
 
 test("RF-129 una riga di codice in linea in proposal.md non nasconde la sezione dei casi d'uso", () => {
@@ -311,6 +311,20 @@ test("RV-33 un titolo della sezione dei casi d'uso senza identificativo è un er
   assert.deepEqual(letto.errori, [
     { file: "p.md", riga: 13, motivo: "il titolo non comincia con l'identificativo di un caso d'uso: «Note sul ritardo»" },
   ]);
+});
+
+test("RF-146 senza design.md il change si legge con il solo proposal.md e i suoi casi d'uso", () => {
+  const letto = leggiChange("restituzione", { file: "p.md", testo: PROPOSAL }, undefined);
+  assert.ok(!("design" in letto.change), "design.md che il change non ha");
+  assert.equal(letto.change.proposal?.file, "p.md");
+  assert.ok(letto.change.casiUso.length > 0);
+  assert.deepEqual(letto.avvisi, []);
+});
+
+test("RF-146 senza proposal.md il change non ha casi d'uso, né l'avviso RF-132 né errori", () => {
+  const design = { file: "d.md", testo: "# Progettazione" };
+  const letto = leggiChange("restituzione", undefined, design);
+  assert.deepEqual(letto, { change: { change: "restituzione", design, casiUso: [] }, errori: [], avvisi: [] });
 });
 
 test("RF-132 un proposal.md senza la sezione dei casi d'uso dà l'avviso «change senza casi d'uso» con il nome del change", () => {
