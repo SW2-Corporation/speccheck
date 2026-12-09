@@ -1,13 +1,12 @@
-// Adattatore verso il file system: legge casi d'uso e change di un progetto e scrive il rapporto.
-// È l'unico modulo del confronto che usa il disco.
+// Adattatore verso il file system: legge casi d'uso e change di un progetto.
+// È l'unico modulo del confronto che usa il disco. Il rapporto non si scrive su disco: lo restituisce lo strumento.
 
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { analizzaCasoDUso, ordinaCasiDUso, type CasoDUso } from "./casi-d-uso.ts";
 import { controllaNomeChange, creaChange, type Change } from "./change.ts";
 
 export const CARTELLA_CASI_D_USO = "casi-d-uso";
-export const FILE_RAPPORTO = "speccheck.md";
 
 export interface Progetto {
   readonly casi: readonly CasoDUso[];
@@ -21,7 +20,8 @@ export interface Progetto {
 export function risolviCartellaProgetto(radice: string, progetto: string): string {
   const cartella = path.resolve(radice, progetto);
   const relativo = path.relative(path.resolve(radice), cartella);
-  if (relativo.startsWith("..") || path.isAbsolute(relativo)) {
+  // `..` o `../...` escono dal progetto; una cartella che si chiama `..qualcosa` no
+  if (relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) {
     throw new Error(`La cartella ${progetto} è fuori da ${radice}`);
   }
   return cartella;
@@ -68,11 +68,4 @@ async function leggiSeEsiste(file: string): Promise<string | undefined> {
   } catch {
     return undefined;
   }
-}
-
-/** Scrive il rapporto accanto a proposal.md e design.md e ne restituisce il percorso. */
-export async function scriviRapporto(cartellaProgetto: string, nomeChange: string, rapporto: string): Promise<string> {
-  const file = path.join(cartellaChange(cartellaProgetto, nomeChange), FILE_RAPPORTO);
-  await writeFile(file, rapporto, "utf8");
-  return file;
 }

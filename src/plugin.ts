@@ -5,7 +5,7 @@
 import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";
 import { componiRapporto, casiNonTrovati, preparaConfronto, validaEsiti, ESITI } from "./confronto.ts";
-import { leggiProgetto, risolviCartellaProgetto, scriviRapporto } from "./file-progetto.ts";
+import { leggiProgetto, risolviCartellaProgetto } from "./file-progetto.ts";
 import { leggiRichiestaConfronto, leggiRichiestaRapporto } from "./richieste.ts";
 
 const PROGETTO = {
@@ -58,7 +58,7 @@ export default Plugin.define({
       editor.add({
         name: "speccheck_rapporto_confronto",
         description:
-          "Ultimo passo della skill speccheck-confronto. Riceve un esito per ogni caso d'uso, lo controlla, scrive il rapporto speccheck.md nella cartella del change e lo restituisce, con l'elenco dei casi d'uso non trovati.",
+          "Ultimo passo della skill speccheck-confronto. Riceve un esito per ogni caso d'uso, lo controlla e restituisce il rapporto, con l'elenco dei casi d'uso non trovati. Non scrive file.",
         input: {
           type: "object",
           properties: {
@@ -87,10 +87,8 @@ export default Plugin.define({
           const cartella = risolviCartellaProgetto(ctx.location.directory, richiesta.progetto);
           const { casi, change } = await leggiProgetto(cartella, richiesta.change);
           const esiti = validaEsiti(casi, richiesta.esiti);
-          const rapporto = componiRapporto(change, casi, esiti);
-          const file = await scriviRapporto(cartella, richiesta.change, rapporto);
           return {
-            content: `${rapporto}\nRapporto scritto in ${file}.`,
+            content: componiRapporto(change, casi, esiti),
             metadata: { casiNonTrovati: casiNonTrovati(casi, esiti).map((caso) => caso.id) },
           };
         },

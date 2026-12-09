@@ -1,10 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { leggiProgetto, risolviCartellaProgetto, scriviRapporto } from "../src/file-progetto.ts";
+import { leggiProgetto, risolviCartellaProgetto } from "../src/file-progetto.ts";
 
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
 const CINEMA = path.join(RADICE, "esempi", "progetto-cinema");
@@ -29,14 +27,7 @@ test("risolviCartellaProgetto resta dentro la cartella aperta in OpenCode", () =
   assert.throws(() => risolviCartellaProgetto(CINEMA, "../../src"), /fuori da/);
 });
 
-test("scriviRapporto scrive speccheck.md nella cartella del change", async () => {
-  const copia = await mkdtemp(path.join(tmpdir(), "speccheck-"));
-  try {
-    await cp(CINEMA, copia, { recursive: true });
-    const file = await scriviRapporto(copia, "gestione-biglietteria", "# Rapporto\n");
-    assert.equal(file, path.join(copia, "openspec", "changes", "gestione-biglietteria", "speccheck.md"));
-    assert.equal(await readFile(file, "utf8"), "# Rapporto\n");
-  } finally {
-    await rm(copia, { recursive: true, force: true });
-  }
+test("risolviCartellaProgetto accetta una cartella il cui nome comincia con due punti", () => {
+  assert.equal(risolviCartellaProgetto(RADICE, "..bozze"), path.join(path.resolve(RADICE), "..bozze"));
+  assert.equal(risolviCartellaProgetto(RADICE, "esempi/..cinema"), path.join(path.resolve(RADICE), "esempi", "..cinema"));
 });

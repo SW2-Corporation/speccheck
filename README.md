@@ -97,13 +97,7 @@ Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non l
   speccheck/index.ts       punto di ingresso del plugin, rimanda a src/
 .opencode/skills/          skill del progetto caricate da OpenCode
   speccheck-confronto/     skill che confronta casi d'uso e change di OpenSpec
-src/                       codice del plugin e logica di SpecCheck
-  plugin.ts                strumenti registrati in OpenCode
-  casi-d-uso.ts            lettura dei casi d'uso
-  change.ts                proposal.md e design.md di un change
-  confronto.ts             materiale per l'LLM, controllo degli esiti, rapporto
-  file-progetto.ts         lettura e scrittura dei file del progetto
-  richieste.ts             input degli strumenti
+src/                       codice del plugin
 test/                      test con il runner di Node.js
 esempi/                    progetti di prova con discrepanze note
   progetto-cinema/         casi d'uso, change gestione-biglietteria, discrepanze.md
@@ -163,7 +157,7 @@ La skill controlla che ogni caso d'uso di un progetto compaia in `proposal.md` e
 
 1. lo strumento `speccheck_prepara_confronto` legge i casi d'uso di `casi-d-uso/`, scritti secondo il modello dei casi d'uso, e `proposal.md` e `design.md` del change. Restituisce all'LLM le istruzioni e i testi;
 2. l'LLM dà a ogni caso d'uso uno dei cinque esiti della decisione VE-2026-11-26.2 (`coperto`, `parzialmente coperto`, `non coperto`, `incoerente`, `non determinabile`), con una motivazione che cita i file;
-3. lo strumento `speccheck_rapporto_confronto` controlla gli esiti e scrive il rapporto `speccheck.md` nella cartella del change. Il rapporto elenca per primi i casi d'uso non trovati (`non coperto`) e finisce con l'esito complessivo: «Si può procedere con l'implementazione» solo se tutti i casi d'uso sono `coperto`, altrimenti «Non procedere con l'implementazione».
+3. lo strumento `speccheck_rapporto_confronto` controlla gli esiti e restituisce il rapporto, senza scrivere file. Il rapporto elenca per primi i casi d'uso non trovati (`non coperto`) e finisce con l'esito complessivo: «Si può procedere con l'implementazione» solo se tutti i casi d'uso sono `coperto`, altrimenti «Non procedere con l'implementazione».
 
 `tasks.md`, `specs/` e il codice non entrano nel confronto.
 
