@@ -33,7 +33,7 @@ test("preparaConfronto abbassa i titoli dei file inclusi ma non tocca il diagram
   const materiale = preparaConfronto(casi, change);
   assert.ok(materiale.includes("#### UC3 Applicare un codice sconto"));
   assert.ok(materiale.includes("##### Scenario principale"));
-  assert.ok(materiale.includes("### Proposal: Sistema di Biglietteria Online Cinema"));
+  assert.ok(materiale.includes("### Proposal: sistema di biglietteria online del cinema"));
   assert.ok(!/^#+ (?:usecase-beta|direction LR)/m.test(materiale));
 });
 

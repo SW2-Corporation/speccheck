@@ -11,8 +11,8 @@ test("leggiProgetto legge i casi d'uso in ordine e il change del progetto cinema
   const { casi, change } = await leggiProgetto(CINEMA, "gestione-biglietteria");
   assert.deepEqual(casi.map((caso) => caso.id), ["UC1", "UC2", "UC3"]);
   assert.equal(change.nome, "gestione-biglietteria");
-  assert.match(change.proposal, /^# Proposal: Sistema di Biglietteria Online Cinema/);
-  assert.match(change.design, /^# Design: Architettura Modulo Biglietteria/);
+  assert.match(change.proposal, /^# Proposal: sistema di biglietteria online del cinema/);
+  assert.match(change.design, /^# Design: architettura del modulo biglietteria/);
 });
 
 test("leggiProgetto segnala un change o una cartella dei casi d'uso inesistenti", async () => {
