@@ -159,7 +159,7 @@ La skill controlla che i casi d'uso di un change di OpenSpec siano trattati nell
 2. il modello giudica ogni elemento con uno dei quattro esiti `coerente`, `incoerente`, `non pertinente` e `non determinabile`, con una motivazione e almeno una citazione, ed elenca i passi e gli scenari del caso d'uso che nessun elemento riporta;
 3. lo strumento `speccheck_rapporto_confronto` controlla i giudizi e calcola senza il modello l'esito di ogni caso d'uso, con la regola dell'assunzione A9 (`esitoCasoDUso` di `src/esito-caso-d-uso.ts`). Un caso d'uso che né `proposal.md` né `design.md` trattano è un caso d'uso non trovato nella proposta. Restituisce il rapporto, senza scrivere file: casi d'uso non trovati, esiti con i giudizi degli elementi, segnalazioni della lettura degli ingressi ed esito complessivo. Si può procedere con l'implementazione solo se tutti i casi d'uso sono `coperto` e la lettura non ha discrepanze. Se `proposal.md` non ha casi d'uso da cercare, il primo strumento lo dice e il confronto non si fa (RF-147).
 
-Il controllo testuale delle citazioni e il limite di dimensione delle richieste (SW2-Corporation/docs#215, punti 11 e 12) non sono ancora fatti.
+Non sono ancora fatti, e hanno una issue a parte: il controllo testuale delle citazioni (SW2-Corporation/docs#268), il limite di dimensione delle richieste (SW2-Corporation/docs#269) e la lettura completa del testo dei casi d'uso (SW2-Corporation/docs#273). Con la lettura completa si potrà anche controllare che `nonRiportati` citi passi e scenari che esistono.
 
 ### Esecuzione
 
@@ -191,7 +191,7 @@ La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guid
 operations:
   apply:
     guidance:
-      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto <cartella> e su questo change. Se il rapporto segnala casi d'uso mancanti, non implementare: mostra il rapporto all'utente e fermati."
+      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto <cartella> e su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
 ```
 
 OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:

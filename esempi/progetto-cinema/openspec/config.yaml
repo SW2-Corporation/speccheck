@@ -35,4 +35,4 @@ schema: spec-driven
 operations:
   apply:
     guidance:
-      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto esempi/progetto-cinema e su questo change. Se il rapporto segnala casi d'uso mancanti, non implementare: mostra il rapporto all'utente e fermati."
+      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto esempi/progetto-cinema e su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
