@@ -62,3 +62,42 @@ test("RF-152: con sole discrepanze medie il riepilogo non indica di non applicar
 test("RF-151: il riepilogo di un change non vale per gli altri tipi di verifica", () => {
   assert.throws(() => riepilogoVerificaChange({ ...VERIFICA, tipo: "requisito" }), /non è la verifica di un change: requisito/);
 });
+
+test("RF-151: a parità di gravità le discrepanze restano nell'ordine della verifica, dopo le alte", () => {
+  const riepilogo = riepilogoVerificaChange({
+    ...VERIFICA,
+    discrepanze: [
+      { tipo: "comportamento diverso", gravita: "media", descrizione: "prima media" },
+      { tipo: "caso d'uso non trovato nella proposta", gravita: "alta", descrizione: "UC3" },
+      { tipo: "contenuto senza caso d'uso", gravita: "media", descrizione: "seconda media" },
+      { tipo: "caso d'uso non trovato nella proposta", gravita: "alta", descrizione: "UC4" },
+    ],
+  });
+  const righe = riepilogo.split("\n");
+  const inizio = righe.indexOf("Discrepanze:");
+  assert.deepEqual(righe.slice(inizio + 1, inizio + 5), [
+    "- alta: caso d'uso non trovato nella proposta: UC3",
+    "- alta: caso d'uso non trovato nella proposta: UC4",
+    "- media: comportamento diverso: prima media",
+    "- media: contenuto senza caso d'uso: seconda media",
+  ]);
+  assert.match(riepilogo, /\nCasi d'uso non trovati nella proposta: UC3, UC4\n/);
+});
+
+test("RF-152: con più discrepanze alte l'indicazione di non applicare il change compare una sola volta, alla fine", () => {
+  const alta = VERIFICA.discrepanze[1]!;
+  const riepilogo = riepilogoVerificaChange({ ...VERIFICA, discrepanze: [alta, { ...alta, descrizione: "UC4" }] });
+  assert.equal(riepilogo.split(NON_APPLICARE).length - 1, 1);
+  assert.ok(riepilogo.endsWith(`\n${NON_APPLICARE}`));
+});
+
+test("RF-151: motivazioni e descrizioni con a capo di Windows o righe vuote restano su una riga", () => {
+  const riepilogo = riepilogoVerificaChange({
+    ...VERIFICA,
+    esiti: [{ id: "UC2", esito: "incoerente", motivazione: "  design.md toglie\r\n\r\n  il prodotto acquistato\r\n" }],
+    discrepanze: [{ tipo: "comportamento diverso", gravita: "media", descrizione: "UC2:\r\nprodotto tolto" }],
+  });
+  assert.match(riepilogo, /\n- UC2 incoerente: design\.md toglie il prodotto acquistato\n/);
+  assert.match(riepilogo, /\n- media: comportamento diverso: UC2: prodotto tolto$/);
+  assert.ok(!riepilogo.includes("\r"));
+});
