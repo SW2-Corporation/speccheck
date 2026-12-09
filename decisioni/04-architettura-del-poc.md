@@ -14,7 +14,7 @@ Qui si decide come si divide il lavoro tra:
 - il modello linguistico;
 - il parser di Mermaid.
 
-In dettaglio si decide come si leggono gli ingressi (UC4.1).
+In dettaglio si decide come si leggono gli ingressi (UC4.1), e con quali operazioni di OpenCode il plugin aggiunge il comando e il blocco delle scritture (RV-35 e RV-36).
 
 Perimetro del PoC (Analisi dei Requisiti v0.1.0, tabella «Perimetro delle consegne» e sezione «Change e consegne»):
 
@@ -39,13 +39,23 @@ Vincoli imposti:
 - VE-2026-11-17.4: il controllo è una skill che cerca i casi d'uso in `proposal.md` e `design.md` prima dell'implementazione;
 - VE-2026-11-17.2 e VE-2026-11-26.4: OpenCode 2.3.2 e OpenSpec;
 - VE-2026-11-17.5: modelli gratuiti di OpenCode e modelli open-weight;
-- Codifica del PoC: solo il plugin usa OpenCode, e i test non usano né OpenCode né il modello.
+- Codifica del PoC: solo il plugin usa OpenCode, e i test della logica non usano né OpenCode né il modello.
 
 Criteri per la lettura degli ingressi:
 1. copre tutto UC4.1 (RF-17, RF-29–RF-34);
 2. dà lo stesso risultato in ogni verifica (RQ-1);
 3. non usa il modello;
 4. si prova senza OpenCode né modello.
+
+Criteri per il comando (RV-35):
+1. il contenuto arriva allo sviluppatore senza richieste al modello;
+2. lo sviluppatore lo chiede da OpenCode (A25);
+3. si prova senza il modello.
+
+Criteri per il blocco delle scritture (RV-36):
+1. rifiuta la scrittura e dice all'agente perché;
+2. vale per ogni tool che scrive, senza un elenco di nomi di tool;
+3. si prova senza il modello.
 
 ## Decisione
 
@@ -62,8 +72,8 @@ Node.js 26 e TypeScript 7.0.2 sono quelli della tabella degli strumenti delle No
 |---|---|---|
 | Installazione | copia plugin, logica e skill nel progetto (decisione 03) | UC1 |
 | Skill della verifica di un change | dice all'agente quando chiedere la verifica e come giudicare | UC9, UC7.2 |
-| Plugin | è l'unico componente che usa OpenCode: registra i tool | UC9, UC11 |
-| Verifica di un change | prepara i giudizi e li controlla, calcola esiti e discrepanze, registra e fa il riepilogo | UC9, UC7.2 |
+| Plugin | è l'unico componente che usa OpenCode: registra i tool, il comando e il gancio dei permessi | UC9, UC11 |
+| Verifica di un change | prepara i giudizi e li controlla, calcola esiti e discrepanze, registra, fa il riepilogo e dice quali change sono bloccati | UC9, UC7.2 |
 | Lettura degli ingressi | è l'unico componente che legge i file degli ingressi. Analizza `speccheck.json` (decisione 02), passa i file ai lettori e calcola le discrepanze RF-31–RF-34 | UC4.1 |
 | Lettura dei casi d'uso | legge diagrammi (con il parser di Mermaid) e testo, e li unisce per identificativo | UC4.1 |
 | Lettura delle specifiche | legge specifiche, `proposal.md` e `design.md` (decisione 01) | UC4.1 |
@@ -103,8 +113,11 @@ classDiagram
   class OpenCode["OpenCode"] {
     <<interface>>
     +define(id, setup)
-    +transform(editor)
-    +add(tool)
+    +tool.transform(editor)
+    +command.transform(editor)
+    +add(tool o comando)
+    +permission.hook(evento, gancio)
+    +session.synthetic(messaggio)
   }
   class ToolVerifica["Tool della verifica di un change"] {
     <<interface>>
@@ -227,7 +240,26 @@ Regole che il diagramma non mostra:
 - Il primo tool manda una richiesta per caso d'uso, con i soli testi di quel caso d'uso (RQ-14). Se i testi superano il limite di dimensione, la richiesta non parte e il giudizio risulta non ottenuto (RF-58).
 - Il secondo tool controlla ogni giudizio (RF-55). Se il controllo fallisce, l'agente lo ripete una volta (RF-56); se fallisce di nuovo, il giudizio non si registra (RF-57) e il caso d'uso è «non giudicato» (RF-42).
 - Tra le due chiamate il plugin tiene in memoria i testi mandati e i tentativi.
-- Per RV-35 e RV-36 il plugin aggiunge un comando che non passa dal modello e un blocco delle scritture dell'agente, e tutti e due leggono il registro. Le operazioni di OpenCode che servono entrano nell'interfaccia con le loro prove.
+
+### Comando e blocco
+
+Per RV-35 e RV-36 il plugin aggiunge un comando e un gancio dei permessi. Tutti e due leggono il registro e non passano dal modello.
+
+Comando (RV-35):
+- `command.transform` aggiunge `/speccheck-ultima-verifica`, con il nome di un change come argomento facoltativo;
+- il comando mostra il riepilogo (RF-78) dell'ultima verifica registrata. Con l'argomento mostra quello dell'ultima verifica del change (decisione 02);
+- il riepilogo entra nella sessione con `session.synthetic({ sessionID, text, resume: false })`, senza risvegliare il modello.
+
+Blocco delle scritture (RV-36):
+- `permission.hook("evaluate")` guarda le richieste con azione `edit` sui file dei percorsi `codice` di `speccheck.json`, tranne gli esclusi. `openspec/` e i casi d'uso restano scrivibili, così l'agente può correggere il change;
+- un change è bloccato se non è archiviato e la sua ultima verifica ha una discrepanza alta. Il plugin non sa quale change sta applicando l'agente, quindi basta un change bloccato per rifiutare la scrittura;
+- un change mai verificato non è bloccato: lo coprono la skill e RQ-15;
+- il blocco finisce quando l'ultima verifica del change non ha discrepanze alte, o quando il change è archiviato;
+- su una richiesta rifiutata il gancio imposta `effect: "deny"` e un `message` con il change, l'indicazione di RF-152 e il comando.
+
+Il Plugin registra comando e gancio, ma la logica sta in Verifica di un change:
+- i change bloccati si calcolano dai change non archiviati e dalle loro verifiche nel Registro. Lettura degli ingressi dà la configurazione e i nomi dei change, senza leggere casi d'uso e specifiche;
+- la risposta a una richiesta la dà una funzione pura, da azione, file, change bloccati e percorsi del codice.
 
 ## Alternative
 
@@ -244,6 +276,26 @@ Scelte imposte:
 - La VE-2026-11-17.4 esclude un controllo senza skill e un plugin che chiede il giudizio al modello per conto suo.
 - Il vincolo CV-3 esclude che lettura, controllo delle risposte ed esiti li faccia il modello.
 
+Per il comando:
+
+| Criterio | `command.transform` e `session.synthetic` (scelta) | Tool chiesto all'agente | Comando dal terminale |
+|---|---|---|---|
+| 1. Senza richieste al modello | sì, con `resume: false` | no: il risultato del tool torna al modello | sì |
+| 2. Da OpenCode | sì | sì | no |
+| 3. Si prova senza il modello | sì, con l'API `session.command` | no | sì |
+
+Il tool è scartato per i criteri 1 e 3. Il terminale è scartato per il criterio 2, ma resta la strada di A25 se la prova del comando non riesce: dashboard e dettagli si aprono dal terminale (RF-105, RF-166).
+
+Per il blocco delle scritture:
+
+| Criterio | `permission.hook("evaluate")` (scelta) | `tool.hook("execute.before")` | Solo la skill |
+|---|---|---|---|
+| 1. Rifiuta con un motivo | sì: `effect` e `message` | no: i tipi lasciano cambiare solo `tool` e `input` | no: l'agente può non seguirla |
+| 2. Vale per ogni tool che scrive | sì: guarda l'azione, non il tool | no: serve l'elenco dei tool che scrivono | no |
+| 3. Si prova senza il modello | sì, con l'API `permission.create` | no: le API non eseguono un tool senza il modello | no: lo misurano RQ-15 e RQ-16 |
+
+Le altre due opzioni sono scartate per tutti e tre i criteri. La skill resta comunque, per UC9.
+
 ## Conseguenze
 
 Vincoli:
@@ -256,11 +308,20 @@ Limiti:
 - Se OpenCode si riavvia tra i due tool, la verifica riparte.
 - Dipende dal modello se l'agente chiede la verifica e ne segue il riepilogo. Lo misurano RQ-15 e RQ-16; il blocco deterministico è RV-36.
 - Il limite di dimensione di RF-58 è fisso nel codice.
+- Il blocco guarda solo l'azione `edit`: le scritture fatte dalla shell non sono bloccate.
+- Basta un change bloccato per bloccare il codice di tutti i change.
+- A ogni richiesta di scrittura il plugin rilegge configurazione, change e registro.
+
+Codice e test per comando e blocco:
+- il Plugin registra comando e gancio, senza logica propria;
+- Verifica di un change dà i change bloccati e la risposta a una richiesta, con test senza OpenCode né modello;
+- un test avvia OpenCode come server, senza modello, su un progetto di prova con una verifica a discrepanza alta: `permission.create` con `edit` su un file del codice e su uno di `openspec/`, e `session.command` del comando.
 
 Rischi:
 - Mancano ancora le decisioni di tecnologia su OpenCode, TypeScript e Node.js, i modelli e il formato dei casi d'uso. Per la norma vengono prima dell'architettura: questa si accetta insieme a loro o dopo.
 - Il parser di Mermaid dà la riga degli errori di sintassi, ma non quella di attori, casi d'uso e relazioni. Per un errore su un elemento la riga si cerca nel testo del blocco.
 - Il flusso con i due tool non è ancora provato in OpenCode 2.3.2. Se la prova fallisce, la decisione cambia prima dell'accettazione.
+- Per comando e blocco restano da provare il nome dell'azione delle scritture e il formato delle risorse, che il gancio scatti per ogni scrittura dell'agente, e che `session.synthetic` con `resume: false` non risvegli il modello. Li prova il codice di `poc-prove-opencode`. Se il blocco non regge, resta la skill, con RQ-15 e RQ-16; se non regge il comando, dashboard e dettagli si aprono dal terminale (A25).
 
 
 ## Fonti
@@ -275,11 +336,15 @@ Rischi:
   - lo script stampa attori, casi d'uso, relazioni e note;
   - con la riga `  Studente --> --> UC1` aggiunta prima della riga 6, esce con 1 e il messaggio dice «at line 6, column 16»;
   - gli oggetti restituiti dal parser non hanno la riga.
-- `@opencode/plugin` 2.3.2: https://registry.npmjs.org/@opencode/plugin/-/plugin-2.3.2.tgz (ultimo accesso: 2026-12-05). Si scarica con `npm pack @opencode/plugin@2.3.2`. Nei tipi:
-  - `define({ id, setup })` è in `dist/promise/plugin.d.ts`;
-  - `transform(callback)` e `add(tool)` sono in `dist/promise/tool.d.ts`.
+- `@opencode/plugin` 2.3.2: https://registry.npmjs.org/@opencode/plugin/-/plugin-2.3.2.tgz (ultimo accesso: 2026-12-09). Si scarica con `npm pack @opencode/plugin@2.3.2`. Nei tipi, in `dist/promise/`:
+  - `define({ id, setup })` è in `plugin.d.ts`;
+  - `transform(callback)` e `add(tool)` dei tool, e il gancio `execute.before`, sono in `tool.d.ts`;
+  - `command.transform` e `add({ name, description, execute })` sono in `command.d.ts`;
+  - `permission.hook` con l'evento `evaluate` (`action`, `resources`, `effect`, `message`) è in `permission.d.ts`;
+  - `session.synthetic` è in `SessionDomain`, in `session.d.ts`.
+- `@opencode/client` 2.3.2, dipendenza di `@opencode/plugin`: https://registry.npmjs.org/@opencode/client/-/client-2.3.2.tgz (ultimo accesso: 2026-12-09). In `dist/promise/generated/types.d.ts` ci sono gli ingressi di `session.synthetic` (con `resume`), `permission.create` e `session.command`.
 - PR di prova, la stessa della decisione 03: https://github.com/SW2-Corporation/speccheck/pull/11 (ultimo accesso: 2026-12-05). Lì si prova anche il flusso con i due tool in OpenCode 2.3.2.
-- Analisi dei Requisiti v0.1.0: perimetro e change del PoC, casi d'uso e requisiti citati sopra, tabella «Segnalazioni e loro categoria».
+- Analisi dei Requisiti v0.1.0: perimetro e change del PoC, casi d'uso e requisiti citati sopra, assunzione A25, tabella «Segnalazioni e loro categoria».
 - Capitolato C9, vincolo CV-3.
 - Verbali esterni del 2026-11-17 (v1.0.1) e del 2026-11-26 (v1.0.0).
 - Norme di Progetto v0.9.0: «Progettazione» e «Codifica del PoC».
