@@ -70,6 +70,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "diagrammi-casi-d-uso.ts": "Lettura dei casi d'uso",
   "discrepanze.ts": "Lettura degli ingressi",
   "elementi-change.ts": "Verifica di un change",
+  "limite-richiesta.ts": "Verifica di un change",
   "ingressi.ts": "Lettura degli ingressi",
   "esito-caso-d-uso.ts": "Verifica di un change",
   "ricerca-ingressi.ts": "Lettura degli ingressi",
