@@ -91,7 +91,7 @@ Le opzioni scartate hanno almeno un «no».
 
 - La configurazione la legge solo Lettura degli ingressi, e `.speccheck/` lo usa solo Registro delle verifiche (decisione 04).
 - Il campo `formato` dice la versione di ogni file: un formato nuovo richiede una decisione nuova.
-- I casi d'uso si leggono anche nelle sottocartelle. `modello-casi-d-uso/modello.md` (speccheck#1) va allineato: è la domanda D1 della docs#173.
+- I casi d'uso si leggono anche nelle sottocartelle, quindi `modello-casi-d-uso/modello.md` (speccheck#1) va allineato.
 - Rischio: manca un requisito per la configurazione non valida (domanda D5 della docs#173).
 
 ## Fonti

@@ -5,9 +5,20 @@ on:
   push:
     branches: [main]
 
+# i job leggono soltanto il repository
+permissions:
+  contents: read
+
+# un push nuovo su una pull request annulla l'esecuzione del commit precedente; su main ogni esecuzione arriva in fondo
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verifica:
     runs-on: ubuntu-latest
+    # oggi dura meno di 2 minuti: un test bloccato non occupa il runner per ore
+    timeout-minutes: 15
     steps:
       # tutta la storia: serve al controllo dei commit della pull request
       - uses: actions/checkout@v4
@@ -80,6 +91,7 @@ jobs:
   # Job a parte: il controllo richiesto dalle regole di main resta «verifica».
   verifica-macos:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -100,6 +112,36 @@ jobs:
           versione="$(bash -c 'echo "$BASH_VERSION"')"
           echo "bash $versione"
           case "$versione" in 3.2.*) ;; *) echo "attesa la bash 3.2 di macOS"; exit 1 ;; esac
+
+      - name: Installazione
+        run: npm ci
+
+      - name: Tipi, test e copertura
+        run: npm run verifica
+
+  # Il README spiega l'uso su Windows, con il bash di Git per installa.sh: la verifica gira anche lì.
+  # Job a parte: il controllo richiesto dalle regole di main resta «verifica».
+  verifica-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+
+      # i test lanciano «bash» dal PATH: davanti va il bash di Git, non un altro bash del sistema
+      - name: Bash di Git
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
+
+      # lo stesso bash che trovano i test con Node.js
+      - name: Versione della bash
+        shell: pwsh
+        run: |
+          node -e 'const r = require("node:child_process").spawnSync("bash", ["--version"], { encoding: "utf8" }); console.log(String(r.stdout).slice(0, 80)); if (!/msys|cygwin/.test(String(r.stdout))) { console.log("atteso il bash di Git"); process.exit(1); }'
 
       - name: Installazione
         run: npm ci

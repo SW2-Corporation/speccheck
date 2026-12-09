@@ -144,6 +144,21 @@ test("RF-34 segnala un requisito che dichiara come origine un caso d'uso inesist
   );
 });
 
+test("RF-34 non si calcola quando i casi d'uso sono un ingresso mancante; RF-31 sui requisiti sì", () => {
+  const requisiti = [
+    requisito("REQ-1", "specs/prestiti/spec.md", 8, ["UC1"]),
+    requisito("REQ-1", "specs/prestiti/spec.md", 20, ["UC2"]),
+  ];
+  assert.deepEqual(
+    calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti, casiDUsoMancanti: true }).map((d) => [d.tipo, d.identificativi]),
+    [["identificativo duplicato", ["REQ-1"]]],
+  );
+  assert.deepEqual(
+    calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti, casiDUsoMancanti: false }).map((d) => d.tipo),
+    ["identificativo duplicato", "caso d'uso dichiarato inesistente", "caso d'uso dichiarato inesistente"],
+  );
+});
+
 test("RQ-1 il risultato non dipende dall'ordine degli ingressi e i tipi seguono l'ordine RF-31–RF-34", () => {
   const ingressi: IngressiLetti = {
     casiNeiDiagrammi: [
@@ -199,4 +214,48 @@ test("RQ-1 due discrepanze dello stesso tipo nella stessa posizione seguono l'or
       ],
     );
   }
+});
+
+test("RQ-1 le posizioni nello stesso file seguono il numero di riga, non l'ordine alfabetico", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    casiNeiDiagrammi: [{ id: "UC1", file: "casi-d-uso/prestiti.md", riga: 3 }],
+    sezioniDiTesto: [
+      { id: "UC1", file: "casi-d-uso/prestiti.md", riga: 10 },
+      { id: "UC1", file: "casi-d-uso/prestiti.md", riga: 9 },
+    ],
+  });
+  assert.deepEqual(discrepanze, [
+    {
+      tipo: "identificativo duplicato",
+      identificativi: ["UC1"],
+      posizioni: [
+        { file: "casi-d-uso/prestiti.md", riga: 9 },
+        { file: "casi-d-uso/prestiti.md", riga: 10 },
+      ],
+    },
+  ]);
+});
+
+test("RF-32 e RF-34 un caso d'uso solo nei diagrammi esiste: il requisito che lo cita non è segnalato", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    casiNeiDiagrammi: [{ id: "UC2", file: "casi-d-uso/prestiti.md", riga: 4 }],
+    requisiti: [requisito("REQ-1", "specs/prestiti/spec.md", 8, ["UC2"])],
+  });
+  assert.deepEqual(
+    discrepanze.map((d) => [d.tipo, d.identificativi.join(" ")]),
+    [["caso d'uso senza testo", "UC2"]],
+  );
+});
+
+test("RF-31 un change chiamato «null» non si confonde con le specifiche principali", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    requisiti: [
+      requisito("REQ-1", "specs/prestiti/spec.md", 8),
+      requisito("REQ-1", "changes/null/specs/prestiti/spec.md", 6, [], "null"),
+    ],
+  });
+  assert.deepEqual(discrepanze, []);
 });
