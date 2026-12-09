@@ -65,6 +65,7 @@ test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usan
 const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "plugin.ts": "Plugin",
   "change-inesistente.ts": "Verifica di un change",
+  "citazioni.ts": "Verifica di un change",
   "configurazione.ts": "Lettura degli ingressi",
   "tentativi-giudizio.ts": "Verifica di un change",
   "diagrammi-casi-d-uso.ts": "Lettura dei casi d'uso",

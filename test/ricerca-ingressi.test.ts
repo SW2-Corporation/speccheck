@@ -159,3 +159,94 @@ test("RF-17 la cartella di OpenSpec può stare in una sottocartella o nella radi
     ]);
   });
 });
+
+test("RF-17 un percorso che non esiste non dà file né errori, un percorso che è un file dà quel file", async () => {
+  await conProgetto(["casi-d-uso/UC1.md", "casi-d-uso/UC2.md", "src/a.ts"], async (radice) => {
+    const configurazione: Configurazione = {
+      casiDUso: { percorsi: ["casi-d-uso/UC2.md", "non-esiste"], escludi: [] },
+      openspec: { percorsi: ["openspec"], escludi: [] },
+      codice: { percorsi: ["src/a.ts"], escludi: [] },
+    };
+    const trovati = await cercaIngressi(radice, configurazione);
+    assert.deepEqual(trovati.casiDUso, ["casi-d-uso/UC2.md"]);
+    assert.deepEqual(trovati.codice, ["src/a.ts"]);
+    assert.deepEqual(trovati.mancanti, [{ tipo: "openspec" }]);
+  });
+});
+
+test("RQ-1 un file raggiunto da due percorsi sovrapposti compare una volta sola", async () => {
+  await conProgetto(["casi-d-uso/UC1.md", "src/a.ts", "src/interno/b.ts"], async (radice) => {
+    const configurazione: Configurazione = {
+      ...CONFIGURAZIONE,
+      codice: { percorsi: ["src/interno", "src", "src/interno/b.ts"], escludi: [] },
+    };
+    assert.deepEqual((await cercaIngressi(radice, configurazione)).codice, ["src/a.ts", "src/interno/b.ts"]);
+  });
+});
+
+test("RF-17 si esclude un singolo file, e un escluso non toglie le cartelle che cominciano con lo stesso nome", async () => {
+  await conProgetto(["casi-d-uso/UC1.md", "src/a.ts", "src/b.ts", "src/gen/c.ts", "src/generato/d.ts"], async (radice) => {
+    const configurazione: Configurazione = {
+      ...CONFIGURAZIONE,
+      codice: { percorsi: ["src"], escludi: ["src/b.ts", "src/gen"] },
+    };
+    assert.deepEqual((await cercaIngressi(radice, configurazione)).codice, ["src/a.ts", "src/generato/d.ts"]);
+  });
+});
+
+test("RF-17 di OpenSpec si leggono solo spec.md, proposal.md e design.md al loro livello", async () => {
+  const file = [
+    "casi-d-uso/UC1.md",
+    "src/a.ts",
+    "openspec/specs/prestiti/spec.md",
+    "openspec/specs/prestiti/interno/spec.md",
+    "openspec/specs/spec.md",
+    "openspec/changes/nuovo/proposal.md",
+    "openspec/changes/nuovo/design.md",
+    "openspec/changes/nuovo/tasks.md",
+    "openspec/changes/nuovo/note.md",
+    "openspec/changes/nuovo/specs/prestiti/spec.md",
+    "openspec/changes/nuovo/specs/prestiti/interno/spec.md",
+    "openspec/changes/nuovo/interno/proposal.md",
+  ];
+  await conProgetto(file, async (radice) => {
+    const trovati = await cercaIngressi(radice, CONFIGURAZIONE);
+    assert.deepEqual(trovati.specifiche, ["openspec/specs/prestiti/spec.md"]);
+    assert.deepEqual(trovati.change, [
+      {
+        nome: "nuovo",
+        proposal: "openspec/changes/nuovo/proposal.md",
+        design: "openspec/changes/nuovo/design.md",
+        specifiche: ["openspec/changes/nuovo/specs/prestiti/spec.md"],
+      },
+    ]);
+    assert.deepEqual(trovati.mancanti, []);
+  });
+});
+
+test("RQ-1 due cartelle di OpenSpec con un change dello stesso nome danno due change, in ordine di cartella", async () => {
+  const file = [
+    "casi-d-uso/UC1.md",
+    "src/a.ts",
+    "b/openspec/changes/nuovo/proposal.md",
+    "b/openspec/changes/nuovo/design.md",
+    "a/openspec/changes/nuovo/proposal.md",
+  ];
+  await conProgetto(file, async (radice) => {
+    const configurazione: Configurazione = {
+      ...CONFIGURAZIONE,
+      openspec: { percorsi: ["b/openspec", "a/openspec"], escludi: [] },
+    };
+    const trovati = await cercaIngressi(radice, configurazione);
+    assert.deepEqual(trovati.change, [
+      { nome: "nuovo", proposal: "a/openspec/changes/nuovo/proposal.md", specifiche: [] },
+      {
+        nome: "nuovo",
+        proposal: "b/openspec/changes/nuovo/proposal.md",
+        design: "b/openspec/changes/nuovo/design.md",
+        specifiche: [],
+      },
+    ]);
+    assert.deepEqual(trovati.mancanti, [{ tipo: "openspec", file: "a/openspec/changes/nuovo/design.md" }]);
+  });
+});
