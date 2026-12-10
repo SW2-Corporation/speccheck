@@ -13,8 +13,9 @@ import { fileURLToPath } from "node:url";
 const BINARIO = fileURLToPath(new URL("../node_modules/@opencode/cli/bin/opencode.exe", import.meta.url));
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
 const ATTESA_MS = 60_000;
-// Su Windows installa.sh, con npm ci nel progetto, ha richiesto da solo più di un minuto sulla CI.
-const INSTALLAZIONE_MS = 150_000;
+// Su Windows quasi tutto il tempo del test è npm ci dentro installa.sh: sulla CI da 110 s a circa 275 s
+// (cadute del 2026-12-10 dopo 210 s e 283 s in tutto, con OpenCode pronto in meno di 10 s).
+const INSTALLAZIONE_MS = 300_000;
 
 interface Accesso {
   readonly indirizzo: string;
