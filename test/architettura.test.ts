@@ -85,6 +85,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "verifiche.ts": "Registro delle verifiche",
   "riepilogo-change.ts": "Verifica di un change",
   "ultima-verifica.ts": "Verifica di un change",
+  "blocco-scritture.ts": "Verifica di un change",
 };
 
 // Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04.
