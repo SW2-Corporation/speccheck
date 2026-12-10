@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +15,9 @@ import { leggiVerifiche, registraVerifica } from "../src/verifiche.ts";
 const BINARIO = fileURLToPath(new URL("../node_modules/@opencode/cli/bin/opencode.exe", import.meta.url));
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
 const ATTESA_MS = 60_000;
+// Su Windows quasi tutto il tempo del test è npm ci dentro installa.sh: sulla CI da 110 s a circa 275 s
+// (cadute del 2026-12-10 dopo 210 s e 283 s in tutto, con OpenCode pronto in meno di 10 s).
+const INSTALLAZIONE_MS = 300_000;
 // bash vuole i percorsi con «/» anche su Windows
 const unix = (percorso: string): string => percorso.replaceAll("\\", "/");
 
@@ -33,7 +36,7 @@ interface PluginCaricato {
 function avvio(server: ChildProcess): Promise<Accesso> {
   return new Promise((risolvi, rifiuta) => {
     let uscita = "";
-    const limite = setTimeout(() => rifiuta(new Error(`il server non si è avviato:\n${uscita}`)), ATTESA_MS);
+    const limite = setTimeout(() => rifiuta(new Error(`il server non si è avviato in ${ATTESA_MS / 1000} s:\n${uscita}`)), ATTESA_MS);
     const leggi = (parte: Buffer): void => {
       uscita += parte.toString();
       const indirizzo = /server listening on (\S+)/.exec(uscita)?.[1];
@@ -48,6 +51,31 @@ function avvio(server: ChildProcess): Promise<Accesso> {
     server.on("exit", (codice) => {
       clearTimeout(limite);
       rifiuta(new Error(`il server è uscito con codice ${codice}:\n${uscita}`));
+    });
+  });
+}
+
+const secondi = (inizio: number): number => Math.round((Date.now() - inizio) / 1000);
+
+// installa.sh senza bloccare il ciclo degli eventi, così i limiti del test scattano in tempo e dicono la fase.
+function installa(progetto: string): Promise<void> {
+  return new Promise((risolvi, rifiuta) => {
+    const inizio = Date.now();
+    const script = spawn("bash", [unix(join(RADICE, "installa.sh")), unix(progetto)], { stdio: ["ignore", "ignore", "pipe"] });
+    let errori = "";
+    script.stderr?.on("data", (parte: Buffer) => (errori += parte.toString()));
+    const limite = setTimeout(() => {
+      script.kill();
+      rifiuta(new Error(`installa.sh non è finito in ${INSTALLAZIONE_MS / 1000} s:\n${errori}`));
+    }, INSTALLAZIONE_MS);
+    script.on("error", (errore) => {
+      clearTimeout(limite);
+      rifiuta(errore);
+    });
+    script.on("exit", (codice) => {
+      clearTimeout(limite);
+      if (codice === 0) risolvi();
+      else rifiuta(new Error(`installa.sh è uscito con codice ${codice} dopo ${secondi(inizio)} s:\n${errori}`));
     });
   });
 }
@@ -92,19 +120,19 @@ test("RV-17 OpenCode 2.3.2 avviato davvero carica il plugin speccheck del reposi
 
 // Passo 2 di speccheck#10: il plugin installato da installa.sh in un progetto fuori dal repository, dove
 // @opencode/plugin lo fornisce solo OpenCode, risulta attivo. Su macOS il job verifica-macos lo esegue con bash 3.2.
-test("RF-1, RV-6, RV-17: il plugin installato da installa.sh in un progetto risulta attivo in OpenCode 2.3.2", { timeout: 3 * ATTESA_MS }, async () => {
+test("RF-1, RV-6, RV-17: il plugin installato da installa.sh in un progetto risulta attivo in OpenCode 2.3.2", { timeout: INSTALLAZIONE_MS + 2 * ATTESA_MS + 10_000 }, async () => {
   // percorso reale: su macOS la cartella temporanea sta sotto /var, un collegamento a /private/var
   const progetto = realpathSync(mkdtempSync(join(tmpdir(), ".prova-plugin-installato-")));
   let server: ChildProcess | undefined;
   try {
-    const installazione = spawnSync("bash", [unix(join(RADICE, "installa.sh")), unix(progetto)], { encoding: "utf8" });
-    assert.equal(installazione.status, 0, installazione.stderr);
+    await installa(progetto);
+    const inizio = Date.now();
     server = spawn(BINARIO, ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
       cwd: progetto,
       stdio: ["ignore", "pipe", "pipe"],
     });
     const plugin = await attendiPlugin(await avvio(server), "speccheck");
-    assert.ok(plugin, "OpenCode non ha caricato il plugin speccheck installato");
+    assert.ok(plugin, `OpenCode non ha caricato il plugin speccheck installato dopo ${secondi(inizio)} s dall'avvio`);
     assert.equal(plugin.state.status, "active");
     assert.equal(plugin.source.type, "local");
     assert.equal(plugin.source.path, join(progetto, ".opencode", "plugins", "speccheck"));
@@ -163,12 +191,11 @@ async function preparaProgetto(progetto: string): Promise<void> {
 // Decisione 04, «Codice e test per comando e blocco»: OpenCode avviato come server, senza chiedere niente al modello.
 // OpenCode 2.3.2 chiede il permesso delle scritture (write e patch) con l'azione edit e le risorse relative alla
 // cartella aperta, separate da «/»: permission.create fa la stessa richiesta senza passare da un tool.
-test("RV-35, RV-36: in OpenCode 2.3.2 il blocco rifiuta la scrittura del codice e il comando non avvia il modello", { timeout: 3 * ATTESA_MS }, async () => {
+test("RV-35, RV-36: in OpenCode 2.3.2 il blocco rifiuta la scrittura del codice e il comando non avvia il modello", { timeout: INSTALLAZIONE_MS + 3 * ATTESA_MS }, async () => {
   const progetto = realpathSync(mkdtempSync(join(tmpdir(), ".prova-comando-blocco-")));
   let server: ChildProcess | undefined;
   try {
-    const installazione = spawnSync("bash", [unix(join(RADICE, "installa.sh")), unix(progetto)], { encoding: "utf8" });
-    assert.equal(installazione.status, 0, installazione.stderr);
+    await installa(progetto);
     await preparaProgetto(progetto);
     server = spawn(BINARIO, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: progetto, stdio: ["ignore", "pipe", "pipe"] });
     const accesso = await avvio(server);
