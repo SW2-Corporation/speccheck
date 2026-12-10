@@ -71,7 +71,12 @@ export function leggiTesto({ file, testo }: FileCasiDUso): TestiLetti {
   const errori: ErroreLettura[] = [];
   const errore = (riga: number, motivo: string) => errori.push({ file, riga, motivo });
 
-  const indiceTitolo = righe.findIndex((r) => /^#[ \t]/.test(r));
+  // il titolo si cerca fuori dai blocchi di codice, come i titoli delle sezioni
+  let nelBloccoTitolo = false;
+  const indiceTitolo = righe.findIndex((r) => {
+    if (/^```/.test(r)) nelBloccoTitolo = !nelBloccoTitolo;
+    return !nelBloccoTitolo && /^#[ \t]/.test(r);
+  });
   const titolo = indiceTitolo < 0 ? null : TITOLO.exec(righe[indiceTitolo] as string);
   if (!titolo) {
     errore(indiceTitolo < 0 ? 1 : indiceTitolo + 1, "manca il titolo «# UCn Titolo» del modello dei casi d'uso");
@@ -88,7 +93,9 @@ export function leggiTesto({ file, testo }: FileCasiDUso): TestiLetti {
     const sezione = nelBlocco ? null : SEZIONE.exec(riga);
     if (sezione) {
       corrente = { inizio: i, righe: [] };
+      // il modello vuole ogni sezione una volta: una ripetuta non si legge ed è un errore (RF-30)
       if (!sezioni.has(sezione[1] as string)) sezioni.set(sezione[1] as string, corrente);
+      else errore(i + 1, `la sezione «## ${sezione[1]}» compare più volte: si legge solo la prima`);
       continue;
     }
     if (corrente && riga.trim() !== "") corrente.righe.push({ indice: i, testo: riga });
