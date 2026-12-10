@@ -15,6 +15,7 @@ function contestoDiProva(cartella: string, registrati: StrumentoRegistrato[]): P
   const contesto = {
     location: { directory: cartella },
     command: { transform: async () => {} },
+    permission: { hook: async () => {} },
     tool: {
       transform: async (modifica: (editor: { add(strumento: StrumentoRegistrato): void }) => void) => {
         modifica({ add: (strumento) => registrati.push(strumento) });
