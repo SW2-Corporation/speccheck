@@ -21,7 +21,12 @@ async function registratiDalPlugin(): Promise<{ readonly tool: string[]; readonl
   const comandi: string[] = [];
   const editor = (nomi: string[]) => async (modifica: (e: { add(voce: { name: string }): void }) => void) =>
     modifica({ add: (voce) => nomi.push(voce.name) });
-  const contesto = { location: { directory: "/progetti/prova" }, tool: { transform: editor(tool) }, command: { transform: editor(comandi) } };
+  const contesto = {
+    location: { directory: "/progetti/prova" },
+    tool: { transform: editor(tool) },
+    command: { transform: editor(comandi) },
+    permission: { hook: async () => {} },
+  };
   await plugin.setup(contesto as unknown as Plugin.Context);
   return { tool, comandi };
 }
