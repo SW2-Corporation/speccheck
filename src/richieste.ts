@@ -36,7 +36,11 @@ export function risolviCartellaProgetto(radice: string, progetto: string): strin
   const relativo = path.relative(path.resolve(radice), cartella);
   // `..` o `../...` escono dal progetto; una cartella che si chiama `..qualcosa` no
   if (relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) {
-    throw new Error(`La cartella ${progetto} è fuori da ${radice}`);
+    throw new Error(
+      `La cartella ${progetto} è fuori da ${radice}, la cartella aperta in OpenCode: nel campo "progetto" indica una ` +
+        'cartella al suo interno con un percorso relativo (per esempio "esempi/progetto-cinema"), oppure omettilo per ' +
+        "usare la cartella aperta.",
+    );
   }
   return cartella;
 }

@@ -76,3 +76,18 @@ test("su Windows un percorso su un'altra unità è fuori dal progetto", { skip: 
   const unita = RADICE.slice(0, 1).toUpperCase() === "Z" ? "Y:\\x" : "Z:\\x";
   assert.throws(() => risolviCartellaProgetto(RADICE, unita), /è fuori da/);
 });
+
+test("la cartella fuori dal progetto si rifiuta con il percorso indicato e con cosa scrivere al suo posto", () => {
+  const motivo = (() => {
+    try {
+      risolviCartellaProgetto(RADICE, "../altro");
+    } catch (errore) {
+      return (errore as Error).message;
+    }
+    return "";
+  })();
+  assert.ok(motivo.startsWith("La cartella ../altro è fuori da "), motivo);
+  assert.ok(motivo.includes(`${RADICE}, la cartella aperta in OpenCode`), motivo);
+  assert.match(motivo, /nel campo "progetto" indica una cartella al suo interno con un percorso relativo/);
+  assert.match(motivo, /oppure omettilo per usare la cartella aperta\.$/);
+});
