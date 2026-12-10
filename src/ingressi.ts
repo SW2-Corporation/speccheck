@@ -102,7 +102,7 @@ export async function leggiIngressi(
     try {
       return { file: relativo, testo: await leggiDalDisco(path.join(radice, relativo)) };
     } catch (errore) {
-      // shortcut: un file che non si legge non ha una riga precisa, si indica la prima
+      // limite noto: un file che non si legge non ha una riga precisa, si indica la prima
       errori.push({ file: relativo, riga: 1, motivo: `il file non si legge: ${(errore as Error).message}` });
       return undefined;
     }

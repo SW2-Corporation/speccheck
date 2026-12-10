@@ -114,7 +114,7 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
     if (!intestazione) return;
     if (contesto.change !== undefined) {
       const operazione = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase();
-      // shortcut: REMOVED e RENAMED non portano requisiti da leggere; servono quando si calcolano i requisiti in vigore
+      // limite noto: REMOVED e RENAMED non portano requisiti da leggere; servono quando si calcolano i requisiti in vigore
       if (operazione === "REMOVED" || operazione === "RENAMED") return;
       if (operazione === undefined) {
         errore(titolo.indice, "requisito fuori dalle sezioni ADDED, MODIFIED, REMOVED o RENAMED");
