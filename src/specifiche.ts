@@ -48,7 +48,6 @@ const TIPI: readonly TipoRequisito[] = ["funzionale", "qualità", "prestazionale
 
 const TITOLO = /^(#{1,6})\s+(.*?)\s*$/;
 const REQUISITO = /^Requirement:\s*(.*)$/;
-const SCENARIO = /^Scenario:\s*(.*)$/;
 const ID_REQUISITO = /^([A-Z]+-\d+)(?:\s+(.*))?$/;
 const ID_CASO = /^[A-Z]+\d+(?:\.\d+)*$/;
 const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
@@ -96,6 +95,14 @@ function titoli(righe: readonly string[], codice = righeDiCodice(righe)): Titolo
     if (titolo) trovati.push({ livello: titolo[1]!.length, testo: titolo[2]!, indice });
   });
   return trovati;
+}
+
+/**
+ * Nome di uno scenario come in OpenSpec 2.1.1 (decisione 01): il titolo senza la chiusura `#` preceduta da uno spazio
+ * o da una tabulazione e senza il prefisso `Scenario:`, con qualunque maiuscola.
+ */
+function nomeScenario(titolo: string): string {
+  return titolo.replace(/[ \t]+#+[ \t]*$/, "").replace(/^Scenario:\s*/i, "").trim();
 }
 
 /** Legge i requisiti di un file `spec.md`, principale o delta. */
@@ -170,7 +177,7 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
       id: identificato[1]!,
       nome: (identificato[2] ?? "").trim(),
       testo: descrizione.join("\n"),
-      scenari: scenari.map((t) => SCENARIO.exec(t.testo)?.[1]?.trim() ?? t.testo),
+      scenari: scenari.map((t) => nomeScenario(t.testo)),
       tipo,
       casiUso,
       capacita: contesto.capacita,
