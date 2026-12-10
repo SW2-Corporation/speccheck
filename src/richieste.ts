@@ -1,0 +1,74 @@
+// Lettura dell'input degli strumenti del confronto. OpenCode lo passa come valore non tipizzato.
+
+import path from "node:path";
+
+export interface RichiestaConfronto {
+  /** Cartella del progetto, relativa a quella in cui gira OpenCode. */
+  readonly progetto: string;
+  readonly change: string;
+}
+
+export interface RichiestaRapporto extends RichiestaConfronto {
+  /** Giudizi del modello, ancora da controllare con validaGiudizi. */
+  readonly giudizi: unknown;
+}
+
+export function leggiRichiestaConfronto(input: unknown): RichiestaConfronto {
+  const campi = comeOggetto(input);
+  return {
+    progetto: testoFacoltativo(campi, "progetto") ?? ".",
+    change: testoObbligatorio(campi, "change"),
+  };
+}
+
+export function leggiRichiestaRapporto(input: unknown): RichiestaRapporto {
+  const campi = comeOggetto(input);
+  if (!("giudizi" in campi)) throw new Error('Manca il campo "giudizi"');
+  return { ...leggiRichiestaConfronto(campi), giudizi: daTestoJson(campi["giudizi"]) };
+}
+
+/**
+ * Risolve la cartella del progetto rispetto a quella in cui gira OpenCode.
+ * Rifiuta le cartelle esterne, per non leggere fuori dal progetto aperto.
+ */
+export function risolviCartellaProgetto(radice: string, progetto: string): string {
+  const cartella = path.resolve(radice, progetto);
+  const relativo = path.relative(path.resolve(radice), cartella);
+  // `..` o `../...` escono dal progetto; una cartella che si chiama `..qualcosa` no
+  if (relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) {
+    throw new Error(`La cartella ${progetto} è fuori da ${radice}`);
+  }
+  return cartella;
+}
+
+/** Alcuni modelli passano l'elenco come testo JSON invece che come elenco. */
+function daTestoJson(valore: unknown): unknown {
+  if (typeof valore !== "string") return valore;
+  try {
+    return JSON.parse(valore);
+  } catch {
+    throw new Error('Il campo "giudizi" non è un elenco né un testo JSON valido');
+  }
+}
+
+function comeOggetto(input: unknown): Record<string, unknown> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new Error("L'input deve essere un oggetto");
+  }
+  return input as Record<string, unknown>;
+}
+
+function testoFacoltativo(campi: Record<string, unknown>, nome: string): string | undefined {
+  const valore = campi[nome];
+  if (valore === undefined) return undefined;
+  if (typeof valore !== "string" || valore.trim() === "") {
+    throw new Error(`Il campo "${nome}" deve essere un testo non vuoto`);
+  }
+  return valore.trim();
+}
+
+function testoObbligatorio(campi: Record<string, unknown>, nome: string): string {
+  const valore = testoFacoltativo(campi, nome);
+  if (valore === undefined) throw new Error(`Manca il campo "${nome}"`);
+  return valore;
+}

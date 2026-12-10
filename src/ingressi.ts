@@ -4,6 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { analizzaCasoDUso, leggiCasiDUsoUniti, ordinaCasiDUso, type CasoDUso } from "./casi-d-uso.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -11,7 +12,6 @@ import {
   type Configurazione,
   type EsitoConfigurazione,
 } from "./configurazione.ts";
-import { leggiCasiDUso as leggiCasiDUsoUniti } from "./casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
 import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
 import {
@@ -31,6 +31,8 @@ export interface CasiDUsoLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly errori: readonly ErroreLettura[];
+  /** Testo dei casi d'uso, per le richieste di giudizio della Verifica di un change; c'è se il lettore lo dà. */
+  readonly testi?: readonly CasoDUso[];
 }
 
 /** Lettore dei casi d'uso: riceve i file `.md` dei casi d'uso, in ordine di percorso, e non legge il disco. */
@@ -39,16 +41,21 @@ export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti
 /**
  * Lettura dei casi d'uso della decisione 04 (diagrammi e testo, uniti per identificativo), nella forma che serve alle
  * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo, con il nome,
- * che serve a RF-31 per gli identificativi usati da casi d'uso con nomi diversi.
+ * che serve a RF-31 per gli identificativi usati da casi d'uso con nomi diversi. Il testo intero
+ * dei casi d'uso, per le richieste di giudizio della skill di confronto, resta quello di `analizzaCasoDUso`.
  */
 export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
   const { casiDUso, testi, errori } = await leggiCasiDUsoUniti(documenti);
+  const testiDaGiudicare = documenti
+    .map(({ testo, file }) => analizzaCasoDUso(testo, file))
+    .filter((caso): caso is CasoDUso => caso !== undefined);
   return {
     casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) =>
       occorrenze.map(({ file, riga, nome }) => ({ id, nome, file, riga })),
     ),
     sezioniDiTesto: testi.map(({ id, nome, file, riga }) => ({ id, nome, file, riga })),
     errori,
+    testi: ordinaCasiDUso(testiDaGiudicare),
   };
 }
 
@@ -100,7 +107,7 @@ function confronta(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Legge gli ingressi del progetto con radice `radice`; i casi d'uso con la Lettura dei casi d'uso, se non se ne passa un altro lettore. */
+/** Legge gli ingressi del progetto con radice `radice`; i casi d'uso con `lettoreCasiDUso`, se non se ne passa un altro. */
 export async function leggiIngressi(
   radice: string,
   leggiCasiDUso: LettoreCasiDUso = lettoreCasiDUso,
