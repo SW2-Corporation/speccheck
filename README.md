@@ -215,6 +215,21 @@ cd esempi/progetto-cinema
 npx openspec validate gestione-biglietteria --strict
 ```
 
+## Comando speccheck-ultima-verifica
+
+Il comando mostra il riepilogo dell'ultima verifica registrata senza passare dal modello (RV-35, decisione 04). In una sessione di OpenCode:
+
+```
+/speccheck-ultima-verifica
+/speccheck-ultima-verifica gestione-biglietteria
+```
+
+Senza argomenti mostra l'ultima verifica registrata, di qualsiasi tipo. Con il nome di un change mostra l'ultima verifica di quel change che ha almeno un caso d'uso con esito diverso da «non giudicato».
+
+Il riepilogo dice il tipo di verifica, che cosa è stato verificato e la data, poi gli elementi per esito, le discrepanze per gravità e gli avvisi. Il testo entra nella sessione come messaggio, senza avviare il modello.
+
+Le verifiche si leggono da `.speccheck/verifiche/` della cartella aperta in OpenCode, un file JSON per verifica (decisione 02). I file illeggibili o non validi si saltano. Se non c'è nessuna verifica, il comando risponde «Nessuna verifica registrata.»; con il nome di un change, «Nessuna verifica registrata del change <nome>.».
+
 ## Licenza
 
 MIT, vedi `LICENSE`.
