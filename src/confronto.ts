@@ -2,12 +2,14 @@
 // una richiesta di giudizio per ogni caso d'uso da cercare, con il suo testo e gli elementi collegati (RQ-14, RF-145).
 // Il modello giudica ogni elemento (RF-52-RF-54); il secondo strumento controlla il giudizio e calcola senza il modello
 // l'esito del caso d'uso (RF-42, CV-3) e i casi d'uso non trovati nella proposta (RF-146).
-// Fuori da questo modulo: controllo testuale delle citazioni e limite di dimensione (docs#215, punti 11 e 12).
+// Una richiesta i cui testi superano il limite di dimensione non parte e il giudizio non è ottenuto (RF-58, decisione 04).
+// Fuori da questo modulo: controllo testuale delle citazioni (docs#215, punto 11) e calcolo del limite (punto 12).
 
 import { changeInesistente } from "./change-inesistente.ts";
 import { elementiCollegati } from "./elementi-change.ts";
 import { ESITI_ELEMENTO, esitoCasoDUso, type EsitoCasoDUso, type EsitoElementoCollegato } from "./esito-caso-d-uso.ts";
 import { leggiIngressi, type IngressiLettiCompleti } from "./ingressi.ts";
+import { controllaLimite } from "./limite-richiesta.ts";
 import { NON_TROVATO_NELLA_PROPOSTA } from "./riepilogo-change.ts";
 import { segnalazioniLettura, type SegnalazioniLettura } from "./segnalazioni-lettura.ts";
 
@@ -25,6 +27,13 @@ export interface Richiesta {
   /** Manca se nessun file dei casi d'uso ha il testo del caso d'uso: allora non si giudica. */
   readonly testo?: TestoCasoDUso;
   readonly elementi: readonly Elemento[];
+  /** Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58). */
+  readonly nonOttenuto?: string;
+}
+
+/** Una richiesta va al modello se il caso d'uso ha un testo e i testi della richiesta stanno nel limite (RF-58). */
+function daGiudicare(richiesta: Richiesta): boolean {
+  return richiesta.testo !== undefined && richiesta.nonOttenuto === undefined;
 }
 
 export type LetturaPronta = {
@@ -84,18 +93,23 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
   const testi = ingressi.casiDUso.testi ?? [];
   const richieste = elementiCollegati(letto, ingressi.requisiti).map((collegati): Richiesta => {
     const testo = testi.find((t) => t.id === collegati.casoUso);
+    const elementi: Elemento[] = [
+      { nome: "proposal.md", testo: collegati.proposal.testo },
+      // senza design.md il caso d'uso si giudica con gli elementi presenti
+      ...(collegati.design === undefined ? [] : [{ nome: "design.md", testo: collegati.design.testo }]),
+      ...collegati.requisiti.map((r) => ({
+        nome: r.id,
+        testo: [`${r.id} ${r.nome}`, r.testo, ...(r.scenari.length ? [`Scenari: ${r.scenari.join("; ")}.`] : [])].join("\n\n"),
+      })),
+    ];
+    if (testo === undefined) return { casoDUso: collegati.casoUso, elementi };
+    // contano i testi che la richiesta manda, senza le istruzioni (docs#215, punto 12)
+    const limite = controllaLimite([testo.testo, ...elementi.map((e) => e.testo)]);
     return {
       casoDUso: collegati.casoUso,
-      ...(testo === undefined ? {} : { testo }),
-      elementi: [
-        { nome: "proposal.md", testo: collegati.proposal.testo },
-        // senza design.md il caso d'uso si giudica con gli elementi presenti
-        ...(collegati.design === undefined ? [] : [{ nome: "design.md", testo: collegati.design.testo }]),
-        ...collegati.requisiti.map((r) => ({
-          nome: r.id,
-          testo: [`${r.id} ${r.nome}`, r.testo, ...(r.scenari.length ? [`Scenari: ${r.scenari.join("; ")}.`] : [])].join("\n\n"),
-        })),
-      ],
+      testo,
+      elementi,
+      ...(limite.stato === "non ottenuto" ? { nonOttenuto: limite.motivo } : {}),
     };
   });
   return { stato: "pronta", change, richieste, segnalazioni: segnalazioniLettura(ingressi) };
@@ -103,13 +117,13 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
 
 /** Materiale in Markdown per il modello: istruzioni e, per ogni caso d'uso, il suo testo e gli elementi collegati. */
 export function preparaConfronto(lettura: LetturaPronta): string {
-  const daGiudicare = lettura.richieste.filter((r) => r.testo !== undefined);
+  const richiesteDaGiudicare = lettura.richieste.filter(daGiudicare);
   const righe: string[] = [
     `# Confronto di SpecCheck: change ${lettura.change}`,
     "",
     "## Istruzioni",
     "",
-    `Per ognuno dei ${daGiudicare.length} casi d'uso da giudicare, confronta il testo del caso d'uso con ciascuno dei suoi elementi collegati, uno alla volta. Giudica solo dai testi qui sotto.`,
+    `Per ognuno dei ${richiesteDaGiudicare.length} casi d'uso da giudicare, confronta il testo del caso d'uso con ciascuno dei suoi elementi collegati, uno alla volta. Giudica solo dai testi qui sotto.`,
     "",
     "Esiti ammessi per ogni elemento:",
     "",
@@ -122,7 +136,7 @@ export function preparaConfronto(lettura: LetturaPronta): string {
     "",
     "```json",
     JSON.stringify({
-      giudizi: daGiudicare.map((r) => ({
+      giudizi: richiesteDaGiudicare.map((r) => ({
         casoDUso: r.casoDUso,
         elementi: r.elementi.map((e) => ({ elemento: e.nome, esito: "…", motivazione: "…", citazioni: ["…"] })),
         nonRiportati: [],
@@ -135,6 +149,10 @@ export function preparaConfronto(lettura: LetturaPronta): string {
     const { testo } = richiesta;
     if (testo === undefined) {
       righe.push(`## ${richiesta.casoDUso}`, "", "Nessun file dei casi d'uso ha il testo di questo caso d'uso: non si giudica.", "");
+      continue;
+    }
+    if (richiesta.nonOttenuto !== undefined) {
+      righe.push(`## ${testo.id} ${testo.titolo}`, "", `Giudizio non ottenuto: ${richiesta.nonOttenuto}. Non si giudica.`, "");
       continue;
     }
     righe.push(`## ${testo.id} ${testo.titolo}`, "", `### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testo.testo, 3), "");
@@ -170,7 +188,7 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
   if (!Array.isArray(risposta)) {
     throw new Error("I giudizi devono essere un elenco di oggetti { casoDUso, elementi, nonRiportati }");
   }
-  const daGiudicare = richieste.filter((r) => r.testo !== undefined);
+  const richiesteDaGiudicare = richieste.filter(daGiudicare);
   const problemi: string[] = [];
   const perCaso = new Map<string, Giudizio>();
   const visti = new Set<string>();
@@ -181,7 +199,7 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
       problemi.push(`${posizione}: non è un oggetto`);
       return;
     }
-    const richiesta = daGiudicare.find((r) => r.casoDUso === voce["casoDUso"]);
+    const richiesta = richiesteDaGiudicare.find((r) => r.casoDUso === voce["casoDUso"]);
     if (richiesta === undefined) {
       problemi.push(`${posizione}: il caso d'uso ${String(voce["casoDUso"])} non è tra quelli da giudicare`);
       return;
@@ -203,11 +221,11 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
     }
   });
 
-  for (const richiesta of daGiudicare) {
+  for (const richiesta of richiesteDaGiudicare) {
     if (!visti.has(richiesta.casoDUso)) problemi.push(`manca il giudizio di ${richiesta.casoDUso}`);
   }
   if (problemi.length > 0) throw new Error(`Giudizi non validi:\n- ${problemi.join("\n- ")}`);
-  return daGiudicare.map((r) => perCaso.get(r.casoDUso)).filter((g) => g !== undefined);
+  return richiesteDaGiudicare.map((r) => perCaso.get(r.casoDUso)).filter((g) => g !== undefined);
 }
 
 /** Giudizi degli elementi di un caso d'uso, nell'ordine della richiesta; i problemi si aggiungono a `problemi`. */
@@ -255,13 +273,19 @@ export interface EsitoConfronto {
   /** Non trovato nella proposta: né `proposal.md` né `design.md` lo trattano (RF-146). */
   readonly nonTrovato: boolean;
   readonly giudizio?: Giudizio;
+  /** Motivo del giudizio non ottenuto: testi della richiesta oltre il limite di dimensione (RF-58). */
+  readonly nonOttenuto?: string;
 }
 
 /** Esiti dei casi d'uso dai giudizi accettati: regola di A9 (RF-42) e casi d'uso non trovati nella proposta (RF-146). */
 export function calcolaEsiti(richieste: readonly Richiesta[], giudizi: readonly Giudizio[]): EsitoConfronto[] {
   return richieste.map((richiesta) => {
     const giudizio = giudizi.find((g) => g.casoDUso === richiesta.casoDUso);
-    const base = { casoDUso: richiesta.casoDUso, titolo: richiesta.testo?.titolo ?? "" };
+    const base = {
+      casoDUso: richiesta.casoDUso,
+      titolo: richiesta.testo?.titolo ?? "",
+      ...(richiesta.nonOttenuto === undefined ? {} : { nonOttenuto: richiesta.nonOttenuto }),
+    };
     if (giudizio === undefined) return { ...base, esito: esitoCasoDUso(richiesta.elementi.length), nonTrovato: false };
     const esito = esitoCasoDUso(richiesta.elementi.length, {
       esitiElementi: giudizio.elementi.map((e) => e.esito),
@@ -304,7 +328,12 @@ export function componiRapporto(lettura: LetturaPronta, esiti: readonly EsitoCon
   for (const e of esiti) {
     righe.push(`### ${nomeCaso(e)}: ${e.esito}`, "");
     if (e.giudizio === undefined) {
-      righe.push("Nessun file dei casi d'uso ha il testo di questo caso d'uso: non è stato giudicato.", "");
+      righe.push(
+        e.nonOttenuto === undefined
+          ? "Nessun file dei casi d'uso ha il testo di questo caso d'uso: non è stato giudicato."
+          : `Giudizio non ottenuto: ${e.nonOttenuto}. Il caso d'uso non è stato giudicato.`,
+        "",
+      );
       continue;
     }
     for (const g of e.giudizio.elementi) {
