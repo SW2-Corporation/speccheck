@@ -81,6 +81,24 @@ const leggiDalDisco: LeggiTesto = async (file) => {
   return testo.charCodeAt(0) === 0xfeff ? testo.slice(1) : testo;
 };
 
+// Errori del file system più comuni, detti in italiano: il messaggio di Node.js è in inglese e ripete il percorso assoluto.
+const MOTIVI_FILE_SYSTEM: Readonly<Record<string, string>> = {
+  EACCES: "permesso negato",
+  EPERM: "operazione non permessa",
+  EISDIR: "è una cartella",
+  ENOENT: "il file non esiste più",
+  EBUSY: "il file è in uso",
+  EMFILE: "troppi file aperti",
+};
+
+/** Perché un file non si legge, con il codice dell'errore; senza codice, il messaggio dell'errore. */
+function motivoFileSystem(errore: unknown): string {
+  const codice = (errore as NodeJS.ErrnoException).code;
+  if (codice === undefined) return (errore as Error).message;
+  const motivo = MOTIVI_FILE_SYSTEM[codice];
+  return motivo === undefined ? codice : `${motivo} (${codice})`;
+}
+
 /** Legge `speccheck.json` nella radice. Se manca non legge nient'altro e lo dice (RF-18). */
 export async function leggiConfigurazione(
   radice: string,
@@ -93,7 +111,7 @@ export async function leggiConfigurazione(
     if ((errore as NodeJS.ErrnoException).code === "ENOENT") {
       return { stato: "mancante", messaggio: MESSAGGIO_CONFIGURAZIONE_MANCANTE };
     }
-    return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non si legge: ${(errore as Error).message}`] };
+    return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non si legge: ${motivoFileSystem(errore)}`] };
   }
   return analizzaConfigurazione(testo);
 }
@@ -120,8 +138,8 @@ export async function leggiIngressi(
     try {
       return { file: relativo, testo: await leggiDalDisco(path.join(radice, relativo)) };
     } catch (errore) {
-      // shortcut: un file che non si legge non ha una riga precisa, si indica la prima
-      errori.push({ file: relativo, riga: 1, motivo: `il file non si legge: ${(errore as Error).message}` });
+      // limite noto: un file che non si legge non ha una riga precisa, si indica la prima
+      errori.push({ file: relativo, riga: 1, motivo: `il file non si legge: ${motivoFileSystem(errore)}` });
       return undefined;
     }
   };

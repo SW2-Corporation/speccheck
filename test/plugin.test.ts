@@ -1,9 +1,13 @@
 import { test } from "node:test";
+import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import type { Plugin } from "@opencode/plugin";
 import plugin from "../src/plugin.ts";
 import { VERSIONE } from "../src/stato.ts";
+import { CARTELLA_VERIFICHE, leggiVerifiche } from "../src/verifiche.ts";
 
 // Solo la parte dell'interfaccia di OpenCode che il plugin usa: il test non avvia OpenCode.
 interface StrumentoRegistrato {
@@ -15,6 +19,7 @@ function contestoDiProva(cartella: string, registrati: StrumentoRegistrato[]): P
   const contesto = {
     location: { directory: cartella },
     command: { transform: async () => {} },
+    permission: { hook: async () => {} },
     tool: {
       transform: async (modifica: (editor: { add(strumento: StrumentoRegistrato): void }) => void) => {
         modifica({ add: (strumento) => registrati.push(strumento) });
@@ -40,9 +45,13 @@ test("speccheck_stato riporta la versione di SpecCheck e la cartella del progett
   assert.equal(esito.content, `SpecCheck ${VERSIONE} attivo in /progetti/prova`);
 });
 
-test("gli strumenti del confronto leggono il progetto cinema e restituiscono materiale e rapporto", async () => {
+test("gli strumenti del confronto leggono il progetto cinema, restituiscono materiale e rapporto e registrano la verifica", async (t) => {
   const registrati: StrumentoRegistrato[] = [];
-  const radice = fileURLToPath(new URL("..", import.meta.url));
+  // copia del progetto cinema: il rapporto registra la verifica nella cartella dei risultati, non nel repository
+  const radice = await mkdtemp(path.join(tmpdir(), "speccheck-plugin-"));
+  t.after(() => rm(radice, { recursive: true, force: true }));
+  const cinema = path.join(radice, "esempi", "progetto-cinema");
+  await cp(fileURLToPath(new URL("../esempi/progetto-cinema", import.meta.url)), cinema, { recursive: true });
   await plugin.setup(contestoDiProva(radice, registrati));
   const prepara = registrati.find((strumento) => strumento.name === "speccheck_prepara_confronto");
   const rapporto = registrati.find((strumento) => strumento.name === "speccheck_rapporto_confronto");
@@ -56,6 +65,8 @@ test("gli strumenti del confronto leggono il progetto cinema e restituiscono mat
   assert.match(String(fermo.content), /Il change inesistente non esiste/);
   const fermoRapporto = await rapporto.execute({ progetto: "esempi/progetto-cinema", change: "inesistente", giudizi: [] }, {});
   assert.match(String(fermoRapporto.content), /Il change inesistente non esiste/);
+  // RF-148: un change inesistente non si registra
+  await assert.rejects(readdir(path.join(cinema, CARTELLA_VERIFICHE)), { code: "ENOENT" });
 
   const giudizio = (casoDUso: string, nomi: string[], esito: string) => ({
     casoDUso,
@@ -69,7 +80,12 @@ test("gli strumenti del confronto leggono il progetto cinema e restituiscono mat
   ];
   const esito = (await rapporto.execute({ ...progetto, giudizi }, {})) as { content: unknown; metadata?: unknown };
   assert.match(String(esito.content), /UC3 Applicare un codice sconto\*\*: caso d'uso non trovato nella proposta/);
-  assert.deepEqual(esito.metadata, { casiNonTrovati: ["UC3"] });
+  const registrata = path.join(CARTELLA_VERIFICHE, (await readdir(path.join(cinema, CARTELLA_VERIFICHE)))[0] as string);
+  assert.deepEqual(esito.metadata, { casiNonTrovati: ["UC3"], verifica: registrata });
+  assert.match(String(esito.content), /## Verifica registrata\n\nFile: .+\n\nVerifica di un change: gestione-biglietteria/);
+  assert.match(String(esito.content), /Non applicare il change finché le discrepanze alte non sono risolte\./);
+  const verifiche = await leggiVerifiche(cinema);
+  assert.deepEqual(verifiche.map((v) => [v.tipo, v.ambito]), [["change", "gestione-biglietteria"]]);
 });
 
 // Forma dello strumento come la vede OpenCode: nome, descrizione e schema dei parametri.
