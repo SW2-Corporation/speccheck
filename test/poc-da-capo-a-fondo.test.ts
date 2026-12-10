@@ -34,6 +34,7 @@ async function pocSu(cartella: string) {
     tool: { transform: async (modifica: (editor: { add(s: Strumento): void }) => void) => modifica({ add: (s) => strumenti.push(s) }) },
     command: { transform: async (modifica: (editor: { add(c: Comando): void }) => void) => modifica({ add: (c) => comandi.push(c) }) },
     session: { synthetic: async (messaggio: Sintetico) => void sintetici.push(messaggio) },
+    permission: { hook: async () => {} },
   };
   await plugin.setup(contesto as unknown as Plugin.Context);
   const trova = <T extends { name: string }>(elenco: T[], nome: string): T => {
