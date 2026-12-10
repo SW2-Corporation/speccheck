@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,7 @@ import {
   type LetturaPronta,
   type Richiesta,
 } from "../src/confronto.ts";
+import { LIMITE_CARATTERI_RICHIESTA } from "../src/limite-richiesta.ts";
 
 // Progetto di prova con discrepanze note: UC3 non compare in proposal.md né in design.md (discrepanze.md, punto 2).
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
@@ -275,4 +276,62 @@ test("senza design.md i casi d'uso si giudicano con gli elementi presenti e UC3 
   } finally {
     await rm(cartella, { recursive: true, force: true });
   }
+});
+
+test("una richiesta oltre il limite di dimensione non parte e il caso d'uso risulta non giudicato (RF-58)", async () => {
+  const cartella = await mkdtemp(path.join(tmpdir(), "speccheck-"));
+  try {
+    await cp(CINEMA, cartella, { recursive: true });
+    // RF-1 è collegato solo a UC2: il suo testo porta oltre il limite la sola richiesta di UC2
+    const spec = path.join(cartella, "openspec", "changes", "gestione-biglietteria", "specs", "biglietteria", "spec.md");
+    const lungo = " parola".repeat(Math.ceil(LIMITE_CARATTERI_RICHIESTA / 7));
+    const testoSpec = await readFile(spec, "utf8");
+    await writeFile(spec, testoSpec.replace("a un account registrato.", `a un account registrato.${lungo}`));
+    const lettura = await leggiPerConfronto(cartella, "gestione-biglietteria");
+    assert.equal(lettura.stato, "pronta");
+    assert.deepEqual(
+      lettura.richieste.map((r) => [r.casoDUso, r.nonOttenuto !== undefined]),
+      [
+        ["UC1", false],
+        ["UC2", true],
+        ["UC3", false],
+      ],
+    );
+    assert.match(lettura.richieste[1]?.nonOttenuto ?? "", /oltre il limite di 32000 \(RF-58\)/);
+
+    const materiale = preparaConfronto(lettura);
+    assert.match(materiale, /Per ognuno dei 2 casi d'uso da giudicare/);
+    assert.match(materiale, /## UC2 [^\n]*\n\nGiudizio non ottenuto: testi della richiesta di \d+ caratteri/);
+    assert.ok(!materiale.includes(lungo), "i testi oltre il limite non vanno al modello");
+    assert.ok(!materiale.includes('"casoDUso":"UC2"'));
+
+    const senzaUC2 = GIUDIZI_CINEMA.filter((g) => g.casoDUso !== "UC2");
+    assert.throws(() => validaGiudizi(lettura.richieste, GIUDIZI_CINEMA), /UC2 non è tra quelli da giudicare/);
+    const esiti = calcolaEsiti(lettura.richieste, validaGiudizi(lettura.richieste, senzaUC2));
+    const uc2 = esiti.find((e) => e.casoDUso === "UC2");
+    assert.equal(uc2?.esito, "non giudicato");
+    assert.equal(uc2?.giudizio, undefined);
+    const { rapporto } = concludiConfronto(lettura, senzaUC2);
+    assert.match(rapporto, /### UC2 [^\n]*: non giudicato\n\nGiudizio non ottenuto: testi della richiesta di \d+ caratteri/);
+    assert.match(rapporto, /oltre il limite di 32000 \(RF-58\)\. Il caso d'uso non è stato giudicato\./);
+  } finally {
+    await rm(cartella, { recursive: true, force: true });
+  }
+});
+
+test("una richiesta esattamente al limite di dimensione parte (RF-58)", () => {
+  const testoCaso = "x".repeat(LIMITE_CARATTERI_RICHIESTA - 2);
+  const lettura: LetturaPronta = {
+    stato: "pronta",
+    change: "c",
+    richieste: [
+      {
+        casoDUso: "UC1",
+        testo: { id: "UC1", titolo: "Titolo", file: "casi-d-uso/uc1.md", riga: 1, sezioni: new Map(), testo: testoCaso },
+        elementi: [{ nome: "proposal.md", testo: "pp" }],
+      },
+    ],
+    segnalazioni: { discrepanze: [], avvisi: [] },
+  };
+  assert.match(preparaConfronto(lettura), /Per ognuno dei 1 casi d'uso da giudicare/);
 });
