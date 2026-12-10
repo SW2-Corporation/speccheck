@@ -3,7 +3,7 @@
 SpecCheck è un'estensione di OpenCode che controlla la coincidenza tra i casi d'uso e i documenti di OpenSpec (`proposal.md`, `design.md`), prima che si passi all'implementazione.
 È il prodotto di SW2 Corporation per il capitolato C9 di Zucchetti S.p.A., progetto didattico di Ingegneria del Software 2026/27, Università degli Studi di Padova.
 
-Questo repository contiene il Proof of Concept: il codice del plugin in `src/` con i suoi test, la progettazione in `decisioni/`, il modello di scrittura dei casi d'uso in `modello-casi-d-uso/` e lo script di installazione `installa.sh`.
+Questo repository contiene il Proof of Concept: il codice del plugin in `src/` con i suoi test, la skill `speccheck-confronto`, la progettazione in `decisioni/`, il modello di scrittura dei casi d'uso in `modello-casi-d-uso/`, i progetti di prova in `esempi/` e lo script di installazione `installa.sh`.
 
 ## Strumenti e versioni
 
@@ -95,7 +95,11 @@ Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non l
 .github/                   workflow Verifica, modelli di issue e pull request
 .opencode/plugins/         plugin del progetto caricati da OpenCode
   speccheck/index.ts       punto di ingresso del plugin, rimanda a src/
+.opencode/skills/          skill del progetto caricate da OpenCode
+  speccheck-confronto/     skill che confronta casi d'uso e change di OpenSpec
 decisioni/                 progettazione del PoC: lettura di OpenSpec, configurazione e registro, installazione, architettura
+esempi/                    progetti di prova con discrepanze note
+  progetto-cinema/         casi d'uso, change gestione-biglietteria, discrepanze.md
 modello-casi-d-uso/        modello di scrittura dei casi d'uso, con esempio e prova dei formati dei diagrammi
 src/                       codice del plugin, diviso nei componenti della decisione 04
 test/                      test con il runner di Node.js
@@ -105,8 +109,6 @@ package.json               dipendenze fissate e script
 tsconfig.json              opzioni di TypeScript
 LICENSE                    licenza MIT
 ```
-
-I progetti di prova arrivano in `esempi/` con la issue del progetto di prova.
 
 ## Comandi
 
@@ -150,7 +152,68 @@ OpenCode carica i plugin di una cartella alla prima richiesta, e quella richiest
 
 Il test `test/opencode.test.ts` fa lo stesso controllo in automatico con `npm run verifica`: avvia il server su una porta libera e lo ferma alla fine.
 
-Nessuna API elenca i tool. In una sessione di OpenCode si può chiedere all'agente di usare `speccheck_stato`, che risponde `SpecCheck <versione> attivo in <cartella>`.
+Nessuna API elenca i tool. In una sessione di OpenCode si può chiedere all'agente di usare `speccheck_stato`, che risponde `SpecCheck <versione> attivo in <cartella>`. Le skill invece si elencano: con lo stesso server, `npx opencode api --server http://127.0.0.1:47124 GET /api/skill` deve contenere `speccheck-confronto`. In Git Bash su Windows si imposta prima `MSYS_NO_PATHCONV=1`, altrimenti `/api/...` diventa un percorso di Windows.
+
+## Skill speccheck-confronto
+
+La skill controlla che i casi d'uso di un change di OpenSpec siano trattati nella sua proposta, ed elenca quelli che non trova (decisione VE-2026-11-17.4). I casi d'uso da cercare sono quelli della sezione `## Casi d'uso` di `proposal.md`, con un titolo `### UCn Titolo` per caso d'uso. Il progetto dice dove sono i suoi ingressi con `speccheck.json` (sezione «Configurazione della verifica»). La skill lavora in tre passi:
+
+1. lo strumento `speccheck_prepara_confronto` legge gli ingressi del progetto e, per ogni caso d'uso da cercare, restituisce al modello il testo del caso d'uso e gli elementi collegati: `proposal.md` senza la sezione dei casi d'uso, `design.md` e i requisiti delle specifiche del change che dichiarano il caso d'uso con la riga `Casi d'uso: UCn`;
+2. il modello giudica ogni elemento con uno dei quattro esiti `coerente`, `incoerente`, `non pertinente` e `non determinabile`, con una motivazione e almeno una citazione, ed elenca i passi e gli scenari del caso d'uso che nessun elemento riporta;
+3. lo strumento `speccheck_rapporto_confronto` controlla i giudizi e calcola senza il modello l'esito di ogni caso d'uso, con la regola dell'assunzione A9 (`esitoCasoDUso` di `src/esito-caso-d-uso.ts`). Un caso d'uso che né `proposal.md` né `design.md` trattano è un caso d'uso non trovato nella proposta. Restituisce il rapporto, senza scrivere file: casi d'uso non trovati, esiti con i giudizi degli elementi, segnalazioni della lettura degli ingressi ed esito complessivo. Si può procedere con l'implementazione solo se tutti i casi d'uso sono `coperto` e la lettura non ha discrepanze. Se `proposal.md` non ha casi d'uso da cercare, il primo strumento lo dice e il confronto non si fa (RF-147).
+
+Non sono ancora fatti, e hanno una issue a parte: il controllo testuale delle citazioni (SW2-Corporation/docs#268), il limite di dimensione delle richieste (SW2-Corporation/docs#269) e la lettura completa del testo dei casi d'uso (SW2-Corporation/docs#273). Con la lettura completa si potrà anche controllare che `nonRiportati` citi passi e scenari che esistono.
+
+### Esecuzione
+
+Dalla radice del repository:
+
+```sh
+npm run opencode
+```
+
+e nella sessione:
+
+```
+Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria.
+```
+
+Senza interfaccia, con un modello gratuito di OpenCode:
+
+```sh
+npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria."
+```
+
+Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
+
+### Prima dell'implementazione
+
+La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guidance di apply nel `openspec/config.yaml` del progetto:
+
+```yaml
+operations:
+  apply:
+    guidance:
+      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto <cartella> e su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
+```
+
+OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
+
+```sh
+cd esempi/progetto-cinema
+npx openspec instructions apply --change gestione-biglietteria
+```
+
+L'uscita finisce con la sezione `Operation Guidance`. Un progetto che usa SpecCheck aggiunge le stesse righe al proprio `openspec/config.yaml`.
+
+### Progetto cinema
+
+`esempi/progetto-cinema/` è il progetto di prova della issue SW2-Corporation/docs#144: tre casi d'uso, il change `gestione-biglietteria`, la configurazione `speccheck.json` e l'elenco delle discrepanze note in `discrepanze.md`. I requisiti del change hanno un identificativo (`RF-1` e seguenti) e, tranne `RF-5`, la riga `Casi d'uso`. Il change si controlla con:
+
+```sh
+cd esempi/progetto-cinema
+npx openspec validate gestione-biglietteria --strict
+```
 
 ## Licenza
 

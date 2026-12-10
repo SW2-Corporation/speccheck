@@ -1,144 +1,78 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { leggiCasiDUso, unisciCasiDUso } from "../src/casi-d-uso.ts";
-import type { CasoDUsoNelDiagramma, DiagrammiLetti } from "../src/diagrammi-casi-d-uso.ts";
-import type { TestiLetti, TestoCasoDUso } from "../src/testo-casi-d-uso.ts";
+import { readFile, readdir } from "node:fs/promises";
+import { analizzaCasoDUso, leggiCasiDUso, ordinaCasiDUso, type CasoDUso } from "../src/casi-d-uso.ts";
 
-const ESEMPIO = "modello-casi-d-uso/esempio/UC1-prenotare-un-posto.md";
-const esempio = readFileSync(join(import.meta.dirname, "..", ESEMPIO), "utf8");
+const CASI = new URL("../esempi/progetto-cinema/casi-d-uso/", import.meta.url);
 
-const caso = (id: string, nome: string, file: string, riga: number): CasoDUsoNelDiagramma => ({ id, nome, file, riga });
-const diagrammi = (casiDUso: CasoDUsoNelDiagramma[], altro: Partial<DiagrammiLetti> = {}): DiagrammiLetti => ({
-  attori: [],
-  casiDUso,
-  relazioni: [],
-  errori: [],
-  ...altro,
-});
-const testo = (id: string, nome: string, file: string, riga = 1): TestoCasoDUso => ({
-  id,
-  nome,
-  file,
-  riga,
-  voci: [],
-  passi: [],
-  scenariAlternativi: [],
-  relazioni: "",
-  termini: "",
-});
-const testi = (...elenco: TestoCasoDUso[]): TestiLetti => ({ testi: elenco, errori: [] });
+async function documentiCinema() {
+  const nomi = (await readdir(CASI)).sort();
+  return Promise.all(nomi.map(async (nome) => ({ file: `casi-d-uso/${nome}`, testo: await readFile(new URL(nome, CASI), "utf8") })));
+}
 
-test("@req RF-23 lo stesso identificativo con lo stesso nome, a meno degli spazi, dà un solo caso d'uso con tutte le occorrenze", () => {
-  const letti = unisciCasiDUso(
-    diagrammi([caso("UC1", "Prenotare  un posto ", "b.md", 7), caso("UC1", "Prenotare un posto", "a.md", 9)]),
-    testi(testo("UC1", "Prenotare un posto", "c.md")),
-  );
-  assert.deepEqual(letti.casiDUso, [
-    {
-      id: "UC1",
-      nome: "Prenotare un posto",
-      occorrenze: [
-        { file: "a.md", riga: 9, nome: "Prenotare un posto" },
-        { file: "b.md", riga: 7, nome: "Prenotare  un posto " },
-      ],
-    },
-  ]);
-});
+function caso(testo: string, file: string): CasoDUso {
+  const letto = analizzaCasoDUso(testo, file);
+  assert.ok(letto, `${file} senza titolo`);
+  return letto;
+}
 
-test("@req RF-23 il caso d'uso unito prende il nome dal titolo del testo", () => {
-  const letti = unisciCasiDUso(
-    diagrammi([caso("UC2", "Autenticarsi", "a.md", 3)]),
-    testi(testo("UC2", " Autenticarsi", "z.md"), testo("UC2", "Autenticarsi ", "b.md")),
-  );
+test("analizzaCasoDUso legge identificativo, titolo, riga e sezioni di un caso d'uso del modello", async () => {
+  const letto = caso(await readFile(new URL("UC3-applicare-un-codice-sconto.md", CASI), "utf8"), "UC3.md");
+  assert.equal(letto.id, "UC3");
+  assert.equal(letto.titolo, "Applicare un codice sconto");
+  assert.equal(letto.riga, 1);
   assert.deepEqual(
-    letti.casiDUso.map((c) => [c.id, c.nome]),
-    [["UC2", "Autenticarsi "]],
-    "il primo testo in ordine di file",
+    [...letto.sezioni.keys()],
+    ["Diagramma", "Descrizione", "Scenario principale", "Scenari alternativi", "Relazioni", "Termini"],
   );
+  assert.match(letto.sezioni.get("Scenario principale") ?? "", /^1\. Lo Spettatore chiede di inserire un codice sconto\./);
 });
 
-test("@req RF-23 senza testo il nome viene dalla prima occorrenza in ordine di file e riga", () => {
-  const letti = unisciCasiDUso(
-    diagrammi([caso("UC3", "Iscriversi  alla lista", "b.md", 2), caso("UC3", "Iscriversi alla lista", "a.md", 12)]),
-    testi(),
-  );
+test("analizzaCasoDUso accetta gli a capo di Windows, i sotto-casi d'uso e righe vuote prima del titolo", () => {
+  const letto = caso("\r\n\r\n# UC1.2 Scegliere la poltrona\r\n\r\n## Descrizione\r\n\r\n- Attore principale: Spettatore.\r\n", "UC1.2.md");
+  assert.equal(letto.id, "UC1.2");
+  assert.equal(letto.titolo, "Scegliere la poltrona");
+  assert.equal(letto.riga, 3);
+  assert.equal(letto.sezioni.get("Descrizione"), "- Attore principale: Spettatore.");
+});
+
+test("analizzaCasoDUso non confonde i titoli dentro il diagramma con le sezioni", () => {
+  const letto = caso("# UC1 Prova\n\n## Diagramma\n\n```mermaid\nusecase-beta\n```\n\n## Termini\n\n- **A**: b.\n", "UC1.md");
+  assert.deepEqual([...letto.sezioni.keys()], ["Diagramma", "Termini"]);
+});
+
+test("analizzaCasoDUso non dà un caso d'uso senza il titolo UCn", () => {
+  assert.equal(analizzaCasoDUso("# Acquistare un biglietto\n", "senza-id.md"), undefined);
+  assert.equal(analizzaCasoDUso("## UC1 Sezione, non titolo\n", "sezione.md"), undefined);
+});
+
+test("ordinaCasiDUso ordina per numero e, a parità, per file", () => {
+  const voce = (id: string, file = `${id}.md`) => caso(`# ${id} Titolo\n`, file);
   assert.deepEqual(
-    letti.casiDUso.map((c) => [c.id, c.nome, c.occorrenze.length]),
-    [["UC3", "Iscriversi alla lista", 2]],
+    ordinaCasiDUso([voce("UC10"), voce("UC2"), voce("UC1.1"), voce("UC1", "b.md"), voce("UC1", "a.md")]).map((c) => `${c.id} ${c.file}`),
+    ["UC1 a.md", "UC1 b.md", "UC1.1 UC1.1.md", "UC2 UC2.md", "UC10 UC10.md"],
   );
 });
 
-test("@req RF-23 @req RF-31 con nomi diversi i casi d'uso non si uniscono e le occorrenze restano distinte", () => {
-  const letti = unisciCasiDUso(
-    diagrammi([caso("UC1", "Prenotare un posto", "a.md", 5), caso("UC1", "Annullare una prenotazione", "b.md", 4)]),
-    testi(testo("UC1", "Prenotare un posto", "a.md")),
-  );
-  assert.deepEqual(letti.casiDUso, [
-    { id: "UC1", nome: "Prenotare un posto", occorrenze: [{ file: "a.md", riga: 5, nome: "Prenotare un posto" }] },
-    {
-      id: "UC1",
-      nome: "Annullare una prenotazione",
-      occorrenze: [{ file: "b.md", riga: 4, nome: "Annullare una prenotazione" }],
-    },
-  ]);
-});
-
-test("@req RF-23 un testo senza occorrenze nei diagrammi resta solo tra i testi", () => {
-  const solo = testo("UC9", "Esportare i dati", "a.md");
-  const letti = unisciCasiDUso(diagrammi([]), testi(solo));
-  assert.deepEqual(letti.casiDUso, []);
-  assert.deepEqual(letti.testi, [solo]);
-});
-
-test("@req RF-23 attori uniti per identificativo, relazioni senza ripetizioni, errori in ordine di file e riga", () => {
-  const letti = unisciCasiDUso(
-    diagrammi([], {
-      attori: [
-        { id: "Studente", nome: "Studente" },
-        { id: "Utente", nome: "Utente" },
-        { id: "Studente", nome: "Studente" },
-      ],
-      relazioni: [
-        { tipo: "associazione", da: "Studente", a: "UC1", file: "a.md" },
-        { tipo: "associazione", da: "Studente", a: "UC1", file: "a.md" },
-        { tipo: "associazione", da: "Studente", a: "UC1", file: "b.md" },
-      ],
-      errori: [{ file: "b.md", riga: 3, motivo: "riga del diagramma non valida" }],
-    }),
-    { testi: [], errori: [{ file: "a.md", riga: 8, motivo: "manca la sezione «## Termini»" }] },
-  );
-  assert.deepEqual(
-    letti.attori.map((a) => a.id),
-    ["Studente", "Utente"],
-  );
-  assert.deepEqual(
-    letti.relazioni.map((r) => r.file),
-    ["a.md", "b.md"],
-  );
-  assert.deepEqual(
-    letti.errori.map((e) => [e.file, e.riga]),
-    [
-      ["a.md", 8],
-      ["b.md", 3],
-    ],
-  );
-});
-
-test("@req RF-23 l'esempio del modello: diagramma e testo di UC1 danno un solo caso d'uso", async () => {
-  const letti = await leggiCasiDUso([{ file: ESEMPIO, testo: esempio }]);
+test("leggiCasiDUso legge diagrammi e testi del progetto cinema", async () => {
+  const letti = await leggiCasiDUso(await documentiCinema());
   assert.deepEqual(letti.errori, []);
-  assert.deepEqual(
-    letti.casiDUso.map((c) => [c.id, c.nome, c.occorrenze.length]),
-    [
-      ["UC1", "Prenotare un posto", 1],
-      ["UC2", "Autenticarsi", 1],
-      ["UC3", "Iscriversi alla lista d'attesa", 1],
-    ],
-  );
-  assert.deepEqual(
-    letti.testi.map((t) => t.id),
-    ["UC1"],
-  );
+  assert.deepEqual(letti.testi.map((c) => c.id), ["UC1", "UC2", "UC3"]);
+  assert.deepEqual(letti.sezioniDiTesto, [
+    { id: "UC1", file: "casi-d-uso/UC1-acquistare-un-biglietto.md", riga: 1 },
+    { id: "UC2", file: "casi-d-uso/UC2-autenticarsi.md", riga: 1 },
+    { id: "UC3", file: "casi-d-uso/UC3-applicare-un-codice-sconto.md", riga: 1 },
+  ]);
+  const nelDiagrammaDiUC1 = letti.casiNeiDiagrammi.filter((o) => o.file.includes("UC1-")).map((o) => o.id);
+  assert.deepEqual(nelDiagrammaDiUC1.sort(), ["UC1", "UC2", "UC3"]);
+});
+
+test("leggiCasiDUso segnala un file senza titolo e un diagramma che non si legge", async () => {
+  const letti = await leggiCasiDUso([
+    { file: "casi-d-uso/senza-titolo.md", testo: "Testo senza titolo.\n" },
+    { file: "casi-d-uso/UC9-prova.md", testo: "# UC9 Prova\n\n## Diagramma\n\n```mermaid\nnon è mermaid\n```\n" },
+  ]);
+  assert.deepEqual(letti.testi.map((c) => c.id), ["UC9"]);
+  assert.ok(letti.errori.some((e) => e.file === "casi-d-uso/senza-titolo.md" && /manca il titolo/.test(e.motivo)));
+  assert.ok(letti.errori.some((e) => e.file === "casi-d-uso/UC9-prova.md"));
 });
