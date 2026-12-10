@@ -64,13 +64,15 @@ test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usan
 // Componente dei moduli di src/ di cui è certo (tabella dei componenti della decisione 04); gli altri non si controllano.
 const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "plugin.ts": "Plugin",
+  "richieste.ts": "Plugin",
+  "casi-d-uso.ts": "Lettura dei casi d'uso",
+  "confronto.ts": "Verifica di un change",
   "change-inesistente.ts": "Verifica di un change",
   "citazioni.ts": "Verifica di un change",
   "configurazione.ts": "Lettura degli ingressi",
   "tentativi-giudizio.ts": "Verifica di un change",
   "diagrammi-casi-d-uso.ts": "Lettura dei casi d'uso",
   "testo-casi-d-uso.ts": "Lettura dei casi d'uso",
-  "casi-d-uso.ts": "Lettura dei casi d'uso",
   "discrepanze.ts": "Lettura degli ingressi",
   "elementi-change.ts": "Verifica di un change",
   "limite-richiesta.ts": "Verifica di un change",
@@ -82,6 +84,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "segnalazioni-lettura.ts": "Verifica di un change",
   "verifiche.ts": "Registro delle verifiche",
   "riepilogo-change.ts": "Verifica di un change",
+  "ultima-verifica.ts": "Verifica di un change",
 };
 
 // Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04.

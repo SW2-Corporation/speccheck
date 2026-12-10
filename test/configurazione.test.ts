@@ -123,6 +123,56 @@ test("RF-17 una configurazione non valida dà un errore con il motivo", () => {
   }
 });
 
+test("RF-17 casi limite dei percorsi: spazi, risalite dopo la normalizzazione, radice del progetto", () => {
+  const codice = letta(
+    JSON.stringify({ ...CONFIGURAZIONE, codice: { percorsi: [" src ", "src/../test"], escludi: ["src/.."] } }),
+  ).codice;
+  // gli spazi ai lati si tolgono; «src/../test» è «test»; «src/..» è la radice del progetto
+  assert.deepEqual(codice, { percorsi: ["src", "test"], escludi: ["."] });
+  assert.equal(appartiene(codice, "src/plugin.ts"), false, "la radice esclusa toglie tutti i file");
+  const casi: [unknown, string][] = [
+    ["   ", "«   » non è un percorso relativo"],
+    ["", "«» non è un percorso relativo"],
+    ["src/../../altro", "«src/../../altro» non è un percorso relativo"],
+    ["..", "«..» non è un percorso relativo"],
+    ["//server/cartella", "«//server/cartella» non è un percorso relativo"],
+    [null, "«null» non è un percorso relativo"],
+  ];
+  for (const [voce, motivo] of casi) {
+    const testo = JSON.stringify({ ...CONFIGURAZIONE, codice: { percorsi: [voce] } });
+    const esito = analizzaConfigurazione(testo);
+    assert.equal(esito.stato, "non valida", testo);
+    const errori = (esito as { errori: readonly string[] }).errori.join(" | ");
+    assert.ok(errori.includes(motivo), `${testo}: atteso «${motivo}», trovato «${errori}»`);
+  }
+});
+
+test("RF-17 un tipo di ingresso che non è un oggetto dà l'errore del tipo", () => {
+  for (const valore of [[], "openspec", 3, null]) {
+    const esito = analizzaConfigurazione(JSON.stringify({ ...CONFIGURAZIONE, openspec: valore }));
+    assert.deepEqual(esito, {
+      stato: "non valida",
+      errori: ["«openspec» manca o non è un oggetto con «percorsi» ed «escludi»"],
+    }, JSON.stringify(valore));
+  }
+});
+
+test("RF-17 una configurazione con più errori li riporta tutti, nell'ordine dei tipi di ingresso", () => {
+  const esito = analizzaConfigurazione(
+    JSON.stringify({ casiDUso: { percorsi: [] }, codice: { percorsi: ["/src"], altro: 1 }, extra: true }),
+  );
+  assert.deepEqual(esito, {
+    stato: "non valida",
+    errori: [
+      "chiave sconosciuta «extra»",
+      "«casiDUso.percorsi» è vuoto",
+      "«openspec» manca o non è un oggetto con «percorsi» ed «escludi»",
+      "chiave sconosciuta «codice.altro»",
+      "«codice.percorsi»: «/src» non è un percorso relativo dentro il progetto",
+    ],
+  });
+});
+
 test("RF-18 senza la configurazione lo indica, rimanda a come crearla e non legge altri file", async () => {
   const letti: string[] = [];
   const esito = await leggiConfigurazione("/progetto", async (file) => {

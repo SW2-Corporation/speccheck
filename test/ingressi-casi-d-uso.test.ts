@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { leggiCasiDUso } from "../src/casi-d-uso.ts";
+import { analizzaCasoDUso, leggiCasiDUsoUniti } from "../src/casi-d-uso.ts";
 import { leggiIngressi, lettoreCasiDUso } from "../src/ingressi.ts";
 
 // Lettura degli ingressi con la vera Lettura dei casi d'uso (decisione 04): diagrammi e testo uniti per identificativo.
@@ -98,5 +98,12 @@ test("@req RF-30 il lettore degli ingressi passa gli errori della Lettura dei ca
   assert.deepEqual(letti.casiNeiDiagrammi, []);
   assert.deepEqual(letti.sezioniDiTesto, []);
   assert.notDeepEqual(letti.errori, []);
-  assert.deepEqual(letti.errori, (await leggiCasiDUso(documenti)).errori);
+  assert.deepEqual(letti.errori, (await leggiCasiDUsoUniti(documenti)).errori);
+});
+
+test("@req RF-24 il lettore degli ingressi passa anche il testo intero dei casi d'uso per le richieste di giudizio", async () => {
+  const testo = ["# UC7 Annullare un ordine", "", "## Scenario principale", "", "1. L'utente annulla l'ordine.", ""].join("\n");
+  const documenti = [{ file: "casi-d-uso/UC7.md", testo }];
+  const letti = await lettoreCasiDUso(documenti);
+  assert.deepEqual(letti.testi, [analizzaCasoDUso(testo, "casi-d-uso/UC7.md")]);
 });
