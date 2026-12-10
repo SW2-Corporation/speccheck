@@ -47,7 +47,7 @@ export interface Contesto {
 const TIPI: readonly TipoRequisito[] = ["funzionale", "qualità", "prestazionale", "vincolo"];
 
 const TITOLO = /^(#{1,6})\s+(.*?)\s*$/;
-const REQUISITO = /^Requirement:\s*(.*)$/;
+const REQUISITO = /^Requirement:\s*(.*)$/i;
 const ID_REQUISITO = /^([A-Z]+-\d+)(?:\s+(.*))?$/;
 const ID_CASO = /^[A-Z]+\d+(?:\.\d+)*$/;
 const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
@@ -98,11 +98,16 @@ function titoli(righe: readonly string[], codice = righeDiCodice(righe)): Titolo
 }
 
 /**
- * Nome di uno scenario come in OpenSpec 2.1.1 (decisione 01): il titolo senza la chiusura `#` preceduta da uno spazio
- * o da una tabulazione e senza il prefisso `Scenario:`, con qualunque maiuscola.
+ * Titolo senza la chiusura `#` preceduta da uno spazio o da una tabulazione, come in OpenSpec 2.1.1 (decisione 01):
+ * `### Requirement: REQ-1 Prestito ##` è il requisito «REQ-1 Prestito», mentre `C#` tiene il suo `#`.
  */
+function senzaChiusura(titolo: string): string {
+  return titolo.replace(/[ \t]+#+[ \t]*$/, "").trim();
+}
+
+/** Nome di uno scenario come in OpenSpec 2.1.1: titolo senza chiusura e senza il prefisso `Scenario:`, con qualunque maiuscola. */
 function nomeScenario(titolo: string): string {
-  return titolo.replace(/[ \t]+#+[ \t]*$/, "").replace(/^Scenario:\s*/i, "").trim();
+  return senzaChiusura(titolo).replace(/^Scenario:\s*/i, "").trim();
 }
 
 /** Legge i requisiti di un file `spec.md`, principale o delta. */
@@ -116,8 +121,8 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
 
   let sezione = "";
   tutti.forEach((titolo, posizione) => {
-    if (titolo.livello === 2) sezione = titolo.testo;
-    const intestazione = titolo.livello === 3 ? REQUISITO.exec(titolo.testo) : null;
+    if (titolo.livello === 2) sezione = senzaChiusura(titolo.testo);
+    const intestazione = titolo.livello === 3 ? REQUISITO.exec(senzaChiusura(titolo.testo)) : null;
     if (!intestazione) return;
     if (contesto.change !== undefined) {
       const operazione = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase();
