@@ -1,10 +1,24 @@
 // Plugin di SpecCheck per OpenCode 2.
-// Registra lo strumento speccheck_stato, che conferma il caricamento, e il comando /speccheck-ultima-verifica (RV-35).
+// Registra gli strumenti usati dalla skill speccheck-confronto, lo strumento speccheck_stato, che conferma
+// il caricamento, e il comando /speccheck-ultima-verifica (RV-35). È l'unico file che usa l'interfaccia dei plugin di OpenCode.
 
 import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";
+import { concludiConfronto, leggiPerConfronto, preparaConfronto } from "./confronto.ts";
+import { ESITI_ELEMENTO } from "./esito-caso-d-uso.ts";
+import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "./richieste.ts";
 import { COMANDO_ULTIMA_VERIFICA, changeDelComando, testoUltimaVerifica } from "./ultima-verifica.ts";
 import { leggiVerifiche } from "./verifiche.ts";
+
+const PROGETTO = {
+  type: "string",
+  description: "Cartella del progetto, relativa a quella aperta in OpenCode: contiene speccheck.json. Predefinita: \".\".",
+} as const;
+
+const CHANGE = {
+  type: "string",
+  description: "Nome del change di OpenSpec, cioè della cartella in openspec/changes/.",
+} as const;
 
 export default Plugin.define({
   id: "speccheck",
@@ -22,6 +36,77 @@ export default Plugin.define({
           return {
             content: descriviStato({ versione: VERSIONE, cartella: ctx.location.directory }),
           };
+        },
+      });
+
+      editor.add({
+        name: "speccheck_prepara_confronto",
+        description:
+          "Primo passo della skill speccheck-confronto. Legge gli ingressi del progetto secondo speccheck.json e, per ogni caso d'uso della sezione «Casi d'uso» di proposal.md del change, restituisce il testo del caso d'uso e gli elementi collegati da giudicare.",
+        input: {
+          type: "object",
+          properties: { progetto: PROGETTO, change: CHANGE },
+          required: ["change"],
+          additionalProperties: false,
+        },
+        async execute(input) {
+          const richiesta = leggiRichiestaConfronto(input);
+          const lettura = await leggiPerConfronto(risolviCartellaProgetto(ctx.location.directory, richiesta.progetto), richiesta.change);
+          return { content: lettura.stato === "ferma" ? lettura.messaggio : preparaConfronto(lettura) };
+        },
+      });
+
+      editor.add({
+        name: "speccheck_rapporto_confronto",
+        description:
+          "Ultimo passo della skill speccheck-confronto. Riceve il giudizio di ogni elemento collegato a ogni caso d'uso, lo controlla, calcola gli esiti dei casi d'uso e restituisce il rapporto, con i casi d'uso non trovati nella proposta. Non scrive file.",
+        input: {
+          type: "object",
+          properties: {
+            progetto: PROGETTO,
+            change: CHANGE,
+            giudizi: {
+              type: "array",
+              description: "Un giudizio per ogni caso d'uso da giudicare.",
+              items: {
+                type: "object",
+                properties: {
+                  casoDUso: { type: "string", description: "Identificativo del caso d'uso, per esempio UC3." },
+                  elementi: {
+                    type: "array",
+                    description: "Un giudizio per ogni elemento collegato: proposal.md, design.md e i requisiti della richiesta.",
+                    items: {
+                      type: "object",
+                      properties: {
+                        elemento: { type: "string" },
+                        esito: { type: "string", enum: [...ESITI_ELEMENTO] },
+                        motivazione: { type: "string" },
+                        citazioni: { type: "array", items: { type: "string" }, description: "Frasi copiate parola per parola dai testi." },
+                      },
+                      required: ["elemento", "esito", "motivazione", "citazioni"],
+                      additionalProperties: false,
+                    },
+                  },
+                  nonRiportati: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Passi (\"9\") e scenari alternativi (\"4a\") del caso d'uso che nessun elemento riporta.",
+                  },
+                },
+                required: ["casoDUso", "elementi", "nonRiportati"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["change", "giudizi"],
+          additionalProperties: false,
+        },
+        async execute(input) {
+          const richiesta = leggiRichiestaRapporto(input);
+          const lettura = await leggiPerConfronto(risolviCartellaProgetto(ctx.location.directory, richiesta.progetto), richiesta.change);
+          if (lettura.stato === "ferma") return { content: lettura.messaggio };
+          const { rapporto, nonTrovati } = concludiConfronto(lettura, richiesta.giudizi);
+          return { content: rapporto, metadata: { casiNonTrovati: nonTrovati } };
         },
       });
     });

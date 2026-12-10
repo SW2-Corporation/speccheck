@@ -1,0 +1,5 @@
+{
+  "casiDUso": { "percorsi": ["casi-d-uso"] },
+  "openspec": { "percorsi": ["openspec"] },
+  "codice": { "percorsi": ["codice"] }
+}
