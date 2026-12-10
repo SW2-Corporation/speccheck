@@ -9,7 +9,7 @@ export const COMANDO_ULTIMA_VERIFICA = "speccheck-ultima-verifica";
 
 /** Nome del change scritto dopo il comando, se c'è. */
 export function changeDelComando(testo: string): string | undefined {
-  // shortcut: il formato del testo che OpenCode 2.3.2 passa al comando è da provare (decisione 04); si accetta con o senza il nome del comando
+  // limite noto: il formato del testo che OpenCode 2.3.2 passa al comando è da provare (decisione 04); si accetta con o senza il nome del comando
   const parole = testo.trim().split(/\s+/).filter((p) => p !== "");
   if (parole[0] === `/${COMANDO_ULTIMA_VERIFICA}`) parole.shift();
   return parole.length > 0 ? parole.join(" ") : undefined;
