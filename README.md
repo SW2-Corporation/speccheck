@@ -16,8 +16,9 @@ Le versioni sono fissate in `package.json` e `package-lock.json`. `npm ci` insta
 | OpenCode (`@opencode/cli`) | Agente di harness che carica il plugin | 2.3.2 |
 | `@opencode/plugin` | Interfacce per scrivere plugin di OpenCode 2 | 2.3.2 |
 | OpenSpec (`@fission-ai/openspec`) | Sistema di specifiche con cui SpecCheck si integra, usato nei progetti di prova | 2.1.1 |
-| TypeScript | Linguaggio del plugin, controllo dei tipi | 7.0.2 |
+| TypeScript (`typescript`) | Linguaggio del plugin, controllo dei tipi | 7.0.2 |
 | `@types/node` | Tipi di Node.js per TypeScript | 26.6.6 |
+| Mermaid (`mermaid`) | Lettura dei diagrammi dei casi d'uso | 12.3.0 |
 
 ## Requisiti
 

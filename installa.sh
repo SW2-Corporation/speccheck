@@ -15,8 +15,12 @@ if [ "$#" -ne 1 ]; then
   echo "Uso: $0 <cartella-del-progetto>" >&2
   exit 2
 fi
-if [ ! -d "$1" ]; then
+if [ ! -e "$1" ]; then
   echo "La cartella $1 non esiste." >&2
+  exit 1
+fi
+if [ ! -d "$1" ]; then
+  echo "$1 non è una cartella: indica la cartella del progetto da verificare." >&2
   exit 1
 fi
 PROGETTO="$(cd "$1" && pwd -P)"

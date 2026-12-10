@@ -77,8 +77,21 @@ test("RF-1: lo script si ferma se il percorso del progetto è un file, senza scr
     writeFileSync(file, "non è una cartella\n");
     const esito = installa(sorgente, [file]);
     assert.equal(esito.codice, 1);
-    assert.match(esito.errori, /non esiste/);
+    assert.match(esito.errori, /progetto\.txt non è una cartella: indica la cartella del progetto da verificare\./);
+    assert.doesNotMatch(esito.errori, /non esiste/);
     assert.equal(esito.uscita, "");
+    assert.ok(!existsSync(path.join(base, ".opencode")));
+  });
+});
+
+test("RF-1: lo script si ferma se il percorso del progetto non esiste, senza scrivere niente", () => {
+  conCartelle((sorgente, base) => {
+    const mancante = path.join(base, "manca");
+    const esito = installa(sorgente, [mancante]);
+    assert.equal(esito.codice, 1);
+    assert.match(esito.errori, /La cartella .*manca non esiste\./);
+    assert.equal(esito.uscita, "");
+    assert.ok(!existsSync(mancante));
     assert.ok(!existsSync(path.join(base, ".opencode")));
   });
 });
