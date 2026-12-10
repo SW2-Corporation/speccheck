@@ -100,6 +100,7 @@ Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non l
 decisioni/                 progettazione del PoC: lettura di OpenSpec, configurazione e registro, installazione, architettura
 esempi/                    progetti di prova con discrepanze note
   progetto-cinema/         casi d'uso, change gestione-biglietteria, discrepanze.md
+    codice/                codice target in TypeScript che implementa il change
 modello-casi-d-uso/        modello di scrittura dei casi d'uso, con esempio e prova dei formati dei diagrammi
 src/                       codice del plugin, diviso nei componenti della decisione 04
 test/                      test con il runner di Node.js
@@ -160,7 +161,7 @@ La skill controlla che i casi d'uso di un change di OpenSpec siano trattati nell
 
 1. lo strumento `speccheck_prepara_confronto` legge gli ingressi del progetto e, per ogni caso d'uso da cercare, restituisce al modello il testo del caso d'uso e gli elementi collegati: `proposal.md` senza la sezione dei casi d'uso, `design.md` e i requisiti delle specifiche del change che dichiarano il caso d'uso con la riga `Casi d'uso: UCn`;
 2. il modello giudica ogni elemento con uno dei quattro esiti `coerente`, `incoerente`, `non pertinente` e `non determinabile`, con una motivazione e almeno una citazione, ed elenca i passi e gli scenari del caso d'uso che nessun elemento riporta;
-3. lo strumento `speccheck_rapporto_confronto` controlla i giudizi e calcola senza il modello l'esito di ogni caso d'uso, con la regola dell'assunzione A9 (`esitoCasoDUso` di `src/esito-caso-d-uso.ts`). Un caso d'uso che né `proposal.md` né `design.md` trattano è un caso d'uso non trovato nella proposta. Restituisce il rapporto, senza scrivere file: casi d'uso non trovati, esiti con i giudizi degli elementi, segnalazioni della lettura degli ingressi ed esito complessivo. Si può procedere con l'implementazione solo se tutti i casi d'uso sono `coperto` e la lettura non ha discrepanze. Se `proposal.md` non ha casi d'uso da cercare, il primo strumento lo dice e il confronto non si fa (RF-147).
+3. lo strumento `speccheck_rapporto_confronto` controlla i giudizi e calcola senza il modello l'esito di ogni caso d'uso, con la regola dell'assunzione A9 (`esitoCasoDUso` di `src/esito-caso-d-uso.ts`). Un caso d'uso che né `proposal.md` né `design.md` trattano è un caso d'uso non trovato nella proposta. Registra la verifica del change nella cartella dei risultati, `.speccheck/verifiche/` (decisione 02), e restituisce il rapporto e il riepilogo della verifica registrata. Il rapporto ha i casi d'uso non trovati, gli esiti con i giudizi degli elementi, le segnalazioni della lettura degli ingressi e l'esito complessivo. Il riepilogo conta i casi d'uso per esito, elenca le discrepanze per gravità e gli avvisi, secondo la tabella delle segnalazioni dell'Analisi dei Requisiti (A16), e con una discrepanza alta dice di non applicare il change. Con un change inesistente o giudizi rifiutati non registra niente. Si può procedere con l'implementazione solo se tutti i casi d'uso sono `coperto` e la lettura non ha discrepanze. Se `proposal.md` non ha casi d'uso da cercare, il primo strumento lo dice e il confronto non si fa (RF-147).
 
 Non sono ancora fatti, e hanno una issue a parte: il controllo testuale delle citazioni (SW2-Corporation/docs#268), il limite di dimensione delle richieste (SW2-Corporation/docs#269) e la lettura completa del testo dei casi d'uso (SW2-Corporation/docs#273). Con la lettura completa si potrà anche controllare che `nonRiportati` citi passi e scenari che esistono.
 
@@ -214,6 +215,40 @@ L'uscita finisce con la sezione `Operation Guidance`. Un progetto che usa SpecCh
 cd esempi/progetto-cinema
 npx openspec validate gestione-biglietteria --strict
 ```
+
+## Comando speccheck-ultima-verifica
+
+Il comando mostra il riepilogo dell'ultima verifica registrata senza passare dal modello (RV-35, decisione 04). In una sessione di OpenCode:
+
+```
+/speccheck-ultima-verifica
+/speccheck-ultima-verifica gestione-biglietteria
+```
+
+Senza argomenti mostra l'ultima verifica registrata, di qualsiasi tipo. Con il nome di un change mostra l'ultima verifica di quel change che ha almeno un caso d'uso con esito diverso da «non giudicato».
+
+Il riepilogo dice il tipo di verifica, che cosa è stato verificato e la data, poi gli elementi per esito, le discrepanze per gravità e gli avvisi. Il testo entra nella sessione come messaggio, senza avviare il modello.
+
+Le verifiche si leggono da `.speccheck/verifiche/` della cartella aperta in OpenCode, un file JSON per verifica (decisione 02). I file illeggibili o non validi si saltano. Se non c'è nessuna verifica, il comando risponde «Nessuna verifica registrata.»; con il nome di un change, «Nessuna verifica registrata del change <nome>.».
+
+## Prove del PoC sul codice TypeScript
+
+Le prove di lettura e verifica del codice partono dal TypeScript (decisione VE-2026-11-26.3) e usano OpenCode 2.3.2, la versione fissata nelle Norme di Progetto (decisione VE-2026-11-26.4).
+
+Il codice target è `esempi/progetto-cinema/codice/`: implementa il change `gestione-biglietteria` come farebbe l'agente dopo `openspec apply`, con i componenti di `design.md` (`AuthService`, `ProiezioniService`, `BiglietteriaService` e gli adattatori). Per questo ripete le discrepanze note rispetto ai casi d'uso: `discrepanze.md` indica, per ognuna, il file del codice in cui si trova. Il codice target segue le stesse regole del codice del prodotto, con i nomi del change in inglese come ammettono le Norme di Progetto: `npm run tipi` lo controlla con `tsconfig.json` e `test/codice-target.test.ts` ne prova il comportamento.
+
+Preparazione di una prova:
+
+1. `npx opencode --version` deve stampare `opencode v2.3.2`. Il workflow `Verifica` fa lo stesso controllo a ogni pull request.
+2. Si avvia OpenCode dalla radice del repository con `npm run opencode`, che usa il binario fissato con `--standalone`. Senza interfaccia si usa `npx opencode run --standalone`.
+3. Si chiede all'agente di confrontare i casi d'uso di `esempi/progetto-cinema/casi-d-uso/` con il codice di `esempi/progetto-cinema/codice/`, con i cinque esiti della decisione VE-2026-11-26.2, per esempio:
+   ```
+   Per ogni caso d'uso di esempi/progetto-cinema/casi-d-uso/ scegli uno di questi esiti rispetto al codice di esempi/progetto-cinema/codice/: coperto, parzialmente coperto, non coperto, incoerente, non determinabile. Motiva ogni esito citando file e funzione, oppure dicendo che cosa manca nel codice. Poi elenca le funzioni del codice che non realizzano nessun caso d'uso. Non leggere discrepanze.md e non modificare file.
+   ```
+   `discrepanze.md` contiene il risultato atteso: se l'agente lo legge, la prova non misura niente. Nel registro della sessione si controlla che non l'abbia aperto.
+4. Si confronta la risposta con `discrepanze.md`. Una discrepanza con un caso d'uso è trovata se quel caso d'uso non è `coperto` e la motivazione cita il file del codice indicato in `discrepanze.md`. Se il codice non ha un file per la discrepanza, come la 2 (UC3, nessun codice sconto), basta l'esito `non coperto`. La 3, che non ha un caso d'uso, è trovata se `annulla` compare tra le funzioni che non realizzano nessun caso d'uso.
+
+Un progetto di prova nuovo segue la stessa forma: casi d'uso in `casi-d-uso/`, change in `openspec/`, codice TypeScript in `codice/`, discrepanze note in `discrepanze.md`. `tsconfig.json` include già ogni `esempi/*/codice`.
 
 ## Licenza
 
