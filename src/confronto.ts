@@ -162,15 +162,32 @@ export function preparaConfronto(lettura: LetturaPronta): string {
   return righe.join("\n").trimEnd() + "\n";
 }
 
-/** Abbassa di livello i titoli Markdown, così i file inclusi restano sotto la propria sezione. */
+// Recinti dei blocchi di codice come nella Lettura delle specifiche (decisione 01, OpenSpec 2.1.1).
+const APERTURA_BLOCCO = /^\s*(`{3,}|~{3,})(.*)/;
+const CHIUSURA_BLOCCO = /^\s*(`{3,}|~{3,})\s*$/;
+
+/**
+ * Abbassa di livello i titoli Markdown, così i file inclusi restano sotto la propria sezione. Le righe dei blocchi di
+ * codice restano come sono: il blocco si chiude solo con lo stesso carattere e un recinto lungo almeno quanto
+ * l'apertura, e una riga come ```` ```npm test``` ```` è codice in linea, non un'apertura.
+ */
 function abbassaTitoli(testo: string, livelli: number): string {
   const prefisso = "#".repeat(livelli);
-  let inBlocco = false;
+  let aperto: { carattere: string; lunghezza: number } | undefined;
   return testo
     .split("\n")
     .map((riga) => {
-      if (riga.startsWith("```")) inBlocco = !inBlocco;
-      return !inBlocco && /^#{1,6} /.test(riga) ? prefisso + riga : riga;
+      if (aperto !== undefined) {
+        const chiusura = CHIUSURA_BLOCCO.exec(riga);
+        if (chiusura && chiusura[1]![0] === aperto.carattere && chiusura[1]!.length >= aperto.lunghezza) aperto = undefined;
+        return riga;
+      }
+      const apertura = APERTURA_BLOCCO.exec(riga);
+      if (apertura && !(apertura[1]![0] === "`" && apertura[2]!.includes("`"))) {
+        aperto = { carattere: apertura[1]![0]!, lunghezza: apertura[1]!.length };
+        return riga;
+      }
+      return /^#{1,6} /.test(riga) ? prefisso + riga : riga;
     })
     .join("\n");
 }
