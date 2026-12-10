@@ -1,5 +1,6 @@
-// Casi limite della lettura delle specifiche di OpenSpec (decisione 01): scenari senza il prefisso «Scenario:», fine
-// riga CRLF, tipo con le maiuscole, titoli «Requirement:» fuori dal livello 3.
+// Casi limite della lettura delle specifiche di OpenSpec (decisione 01): scenari senza il prefisso «Scenario:», con il
+// prefisso in altre maiuscole o con la chiusura «#», fine riga CRLF, tipo con le maiuscole, titoli «Requirement:» fuori
+// dal livello 3.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -57,6 +58,53 @@ test("RF-26 gli scenari senza «Scenario:» coincidono con quelli di openspec sh
   assert.deepEqual(
     leggiSpecifica(SENZA_PREFISSO, CONTESTO).requisiti.map((r) => r.scenari),
     scenariDiOpenSpec(SENZA_PREFISSO),
+  );
+});
+
+const PREFISSI_E_CHIUSURE = [
+  "## Requirements",
+  "",
+  "### Requirement: REQ-1 Prestito di un libro",
+  "SHALL: Il sistema registra il prestito di un libro disponibile.",
+  "",
+  "#### scenario: Prefisso minuscolo",
+  "- **WHEN** il bibliotecario registra il prestito",
+  "- **THEN** il libro risulta in prestito",
+  "",
+  "#### SCENARIO:   Prefisso maiuscolo",
+  "- **WHEN** il libro è già in prestito",
+  "- **THEN** il sistema rifiuta il prestito",
+  "",
+  "#### Titolo chiuso ##",
+  "- **WHEN** il libro non esiste",
+  "- **THEN** il sistema rifiuta il prestito",
+  "",
+  "#### Scenario: Prefisso e chiusura #",
+  "- **WHEN** il bibliotecario annulla",
+  "- **THEN** il prestito non è registrato",
+  "",
+  "#### C#",
+  "- **WHEN** il cancelletto segue una lettera",
+  "- **THEN** resta nel nome",
+  "",
+].join("\n");
+
+test("RF-26 il nome di uno scenario non ha il prefisso «Scenario:» con qualunque maiuscola né la chiusura «#»", () => {
+  const letto = leggiSpecifica(PREFISSI_E_CHIUSURE, CONTESTO);
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.requisiti[0]?.scenari, [
+    "Prefisso minuscolo",
+    "Prefisso maiuscolo",
+    "Titolo chiuso",
+    "Prefisso e chiusura",
+    "C#",
+  ]);
+});
+
+test("RF-26 prefissi e chiusure degli scenari danno gli stessi nomi di openspec show --json della CLI di OpenSpec 2.1.1", () => {
+  assert.deepEqual(
+    leggiSpecifica(PREFISSI_E_CHIUSURE, CONTESTO).requisiti.map((r) => r.scenari),
+    scenariDiOpenSpec(PREFISSI_E_CHIUSURE),
   );
 });
 
