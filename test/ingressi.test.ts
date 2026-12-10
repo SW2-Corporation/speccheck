@@ -219,7 +219,7 @@ test(
       chmodSync(path.join(radice, "openspec/specs/prestiti/spec.md"), 0o000);
       const ingressi = await letti(radice);
       assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/specs/prestiti/spec.md"]);
-      assert.match(ingressi.errori[0]!.motivo, /non si legge/);
+      assert.equal(ingressi.errori[0]!.motivo, "il file non si legge: permesso negato (EACCES)");
       assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-2"]);
     });
   },
@@ -253,7 +253,7 @@ test(
       chmodSync(path.join(radice, "openspec/changes/restituzione/proposal.md"), 0o000);
       const ingressi = await letti(radice);
       assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/changes/restituzione/proposal.md"]);
-      assert.match(ingressi.errori[0]!.motivo, /non si legge/);
+      assert.equal(ingressi.errori[0]!.motivo, "il file non si legge: permesso negato (EACCES)");
       assert.deepEqual(ingressi.change, []);
       assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
     });
@@ -268,7 +268,7 @@ test(
       chmodSync(path.join(radice, "openspec/changes/restituzione/design.md"), 0o000);
       const ingressi = await letti(radice);
       assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/changes/restituzione/design.md"]);
-      assert.match(ingressi.errori[0]!.motivo, /non si legge/);
+      assert.equal(ingressi.errori[0]!.motivo, "il file non si legge: permesso negato (EACCES)");
       assert.deepEqual(ingressi.change, []);
       assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
     });
