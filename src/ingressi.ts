@@ -4,7 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { leggiCasiDUso as leggiTestiEDiagrammi, type CasoDUso } from "./casi-d-uso.ts";
+import { analizzaCasoDUso, leggiCasiDUsoUniti, ordinaCasiDUso, type CasoDUso } from "./casi-d-uso.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -37,6 +37,24 @@ export interface CasiDUsoLetti {
 
 /** Lettore dei casi d'uso: riceve i file `.md` dei casi d'uso, in ordine di percorso, e non legge il disco. */
 export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti | Promise<CasiDUsoLetti>;
+
+/**
+ * Lettura dei casi d'uso della decisione 04 (diagrammi e testo, uniti per identificativo), nella forma che serve alle
+ * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo. Il testo intero
+ * dei casi d'uso, per le richieste di giudizio della skill di confronto, resta quello di `analizzaCasoDUso`.
+ */
+export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
+  const { casiDUso, testi, errori } = await leggiCasiDUsoUniti(documenti);
+  const testiDaGiudicare = documenti
+    .map(({ testo, file }) => analizzaCasoDUso(testo, file))
+    .filter((caso): caso is CasoDUso => caso !== undefined);
+  return {
+    casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) => occorrenze.map(({ file, riga }) => ({ id, file, riga }))),
+    sezioniDiTesto: testi.map(({ id, file, riga }) => ({ id, file, riga })),
+    errori,
+    testi: ordinaCasiDUso(testiDaGiudicare),
+  };
+}
 
 /** Risultato della lettura, con le parti della tabella della decisione 04. */
 export interface IngressiLettiCompleti {
@@ -104,10 +122,10 @@ function confronta(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Legge gli ingressi del progetto con radice `radice`. Il lettore dei casi d'uso predefinito è quello di casi-d-uso.ts. */
+/** Legge gli ingressi del progetto con radice `radice`; i casi d'uso con `lettoreCasiDUso`, se non se ne passa un altro. */
 export async function leggiIngressi(
   radice: string,
-  leggiCasiDUso: LettoreCasiDUso = leggiTestiEDiagrammi,
+  leggiCasiDUso: LettoreCasiDUso = lettoreCasiDUso,
 ): Promise<EsitoLettura> {
   const esito = await leggiConfigurazione(radice);
   if (esito.stato !== "letta") return esito;
