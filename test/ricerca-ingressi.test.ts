@@ -250,3 +250,31 @@ test("RQ-1 due cartelle di OpenSpec con un change dello stesso nome danno due ch
     assert.deepEqual(trovati.mancanti, [{ tipo: "openspec", file: "a/openspec/changes/nuovo/design.md" }]);
   });
 });
+
+test("RF-17 come OpenSpec 2.1.1, change e capacità in cartelle che cominciano con «.» non si leggono", async () => {
+  const file = [
+    "casi-d-uso/UC1.md",
+    "src/a.ts",
+    "openspec/specs/prestiti/spec.md",
+    "openspec/specs/.bozza/spec.md",
+    "openspec/changes/nuovo/proposal.md",
+    "openspec/changes/nuovo/design.md",
+    "openspec/changes/nuovo/specs/prestiti/spec.md",
+    "openspec/changes/nuovo/specs/.prova/spec.md",
+    "openspec/changes/.nascosto/proposal.md",
+    "openspec/changes/.nascosto/specs/prestiti/spec.md",
+  ];
+  await conProgetto(file, async (radice) => {
+    const trovati = await cercaIngressi(radice, CONFIGURAZIONE);
+    assert.deepEqual(trovati.specifiche, ["openspec/specs/prestiti/spec.md"]);
+    assert.deepEqual(trovati.change, [
+      {
+        nome: "nuovo",
+        proposal: "openspec/changes/nuovo/proposal.md",
+        design: "openspec/changes/nuovo/design.md",
+        specifiche: ["openspec/changes/nuovo/specs/prestiti/spec.md"],
+      },
+    ]);
+    assert.deepEqual(trovati.mancanti, []);
+  });
+});

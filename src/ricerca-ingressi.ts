@@ -33,7 +33,8 @@ const FILE_DI_UN_CHANGE = /^changes\/([^/]+)\/(proposal\.md|design\.md|specs\/[^
 
 /**
  * Cerca i file da leggere: i `.md` dei casi d'uso; in OpenSpec `specs/<capacità>/spec.md` e, per ogni change tranne
- * `archive/`, `proposal.md`, `design.md` e `specs/<capacità>/spec.md`; i `.ts` del codice. Gli esclusi non si leggono.
+ * `archive/`, `proposal.md`, `design.md` e `specs/<capacità>/spec.md`, saltando le cartelle che cominciano con «.»;
+ * i `.ts` del codice. Gli esclusi non si leggono.
  */
 export async function cercaIngressi(radice: string, configurazione: Configurazione): Promise<FileDegliIngressi> {
   const casiDUso = (await fileDiIngresso(radice, configurazione.casiDUso)).filter((f) => f.endsWith(".md"));
@@ -43,6 +44,8 @@ export async function cercaIngressi(radice: string, configurazione: Configurazio
   for (const base of configurazione.openspec.percorsi) {
     for (const file of await fileDiIngresso(radice, { percorsi: [base], escludi: configurazione.openspec.escludi })) {
       const relativo = base === "." ? file : path.posix.relative(base, file);
+      // Come OpenSpec 2.1.1 (decisione 01): le cartelle che cominciano con «.» non contengono specifiche né change.
+      if (relativo.split("/").some((parte) => parte.startsWith("."))) continue;
       if (SPECIFICA.test(relativo)) specifiche.push(file);
       const parti = FILE_DI_UN_CHANGE.exec(relativo);
       if (!parti || parti[1] === "archive") continue;
