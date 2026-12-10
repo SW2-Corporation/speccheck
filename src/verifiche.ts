@@ -64,11 +64,14 @@ export interface VerificaRegistrata extends Verifica {
 
 /**
  * Registra la verifica e restituisce il percorso del file scritto. Non sovrascrive verifiche già registrate.
- * Una verifica non valida (data, tipo, esiti o gravità non ammessi) non si registra.
+ * Una verifica non valida (data, tipo, esiti o gravità non ammessi) non si registra: l'errore ne elenca i motivi.
  */
 export async function registraVerifica(progetto: string, verifica: Verifica): Promise<string> {
   const registrata: VerificaRegistrata = { formato: FORMATO, ...verifica };
-  if (!eVerificaRegistrata(registrata)) throw new Error(`verifica non valida, non registrata: ${verifica.tipo} ${verifica.ambito}`);
+  const problemi = problemiDellaVerifica(registrata);
+  if (problemi.length > 0) {
+    throw new Error(`verifica non valida, non registrata: ${verifica.tipo} ${verifica.ambito} (${problemi.join("; ")})`);
+  }
   const cartella = join(progetto, CARTELLA_VERIFICHE);
   await mkdir(cartella, { recursive: true });
   const base = verifica.data.replaceAll(":", "-");
@@ -126,24 +129,57 @@ function esitiAmmessi(tipo: TipoVerifica): readonly string[] {
 }
 
 function eVerificaRegistrata(x: unknown): x is VerificaRegistrata {
-  if (typeof x !== "object" || x === null) return false;
+  return problemiDellaVerifica(x).length === 0;
+}
+
+/** Motivi per cui una voce non è una verifica registrata valida; nessuno se è valida. */
+function problemiDellaVerifica(x: unknown): string[] {
+  if (typeof x !== "object" || x === null) return ["non è un oggetto"];
   const v = x as Record<string, unknown>;
-  if (v.formato !== FORMATO || !(TIPI_VERIFICA as readonly unknown[]).includes(v.tipo)) return false;
-  const ammessi = esitiAmmessi(v.tipo as TipoVerifica);
-  return (
-    typeof v.data === "string" &&
-    DATA_UTC.test(v.data) &&
-    !Number.isNaN(Date.parse(v.data)) &&
-    typeof v.ambito === "string" &&
-    Array.isArray(v.esiti) &&
-    v.esiti.every((e: Record<string, unknown> | null) =>
-      typeof e?.id === "string" && ammessi.includes(e.esito as string) && typeof e.motivazione === "string") &&
-    Array.isArray(v.discrepanze) &&
-    v.discrepanze.every((d: Record<string, unknown> | null) =>
-      typeof d?.tipo === "string" && (GRAVITA as readonly unknown[]).includes(d.gravita) && typeof d.descrizione === "string") &&
-    Array.isArray(v.avvisi) &&
-    v.avvisi.every((a) => typeof a === "string")
+  const problemi: string[] = [];
+  if (v.formato !== FORMATO) problemi.push(`formato ${String(v.formato)} diverso da ${FORMATO}`);
+  const tipoAmmesso = (TIPI_VERIFICA as readonly unknown[]).includes(v.tipo);
+  if (!tipoAmmesso) problemi.push(`tipo «${String(v.tipo)}» non ammesso`);
+  if (typeof v.data !== "string" || !DATA_UTC.test(v.data) || Number.isNaN(Date.parse(v.data))) {
+    problemi.push(`data «${String(v.data)}» non in formato ISO 8601 UTC`);
+  }
+  if (typeof v.ambito !== "string") problemi.push("ambito non testuale");
+  // con un tipo non ammesso non si sa quali esiti valgono: si controlla solo la forma degli elementi
+  const ammessi = tipoAmmesso ? esitiAmmessi(v.tipo as TipoVerifica) : undefined;
+  problemi.push(
+    ...problemiDelleVoci(v.esiti, "esiti", (e) => [
+      typeof e.id !== "string" && "id non testuale",
+      ammessi !== undefined && !ammessi.includes(e.esito as string) && `esito «${String(e.esito)}» non ammesso`,
+      typeof e.motivazione !== "string" && "motivazione non testuale",
+    ]),
+    ...problemiDelleVoci(v.discrepanze, "discrepanze", (d) => [
+      typeof d.tipo !== "string" && "tipo non testuale",
+      !(GRAVITA as readonly unknown[]).includes(d.gravita) && `gravità «${String(d.gravita)}» non ammessa`,
+      typeof d.descrizione !== "string" && "descrizione non testuale",
+    ]),
   );
+  if (!Array.isArray(v.avvisi)) problemi.push("avvisi non in un elenco");
+  else {
+    for (const [i, avviso] of v.avvisi.entries()) {
+      if (typeof avviso !== "string") problemi.push(`avvisi, voce ${i + 1}: non testuale`);
+    }
+  }
+  return problemi;
+}
+
+/** Motivi per cui un elenco di voci-oggetto (esiti o discrepanze) non è valido, con la posizione della voce. */
+function problemiDelleVoci(
+  elenco: unknown,
+  nome: string,
+  controlli: (voce: Record<string, unknown>) => (string | false)[],
+): string[] {
+  if (!Array.isArray(elenco)) return [`${nome} non in un elenco`];
+  return elenco.flatMap((voce: unknown, i) => {
+    if (typeof voce !== "object" || voce === null) return [`${nome}, voce ${i + 1}: non è un oggetto`];
+    return controlli(voce as Record<string, unknown>)
+      .filter((p): p is string => p !== false)
+      .map((p) => `${nome}, voce ${i + 1}: ${p}`);
+  });
 }
 
 /**

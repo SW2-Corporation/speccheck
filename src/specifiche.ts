@@ -47,8 +47,7 @@ export interface Contesto {
 const TIPI: readonly TipoRequisito[] = ["funzionale", "qualità", "prestazionale", "vincolo"];
 
 const TITOLO = /^(#{1,6})\s+(.*?)\s*$/;
-const REQUISITO = /^Requirement:\s*(.*)$/;
-const SCENARIO = /^Scenario:\s*(.*)$/;
+const REQUISITO = /^Requirement:\s*(.*)$/i;
 const ID_REQUISITO = /^([A-Z]+-\d+)(?:\s+(.*))?$/;
 const ID_CASO = /^[A-Z]+\d+(?:\.\d+)*$/;
 const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
@@ -98,6 +97,19 @@ function titoli(righe: readonly string[], codice = righeDiCodice(righe)): Titolo
   return trovati;
 }
 
+/**
+ * Titolo senza la chiusura `#` preceduta da uno spazio o da una tabulazione, come in OpenSpec 2.1.1 (decisione 01):
+ * `### Requirement: REQ-1 Prestito ##` è il requisito «REQ-1 Prestito», mentre `C#` tiene il suo `#`.
+ */
+function senzaChiusura(titolo: string): string {
+  return titolo.replace(/[ \t]+#+[ \t]*$/, "").trim();
+}
+
+/** Nome di uno scenario come in OpenSpec 2.1.1: titolo senza chiusura e senza il prefisso `Scenario:`, con qualunque maiuscola. */
+function nomeScenario(titolo: string): string {
+  return senzaChiusura(titolo).replace(/^Scenario:\s*/i, "").trim();
+}
+
 /** Legge i requisiti di un file `spec.md`, principale o delta. */
 export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLette {
   const righe = testo.replace(/\r\n/g, "\n").split("\n");
@@ -109,12 +121,12 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
 
   let sezione = "";
   tutti.forEach((titolo, posizione) => {
-    if (titolo.livello === 2) sezione = titolo.testo;
-    const intestazione = titolo.livello === 3 ? REQUISITO.exec(titolo.testo) : null;
+    if (titolo.livello === 2) sezione = senzaChiusura(titolo.testo);
+    const intestazione = titolo.livello === 3 ? REQUISITO.exec(senzaChiusura(titolo.testo)) : null;
     if (!intestazione) return;
     if (contesto.change !== undefined) {
       const operazione = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase();
-      // shortcut: REMOVED e RENAMED non portano requisiti da leggere; servono quando si calcolano i requisiti in vigore
+      // limite noto: REMOVED e RENAMED non portano requisiti da leggere; servono quando si calcolano i requisiti in vigore
       if (operazione === "REMOVED" || operazione === "RENAMED") return;
       if (operazione === undefined) {
         errore(titolo.indice, "requisito fuori dalle sezioni ADDED, MODIFIED, REMOVED o RENAMED");
@@ -170,7 +182,7 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
       id: identificato[1]!,
       nome: (identificato[2] ?? "").trim(),
       testo: descrizione.join("\n"),
-      scenari: scenari.map((t) => SCENARIO.exec(t.testo)?.[1]?.trim() ?? t.testo),
+      scenari: scenari.map((t) => nomeScenario(t.testo)),
       tipo,
       casiUso,
       capacita: contesto.capacita,

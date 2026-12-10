@@ -31,6 +31,7 @@ async function comandoDiProva(cartella: string) {
       },
     },
     session: { synthetic: async (messaggio: Sintetico) => void sintetici.push(messaggio) },
+    permission: { hook: async () => {} },
   };
   await plugin.setup(contesto as unknown as Plugin.Context);
   const comando = comandi.find((c) => c.name === "speccheck-ultima-verifica");
