@@ -1,10 +1,12 @@
 // Plugin di SpecCheck per OpenCode 2.
 // Registra gli strumenti usati dalla skill speccheck-confronto, lo strumento speccheck_stato, che conferma
-// il caricamento, e il comando /speccheck-ultima-verifica (RV-35). È l'unico file che usa l'interfaccia dei plugin di OpenCode.
+// il caricamento, il comando /speccheck-ultima-verifica (RV-35) e il gancio che blocca le scritture del codice (RV-36).
+// È l'unico file che usa l'interfaccia dei plugin di OpenCode.
 
 import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";
 import { relative } from "node:path";
+import { controllaScrittura } from "./blocco-scritture.ts";
 import { leggiPerConfronto, preparaConfronto } from "./confronto.ts";
 import { ESITI_ELEMENTO } from "./esito-caso-d-uso.ts";
 import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "./richieste.ts";
@@ -127,6 +129,13 @@ export default Plugin.define({
           await ctx.session.synthetic({ sessionID, text: testo, resume: false });
         },
       });
+    });
+    // decisione 04: il gancio dei permessi rifiuta con il motivo le scritture del codice finché un change è bloccato
+    await ctx.permission.hook("evaluate", async (valutazione) => {
+      const rifiuto = await controllaScrittura(ctx.location.directory, { azione: valutazione.action, risorse: valutazione.resources });
+      if (rifiuto === undefined) return;
+      valutazione.effect = rifiuto.effect;
+      valutazione.message = rifiuto.message;
     });
   },
 });
