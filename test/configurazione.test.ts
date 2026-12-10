@@ -195,5 +195,27 @@ test("RF-17 una configurazione che non si legge per altri motivi è un errore, n
   const esito = await leggiConfigurazione("/progetto", async () => {
     throw Object.assign(new Error("è una cartella"), { code: "EISDIR" });
   });
-  assert.deepEqual(esito, { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non si legge: è una cartella`] });
+  assert.deepEqual(esito, {
+    stato: "non valida",
+    errori: [`${FILE_CONFIGURAZIONE} non si legge: è una cartella (EISDIR)`],
+  });
+});
+
+test("RF-17 il motivo di una configurazione che non si legge è in italiano, con il codice e senza il percorso", async () => {
+  const motivo = async (errore: Error): Promise<string | undefined> => {
+    const esito = await leggiConfigurazione("/progetto", async () => {
+      throw errore;
+    });
+    return esito.stato === "non valida" ? esito.errori[0] : undefined;
+  };
+  const diNode = (codice: string, messaggio: string) => Object.assign(new Error(messaggio), { code: codice });
+  const permesso = await motivo(diNode("EACCES", "EACCES: permission denied, open '/home/utente/progetto/speccheck.json'"));
+  assert.equal(permesso, `${FILE_CONFIGURAZIONE} non si legge: permesso negato (EACCES)`);
+  assert.equal(
+    await motivo(diNode("EBUSY", "EBUSY: resource busy or locked, open 'D:/progetto/speccheck.json'")),
+    `${FILE_CONFIGURAZIONE} non si legge: il file è in uso (EBUSY)`,
+  );
+  // un codice non previsto si riporta da solo; un errore senza codice con il suo messaggio
+  assert.equal(await motivo(diNode("EIO", "EIO: i/o error, read")), `${FILE_CONFIGURAZIONE} non si legge: EIO`);
+  assert.equal(await motivo(new Error("lettura interrotta")), `${FILE_CONFIGURAZIONE} non si legge: lettura interrotta`);
 });
