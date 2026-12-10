@@ -90,3 +90,25 @@ test("RV-36 con speccheck.json non valido non si blocca niente", async () => {
     await rm(radice, { recursive: true, force: true });
   }
 });
+
+// Con il codice uguale a tutto il progetto `appartiene` accetta ogni percorso: restano solo i controlli della radice.
+const TUTTO = { percorsi: ["."], escludi: [] };
+
+test("RV-36 con il codice uguale a tutto il progetto i percorsi relativi che escono dalla radice non sono bloccati", () => {
+  for (const risorsa of ["..", "../altro/src/lista.ts", "src/../../altro/lista.ts"]) {
+    assert.equal(rispostaScrittura(scrittura(risorsa), BLOCCATI, TUTTO, RADICE), undefined, risorsa);
+  }
+  assert.match(rispostaScrittura(scrittura("lista.ts"), BLOCCATI, TUTTO, RADICE)?.message ?? "", /la scrittura di lista\.ts: /);
+});
+
+test("RV-36 con il codice uguale a tutto il progetto vale solo un percorso assoluto dentro la radice", () => {
+  const fuori = join(tmpdir(), "altro-progetto", "lista.ts");
+  assert.equal(rispostaScrittura(scrittura(fuori), BLOCCATI, TUTTO, RADICE), undefined);
+  const dentro = join(RADICE, "src", "lista.ts");
+  assert.match(rispostaScrittura(scrittura(dentro), BLOCCATI, TUTTO, RADICE)?.message ?? "", /la scrittura di src\/lista\.ts: /);
+});
+
+test("RV-36 su Windows un percorso su un'altra unità non è bloccato", { skip: process.platform !== "win32" }, () => {
+  const unita = RADICE.slice(0, 1).toUpperCase() === "Z" ? "Y" : "Z";
+  assert.equal(rispostaScrittura(scrittura(join(`${unita}:/`, "altro", "lista.ts")), BLOCCATI, TUTTO, RADICE), undefined);
+});
