@@ -20,6 +20,7 @@ const VERIFICA: Verifica = {
 const NON_VALIDE: Record<string, Verifica> = {
   "esito nullo": { ...VERIFICA, esiti: [null as never] },
   "discrepanza nulla": { ...VERIFICA, discrepanze: [null as never] },
+  "tipo della discrepanza non testuale": { ...VERIFICA, discrepanze: [{ ...VERIFICA.discrepanze[0]!, tipo: 4 as never }] },
   "avviso non testuale": { ...VERIFICA, avvisi: [1 as never] },
   "ambito non testuale": { ...VERIFICA, ambito: 3 as never },
   "data non testuale": { ...VERIFICA, data: 20261201 as never },

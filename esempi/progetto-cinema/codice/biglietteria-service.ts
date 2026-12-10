@@ -1,6 +1,4 @@
 // BiglietteriaService di design.md: acquisto e annullamento dei biglietti.
-// Il codice segue il change gestione-biglietteria, non i casi d'uso: ne riproduce le discrepanze note
-// (codice inviato via SMS, nessun codice sconto, annullamento senza caso d'uso). Vedi ../discrepanze.md.
 
 import { randomUUID } from "node:crypto";
 import type { PaymentGatewayAdapter, SmsNotificationAdapter } from "./adattatori.ts";
