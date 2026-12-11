@@ -22,7 +22,7 @@ Criteri:
 1. dati di RF-26, con file e riga;
 2. errori con file e riga, senza fermare la lettura;
 3. stesso risultato sugli stessi file;
-4. testo e scenari uguali a quelli di OpenSpec 2.1.1;
+4. titoli dei requisiti, testo e scenari come in OpenSpec 2.1.1;
 5. nessuna dipendenza nuova;
 6. tempo di lettura.
 
@@ -30,14 +30,17 @@ Criteri:
 
 SpecCheck costruisce un lettore proprio in TypeScript, senza dipendenze. Segue il formato di OpenSpec 2.1.1, con TypeScript 7.0.2 e Node.js 26.
 
-- **Requisito:** titolo `### Requirement:` con il nome che comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero (`REQ-12`). Senza identificativo c'è un errore di lettura.
+- **Requisito:** il nome comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero (`REQ-12`). Senza identificativo c'è un errore di lettura. Il titolo è come in OpenSpec 2.1.1:
+  - nelle specifiche principali, ogni titolo `###` della sezione `## Requirements`, con o senza `Requirement:`;
+  - nelle sezioni ADDED e MODIFIED delle specifiche delta, solo `### Requirement:`. Un altro titolo `###` dà un errore di lettura, perché OpenSpec lo ignora.
 - **Testo e scenari:** come in OpenSpec 2.1.1.
   - Il testo sono le righe prima del primo titolo, senza righe vuote, blocchi di codice e righe `**…**:`.
   - Gli scenari sono i titoli `####` con un contenuto.
 - **Dichiarazioni:** le righe `Casi d'uso:` e `Tipo:` si tolgono dal testo e se ne leggono i valori, solo in italiano.
   - I tipi sono `funzionale`, `qualità`, `prestazionale` e `vincolo`. Senza `Tipo:` vale `funzionale`.
   - Una dichiarazione non valida esclude il requisito, con un errore di lettura.
-- **Specifiche delta:** si leggono ADDED e MODIFIED, con il nome del change. REMOVED, RENAMED e `changes/archive/` no.
+- **Change:** le cartelle di `changes/`, tranne `archive/` e quelle che cominciano con «.». Come in OpenSpec 2.1.1, dove `validate --all` e `status` non le considerano change attivi.
+- **Specifiche delta:** si leggono ADDED e MODIFIED, con il nome del change. REMOVED e RENAMED no.
 - **`proposal.md` e `design.md`:** si leggono interi.
   - La sezione dei casi d'uso è `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo.
   - Se la sezione manca, c'è l'avviso «change senza casi d'uso».
@@ -60,7 +63,7 @@ La CLI è scartata per i criteri 1, 2 e 5. La libreria è scartata per il criter
 
 - Il lettore è una funzione pura: i file glieli passa la lettura degli ingressi (decisione 04).
 - Rischio: OpenSpec può cambiare formato.
-  - Un test confronta testo e scenari con `openspec show --json`, usando la CLI già tra le dipendenze di sviluppo. Prima del confronto toglie dal testo le righe delle dichiarazioni.
+  - Un test confronta nomi dei requisiti, testo e scenari con `openspec show --json`, usando la CLI già tra le dipendenze di sviluppo. Prima del confronto toglie dal testo le righe delle dichiarazioni.
   - Una nuova versione principale di OpenSpec richiede una decisione nuova.
 - Limite: un requisito escluso può far sembrare meno coperto il suo caso d'uso. L'errore di lettura compare tra gli avvisi.
 - I progetti di `esempi/` devono avere la sezione `## Casi d'uso` in `proposal.md`.
@@ -99,6 +102,22 @@ La CLI è scartata per i criteri 1, 2 e 5. La libreria è scartata per il criter
   - il testo tiene le righe `SHALL:`, `Casi d'uso:` e `Tipo:`, ma non le righe `**…**:`;
   - con un change `restituzione` il cui `proposal.md` non ha `## Why`, il comando `npx openspec show restituzione --type change --json --deltas-only` esce con 1;
   - ogni comando dura circa 0,17 s, o 0,38 s con `npx`.
+- Prova del 2026-12-11, nella stessa cartella e con le stesse versioni:
+  - in `spec.md` si aggiunge un secondo requisito, con il titolo `### REQ-2 Restituzione di un libro`, un testo e uno scenario;
+  - il change `restituzione` ora ha un `proposal.md` con `## Why` e `## What Changes`, e `specs/prestiti/spec.md` con `## ADDED Requirements` e un requisito `### REQ-3 Sollecito`;
+  - lo stesso change si copia in `changes/.bozza/`.
+  ```sh
+  npx openspec show prestiti --type spec --json
+  npx openspec validate prestiti --type spec --strict
+  npx openspec validate restituzione --type change --strict
+  npx openspec list
+  npx openspec validate --all
+  npx openspec status
+  ```
+  Risultati:
+  - `show` dà due requisiti, «REQ-1 Prestito di un libro» e «REQ-2 Restituzione di un libro», e `validate` accetta la specifica;
+  - per il change, `validate` dice che `### REQ-3 Sollecito` «is not a "### Requirement:" header and is ignored by validation», e fallisce perché non trova requisiti;
+  - `list` mostra anche `.bozza`. `validate --all` lo salta, e `status` elenca come change disponibile solo `restituzione`.
 - OpenSpec 2.1.1: `dist/core/parsers/requirement-text.js`, funzione `extractRequirementBody`.
 - Analisi dei Requisiti v0.1.0: RF-26, RF-30, RF-129, RF-132, RQ-1, RV-12, RV-15, RV-33, A5, A8.
 - Verbali esterni del 2026-11-17 (v1.0.1) e del 2026-11-26 (v1.0.0).

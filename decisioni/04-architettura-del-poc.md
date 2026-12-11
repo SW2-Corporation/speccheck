@@ -47,6 +47,11 @@ Criteri per la lettura degli ingressi:
 3. non usa il modello;
 4. si prova senza OpenCode né modello.
 
+Criteri per i collegamenti simbolici negli ingressi:
+1. in `openspec/` si leggono gli stessi file di OpenSpec 2.1.1, come chiede la decisione 01;
+2. nessun file da fuori del progetto, perché i testi letti vanno al modello;
+3. nessun file sparisce senza un errore di lettura (RF-30, A8).
+
 Criteri per il comando (RV-35):
 1. il contenuto arriva allo sviluppatore senza richieste al modello;
 2. lo sviluppatore lo chiede da OpenCode (A25);
@@ -174,9 +179,12 @@ Regole:
 - File letti:
   - i `.md` dei percorsi dei casi d'uso;
   - in `openspec/`, `specs/*/spec.md`;
-  - per ogni change di `openspec/`, tranne `archive/`: `proposal.md`, `design.md` e `specs/*/spec.md`;
+  - per ogni change di `openspec/`, tranne `archive/` e le cartelle che cominciano con «.» (decisione 01): `proposal.md`, `design.md` e `specs/*/spec.md`;
   - del codice si cercano solo i file `.ts`, per l'ingresso mancante (RF-29).
 - I file si leggono in ordine di percorso, relativo alla radice e con `/` (RQ-1).
+- Collegamenti simbolici, in tutti e tre gli ingressi:
+  - un file collegato si legge se il file vero sta dentro la radice del progetto, altrimenti dà un errore di lettura;
+  - una cartella collegata non si segue, come in OpenSpec 2.1.1, e dà un errore di lettura. Così non ci sono cicli.
 - Le discrepanze si calcolano solo dopo aver letto tutto.
 - Nel registro le discrepanze degli ingressi hanno gravità media. Errori, ingressi mancanti e change senza casi d'uso sono avvisi.
 
@@ -276,6 +284,16 @@ Scelte imposte:
 - La VE-2026-11-17.4 esclude un controllo senza skill e un plugin che chiede il giudizio al modello per conto suo.
 - Il vincolo CV-3 esclude che lettura, controllo delle risposte ed esiti li faccia il modello.
 
+Per i collegamenti simbolici:
+
+| Criterio | File dentro il progetto, cartelle no (scelta) | Nessun collegamento | Tutti, con il controllo dei cicli |
+|---|---|---|---|
+| 1. Stessi file di OpenSpec | sì | no: un `spec.md` collegato dentro il progetto non si legge | no: legge anche le cartelle collegate |
+| 2. Nessun file da fuori | sì | sì | no |
+| 3. Nessun file sparisce senza errore | sì | sì, con un errore per ogni collegamento | sì |
+
+L'opzione senza collegamenti è scartata per il criterio 1, quella con tutti i collegamenti per i criteri 1 e 2.
+
 Per il comando:
 
 | Criterio | `command.transform` e `session.synthetic` (scelta) | Tool chiesto all'agente | Comando dal terminale |
@@ -343,6 +361,10 @@ Rischi:
   - `permission.hook` con l'evento `evaluate` (`action`, `resources`, `effect`, `message`) è in `permission.d.ts`;
   - `session.synthetic` è in `SessionDomain`, in `session.d.ts`.
 - `@opencode/client` 2.3.2, dipendenza di `@opencode/plugin`: https://registry.npmjs.org/@opencode/client/-/client-2.3.2.tgz (ultimo accesso: 2026-12-09). In `dist/promise/generated/types.d.ts` ci sono gli ingressi di `session.synthetic` (con `resume`), `permission.create` e `session.command`.
+- Prova del 2026-12-11 sui collegamenti simbolici, con OpenSpec 2.1.1 e Node.js 26.13.1, nella cartella della prova del 2026-12-11 della decisione 01. Si collegano con `ln -s`:
+  - una cartella di `specs/` e una di `changes/` a copie di una specifica e di un change validi, prima dentro il progetto e poi fuori: `npx openspec list --specs`, `npx openspec list` e `npx openspec validate --all` non le mostrano;
+  - `specs/catalogo/spec.md` a un file dentro il progetto: `npx openspec list --specs` mostra `catalogo` con i suoi requisiti;
+  - lo stesso `spec.md` a un file fuori dal progetto: `npx openspec list --specs` e `npx openspec validate --all` si fermano con «Path is outside the allowed directory».
 - PR di prova, la stessa della decisione 03: https://github.com/SW2-Corporation/speccheck/pull/11 (ultimo accesso: 2026-12-05). Lì si prova anche il flusso con i due tool in OpenCode 2.3.2.
 - Analisi dei Requisiti v0.1.0: perimetro e change del PoC, casi d'uso e requisiti citati sopra, assunzione A25, tabella «Segnalazioni e loro categoria».
 - Capitolato C9, vincolo CV-3.
