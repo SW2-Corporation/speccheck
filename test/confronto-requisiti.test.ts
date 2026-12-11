@@ -11,6 +11,7 @@ import {
   validaGiudizi,
   type LetturaPronta,
 } from "../src/confronto.ts";
+import { PAROLE_MINIME_CITAZIONE, testoConfrontabile } from "../src/citazioni.ts";
 import { ESITI_ELEMENTO } from "../src/esito-caso-d-uso.ts";
 
 // Requisiti del giudizio di rispondenza (RF-52, RF-53, RF-54) e della verifica di un change chiesta (RF-144), sul
@@ -23,6 +24,9 @@ async function lettura(): Promise<LetturaPronta> {
   assert.equal(letta.stato, "pronta");
   return letta;
 }
+
+/** Prime parole di un testo: una citazione testuale che il controllo delle citazioni accetta (docs#215, punto 11). */
+const citazioneDa = (testo: string): string => testoConfrontabile(testo).trim().split(" ").slice(0, 6).join(" ");
 
 /** Un giudizio per ogni caso d'uso da giudicare, con ogni elemento collegato; `voce` cambia il singolo elemento. */
 function giudizi(
@@ -38,7 +42,7 @@ function giudizi(
         elemento: e.nome,
         esito: "coerente",
         motivazione: `Motivazione di ${e.nome} per ${r.casoDUso}.`,
-        citazioni: [`citazione di ${e.nome} per ${r.casoDUso}`],
+        citazioni: [citazioneDa(e.testo)],
         ...voce(r.casoDUso, e.nome, i),
       })),
       nonRiportati: nonRiportati(r.casoDUso),
@@ -125,18 +129,44 @@ test("RF-53: «nonRiportati» deve essere un elenco di passi e scenari, anche vu
 
 test("RF-54: ogni esito accettato ha le sue citazioni e il rapporto le riporta", async () => {
   const letta = await lettura();
-  const risposta = giudizi(letta, (c, e) => ({ citazioni: [`frase del caso d'uso ${c}`, `frase\ndi ${e}`, "  "] }));
+  const richiesta = (c: string) => letta.richieste.find((r) => r.casoDUso === c)!;
+  const delCaso = (c: string) => citazioneDa(richiesta(c).testo!.testo);
+  const dellElemento = (c: string, e: string) => citazioneDa(richiesta(c).elementi.find((x) => x.nome === e)!.testo);
+  // una citazione dal testo del caso d'uso e una dall'elemento, con un a capo al posto del primo spazio
+  const aCapo = (citazione: string) => citazione.replace(" ", "\n");
+  const risposta = giudizi(letta, (c, e) => ({ citazioni: [` ${delCaso(c)} `, aCapo(dellElemento(c, e)), "  "] }));
   const accettati = validaGiudizi(letta.richieste, risposta);
   for (const g of accettati) {
     for (const e of g.elementi) {
       // le citazioni vuote non contano; le altre restano, ripulite agli estremi
-      assert.deepEqual(e.citazioni, [`frase del caso d'uso ${g.casoDUso}`, `frase\ndi ${e.elemento}`]);
+      assert.deepEqual(e.citazioni, [delCaso(g.casoDUso), aCapo(dellElemento(g.casoDUso, e.elemento))]);
     }
   }
   const rapporto = componiRapporto(letta, calcolaEsiti(letta.richieste, accettati));
   const [g] = accettati;
   assert.ok(g);
-  assert.match(rapporto, new RegExp(`Citazioni: «frase del caso d'uso ${g.casoDUso}», «frase di ${g.elementi[0]!.elemento.replace(".", "\\.")}»\\.`));
+  const citate = `Citazioni: «${delCaso(g.casoDUso)}», «${dellElemento(g.casoDUso, g.elementi[0]!.elemento)}».`;
+  assert.ok(rapporto.includes(citate), rapporto);
+});
+
+test("RF-55: una citazione assente dai testi della richiesta o più corta di 3 parole rende il giudizio non valido", async () => {
+  const letta = await lettura();
+  const [primo, altro] = letta.richieste.filter((r) => r.testo !== undefined);
+  assert.ok(primo && altro);
+  const elemento = primo.elementi[0]!.nome;
+  const prova = (citazione: string) =>
+    validaGiudizi(letta.richieste, giudizi(letta, (c, e) => (c === primo.casoDUso && e === elemento ? { citazioni: [citazione] } : {})));
+  assert.throws(
+    () => prova("una frase che nessun testo della richiesta contiene"),
+    (errore: Error) =>
+      errore.message.includes(`${primo.casoDUso}, ${elemento}: citazione «una frase che nessun testo della richiesta contiene» assente dai testi inviati`),
+  );
+  const corta = citazioneDa(primo.elementi[0]!.testo).split(" ").slice(0, PAROLE_MINIME_CITAZIONE - 1).join(" ");
+  assert.throws(() => prova(corta), (errore: Error) => errore.message.includes(`citazione «${corta}» con meno di ${PAROLE_MINIME_CITAZIONE} parole`));
+  // una frase del testo di un altro caso d'uso non vale: si cerca solo nei testi della richiesta di quel caso d'uso
+  const dellAltro = citazioneDa(altro.testo!.testo);
+  assert.ok(!primo.testo!.testo.includes(dellAltro.split(" ").slice(0, 3).join(" ")), "i due casi d'uso cominciano in modo diverso");
+  assert.throws(() => prova(dellAltro), /assente dai testi inviati/);
 });
 
 test("RF-54: un esito senza citazioni rende il giudizio non valido", async () => {

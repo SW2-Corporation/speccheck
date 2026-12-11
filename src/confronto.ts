@@ -4,9 +4,10 @@
 // Il modello giudica ogni elemento (RF-52-RF-54); il secondo strumento controlla il giudizio e calcola senza il modello
 // l'esito del caso d'uso (RF-42, CV-3) e i casi d'uso non trovati nella proposta (RF-146).
 // Una richiesta i cui testi superano il limite di dimensione non parte e il giudizio non è ottenuto (RF-58, decisione 04).
-// Fuori da questo modulo: controllo testuale delle citazioni (docs#215, punto 11) e calcolo del limite (punto 12).
+// Il controllo testuale delle citazioni (docs#215, punto 11) e il calcolo del limite (punto 12) stanno in moduli propri.
 
 import { changeInesistente } from "./change-inesistente.ts";
+import { PAROLE_MINIME_CITAZIONE, problemiCitazioni } from "./citazioni.ts";
 import { elementiCollegati } from "./elementi-change.ts";
 import { ESITI_ELEMENTO, esitoCasoDUso, type EsitoCasoDUso, type EsitoElementoCollegato } from "./esito-caso-d-uso.ts";
 import { leggiIngressi, type IngressiLettiCompleti } from "./ingressi.ts";
@@ -34,6 +35,14 @@ export interface Richiesta {
   readonly elementi: readonly Elemento[];
   /** Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58). */
   readonly nonOttenuto?: string;
+}
+
+/**
+ * Testi che la richiesta manda al modello, senza le istruzioni della skill: attori e relazioni, testo del caso d'uso ed
+ * elementi collegati. Li contano il limite (docs#215, punto 12) e il controllo delle citazioni (punto 11).
+ */
+function testiDellaRichiesta(richiesta: Pick<Richiesta, "attoriERelazioni" | "testo" | "elementi">): string[] {
+  return [richiesta.attoriERelazioni ?? "", richiesta.testo?.testo ?? "", ...richiesta.elementi.map((e) => e.testo)];
 }
 
 /** Una richiesta va al modello se il caso d'uso ha un testo e i testi della richiesta stanno nel limite (RF-58). */
@@ -111,7 +120,7 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
     const { attori = [], relazioni = [] } = ingressi.casiDUso;
     const attoriERelazioni = testoAttoriERelazioni(collegati.casoUso, attori, relazioni);
     // contano i testi che la richiesta manda, senza le istruzioni (docs#215, punto 12)
-    const limite = controllaLimite([attoriERelazioni, testo.testo, ...elementi.map((e) => e.testo)]);
+    const limite = controllaLimite(testiDellaRichiesta({ attoriERelazioni, testo, elementi }));
     return {
       casoDUso: collegati.casoUso,
       testo,
@@ -151,7 +160,7 @@ export function preparaConfronto(lettura: LetturaPronta): string {
     "",
     ...ESITI_ELEMENTO.map((esito) => `- \`${esito}\`: ${DEFINIZIONI[esito]}`),
     "",
-    "Per ogni elemento scrivi la motivazione e almeno una citazione: una frase copiata parola per parola dal testo dell'elemento o del caso d'uso.",
+    `Per ogni elemento scrivi la motivazione e almeno una citazione: una frase di almeno ${PAROLE_MINIME_CITAZIONE} parole copiata parola per parola dal testo dell'elemento o del caso d'uso.`,
     "In `nonRiportati` elenca i passi dello scenario principale (per esempio \"9\") e gli scenari alternativi (per esempio \"4a\") del caso d'uso che nessun elemento riporta; se non ce ne sono, un elenco vuoto.",
     "",
     "Poi chiama lo strumento `speccheck_rapporto_confronto` con un giudizio per ogni caso d'uso da giudicare, in questa forma:",
@@ -223,7 +232,8 @@ function eOggetto(valore: unknown): valore is Record<string, unknown> {
 /**
  * Controlla la risposta del modello: un giudizio per ogni caso d'uso da giudicare, con ogni elemento della richiesta
  * una e una sola volta, un esito ammesso, una motivazione e almeno una citazione (RF-55, docs#215 punto 10).
- * Restituisce i giudizi nell'ordine delle richieste. Non controlla che le citazioni compaiano nei testi (punto 11).
+ * Ogni citazione deve comparire nei testi della richiesta di quel caso d'uso e avere almeno 3 parole (punto 11).
+ * Restituisce i giudizi nell'ordine delle richieste.
  */
 export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown): Giudizio[] {
   if (!Array.isArray(risposta)) {
@@ -298,8 +308,10 @@ function validaElementi(id: string, richiesta: Richiesta, valore: unknown, probl
     } else if (valide.length === 0) {
       problemi.push(`${id}, ${nome}: serve almeno una citazione`);
     } else {
+      const citazioniErrate = problemiCitazioni(valide, testiDellaRichiesta(richiesta));
+      problemi.push(...citazioniErrate.map((problema) => `${id}, ${nome}: ${problema}`));
       const giudizio = { elemento: nome, esito: esito as EsitoElementoCollegato, motivazione: motivazione.trim() };
-      perNome.set(nome, { ...giudizio, citazioni: valide.map((c) => c.trim()) });
+      if (citazioniErrate.length === 0) perNome.set(nome, { ...giudizio, citazioni: valide.map((c) => c.trim()) });
     }
   }
   for (const nome of nomi.filter((n) => !visti.has(n))) problemi.push(`${id}: manca il giudizio dell'elemento ${nome}`);

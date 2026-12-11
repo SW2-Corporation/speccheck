@@ -70,7 +70,7 @@ test("gli strumenti del confronto leggono il progetto cinema, restituiscono mate
 
   const giudizio = (casoDUso: string, nomi: string[], esito: string) => ({
     casoDUso,
-    elementi: nomi.map((elemento) => ({ elemento, esito, motivazione: "m", citazioni: ["c"] })),
+    elementi: nomi.map((elemento) => ({ elemento, esito, motivazione: "m", citazioni: ["riducendo le code alle casse fisiche"] })),
     nonRiportati: [],
   });
   const giudizi = [
