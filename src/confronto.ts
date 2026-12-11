@@ -37,7 +37,7 @@ export interface Richiesta {
 }
 
 /** Una richiesta va al modello se il caso d'uso ha un testo e i testi della richiesta stanno nel limite (RF-58). */
-function daGiudicare(richiesta: Richiesta): boolean {
+function daGiudicare(richiesta: Richiesta): richiesta is Richiesta & { readonly testo: TestoCasoDUso } {
   return richiesta.testo !== undefined && richiesta.nonOttenuto === undefined;
 }
 
@@ -277,7 +277,7 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
     if (!Array.isArray(nonRiportati) || !nonRiportati.every((n) => typeof n === "string" && n.trim() !== "")) {
       problemi.push(`${id}: «nonRiportati» deve essere un elenco di passi e scenari, anche vuoto`);
     } else {
-      const ammessi = passiEScenari(richiesta);
+      const ammessi = passiEScenari(richiesta.testo);
       for (const n of nonRiportati as string[]) {
         if (!ammessi.has(n.trim())) {
           problemi.push(`${id}: «nonRiportati» cita «${n.trim()}», che non è un passo né uno scenario alternativo del caso d'uso`);
@@ -297,9 +297,8 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
 }
 
 /** Numeri dei passi dello scenario principale e identificativi degli scenari alternativi del testo inviato (RF-53). */
-function passiEScenari(richiesta: Richiesta): Set<string> {
-  const testo = richiesta.testo;
-  return new Set([...(testo?.passi ?? []).map((p) => String(p.numero)), ...(testo?.scenariAlternativi ?? []).map((s) => s.id)]);
+function passiEScenari(testo: TestoCasoDUso): Set<string> {
+  return new Set([...testo.passi.map((p) => String(p.numero)), ...testo.scenariAlternativi.map((s) => s.id)]);
 }
 
 /** Giudizi degli elementi di un caso d'uso, nell'ordine della richiesta; i problemi si aggiungono a `problemi`. */
