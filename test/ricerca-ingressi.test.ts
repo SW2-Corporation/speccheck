@@ -62,6 +62,7 @@ test("RF-17 cerca i .md dei casi d'uso, le specifiche e i change di OpenSpec tra
       ],
       codice: ["src/prestiti.ts", "test/prestiti.test.ts"],
       mancanti: [],
+      errori: [],
     });
   });
 });
