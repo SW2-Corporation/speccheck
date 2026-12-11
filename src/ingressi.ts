@@ -40,7 +40,8 @@ export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti
 
 /**
  * Lettura dei casi d'uso della decisione 04 (diagrammi e testo, uniti per identificativo), nella forma che serve alle
- * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo. Il testo intero
+ * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo, con il nome,
+ * che serve a RF-31 per gli identificativi usati da casi d'uso con nomi diversi. Il testo intero
  * dei casi d'uso, per le richieste di giudizio della skill di confronto, resta quello di `analizzaCasoDUso`.
  */
 export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
@@ -49,8 +50,10 @@ export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<
     .map(({ testo, file }) => analizzaCasoDUso(testo, file))
     .filter((caso): caso is CasoDUso => caso !== undefined);
   return {
-    casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) => occorrenze.map(({ file, riga }) => ({ id, file, riga }))),
-    sezioniDiTesto: testi.map(({ id, file, riga }) => ({ id, file, riga })),
+    casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) =>
+      occorrenze.map(({ file, riga, nome }) => ({ id, nome, file, riga })),
+    ),
+    sezioniDiTesto: testi.map(({ id, nome, file, riga }) => ({ id, nome, file, riga })),
     errori,
     testi: ordinaCasiDUso(testiDaGiudicare),
   };
