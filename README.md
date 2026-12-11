@@ -108,8 +108,12 @@ test/                      test con il runner di Node.js
 installa.sh                installazione di SpecCheck in un progetto (sezione Installazione in un progetto)
 .npmrc                     engine-strict: solo Node.js 26
 package.json               dipendenze fissate e script
+package-lock.json          versioni esatte delle dipendenze, installate con npm ci
 tsconfig.json              opzioni di TypeScript
 LICENSE                    licenza MIT
+README.md                  questa guida
+.gitattributes             fine riga LF per tutti i file di testo
+.gitignore                 file esclusi da git: node_modules/, log, .DS_Store
 ```
 
 ## Comandi
