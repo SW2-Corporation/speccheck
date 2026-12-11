@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { analizzaConfigurazione } from "../src/configurazione.ts";
+
+/** Motivo dell'unico errore di una configurazione non valida. */
+function motivo(testo: string): string {
+  const esito = analizzaConfigurazione(testo);
+  assert.equal(esito.stato, "non valida", testo);
+  const [primo, ...altri] = esito.errori;
+  assert.ok(primo !== undefined && altri.length === 0, testo);
+  return primo;
+}
+
+test("RV-16 speccheck.json non valido: riga e colonna in italiano", () => {
+  assert.equal(motivo("{"), "speccheck.json non è un JSON valido (riga 1, colonna 2)");
+  assert.equal(motivo('{\n  "casiDUso" 1}'), "speccheck.json non è un JSON valido (riga 2, colonna 14)");
+  assert.equal(motivo('{"casiDUso": {}} x'), "speccheck.json non è un JSON valido (riga 1, colonna 18)");
+});
+
+test("RV-16 speccheck.json non valido: carattere inatteso senza ripetere il file", () => {
+  const testo = '{"casiDUso": { "percorsi": ["casi-d-uso"] }, "openspec":}';
+  const letto = motivo(testo);
+  assert.equal(letto, "speccheck.json non è un JSON valido (carattere inatteso «}»)");
+  assert.ok(!letto.includes("casi-d-uso"), "il motivo non ripete il contenuto del file");
+});
+
+test("RV-16 speccheck.json vuoto o troncato: il testo finisce prima del previsto", () => {
+  assert.equal(motivo(""), "speccheck.json non è un JSON valido (il testo finisce prima del previsto)");
+  assert.equal(motivo('{"casiDUso": tru'), "speccheck.json non è un JSON valido (il testo finisce prima del previsto)");
+});
+
+test("RV-16 il motivo non contiene il messaggio inglese di Node.js", () => {
+  for (const testo of ["{", '{"a":}', "", '{"a":"x}', '{"a":"\u0001"}']) {
+    assert.doesNotMatch(motivo(testo), /JSON at position|is not valid JSON|Unexpected|Expected|Unterminated/, testo);
+  }
+});
