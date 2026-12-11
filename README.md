@@ -80,9 +80,9 @@ Il progetto verificato dice a SpecCheck dove si trovano i suoi ingressi con il f
 }
 ```
 
-- `casiDUso`: i file dei casi d'uso, con diagramma e testo.
-- `openspec`: la cartella di OpenSpec, con le specifiche e i change; un solo percorso.
-- `codice`: il codice TypeScript con i suoi test.
+- `casiDUso`: i file dei casi d'uso, con diagramma e testo; si leggono solo i file `.md`.
+- `openspec`: la cartella di OpenSpec, con le specifiche e i change; un solo percorso. Si leggono `specs/<capacità>/spec.md` e, per ogni change di `changes/`, `proposal.md`, `design.md` e `specs/<capacità>/spec.md`. Come in OpenSpec 2.1.1, non si leggono `changes/archive/` e le cartelle che cominciano con «.» (decisione 01).
+- `codice`: il codice TypeScript con i suoi test; si leggono solo i file `.ts`.
 - `percorsi`: obbligatorio, almeno un file o una cartella; le cartelle si leggono con tutte le sottocartelle.
 - `escludi`: facoltativo; un file o una cartella esclusi non si leggono, anche se stanno sotto un percorso da leggere.
 
