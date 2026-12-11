@@ -12,6 +12,7 @@ import {
   type Configurazione,
   type EsitoConfigurazione,
 } from "./configurazione.ts";
+import type { Attore, Relazione } from "./diagrammi-casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
 import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
 import {
@@ -33,6 +34,9 @@ export interface CasiDUsoLetti {
   readonly errori: readonly ErroreLettura[];
   /** Testo dei casi d'uso, per le richieste di giudizio della Verifica di un change; c'è se il lettore lo dà. */
   readonly testi?: readonly CasoDUso[];
+  /** Attori e relazioni dei diagrammi, per le richieste di giudizio (RF-51); ci sono se il lettore li dà. */
+  readonly attori?: readonly Attore[];
+  readonly relazioni?: readonly Relazione[];
 }
 
 /** Lettore dei casi d'uso: riceve i file `.md` dei casi d'uso, in ordine di percorso, e non legge il disco. */
@@ -45,7 +49,7 @@ export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti
  * dei casi d'uso, per le richieste di giudizio della skill di confronto, resta quello di `analizzaCasoDUso`.
  */
 export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
-  const { casiDUso, testi, errori } = await leggiCasiDUsoUniti(documenti);
+  const { attori, casiDUso, relazioni, testi, errori } = await leggiCasiDUsoUniti(documenti);
   const testiDaGiudicare = documenti
     .map(({ testo, file }) => analizzaCasoDUso(testo, file))
     .filter((caso): caso is CasoDUso => caso !== undefined);
@@ -56,6 +60,8 @@ export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<
     sezioniDiTesto: testi.map(({ id, nome, file, riga }) => ({ id, nome, file, riga })),
     errori,
     testi: ordinaCasiDUso(testiDaGiudicare),
+    attori,
+    relazioni,
   };
 }
 

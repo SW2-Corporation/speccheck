@@ -1,5 +1,6 @@
 // Verifica di un change per la skill speccheck-confronto (decisioni VE-2026-11-17.4 e 04). Il primo strumento prepara
-// una richiesta di giudizio per ogni caso d'uso da cercare, con il suo testo e gli elementi collegati (RQ-14, RF-145).
+// una richiesta di giudizio per ogni caso d'uso da cercare, con attori, relazioni e testo del caso d'uso e gli elementi
+// collegati (RF-51, RQ-14, RF-145).
 // Il modello giudica ogni elemento (RF-52-RF-54); il secondo strumento controlla il giudizio e calcola senza il modello
 // l'esito del caso d'uso (RF-42, CV-3) e i casi d'uso non trovati nella proposta (RF-146).
 // Una richiesta i cui testi superano il limite di dimensione non parte e il giudizio non è ottenuto (RF-58, decisione 04).
@@ -14,6 +15,8 @@ import { NON_TROVATO_NELLA_PROPOSTA } from "./riepilogo-change.ts";
 import { segnalazioniLettura, type SegnalazioniLettura } from "./segnalazioni-lettura.ts";
 
 type TestoCasoDUso = NonNullable<IngressiLettiCompleti["casiDUso"]["testi"]>[number];
+type Attore = NonNullable<IngressiLettiCompleti["casiDUso"]["attori"]>[number];
+type Relazione = NonNullable<IngressiLettiCompleti["casiDUso"]["relazioni"]>[number];
 
 /** Elemento delle specifiche collegato a un caso d'uso: `proposal.md`, `design.md` o l'identificativo di un requisito. */
 export interface Elemento {
@@ -26,6 +29,8 @@ export interface Richiesta {
   readonly casoDUso: string;
   /** Manca se nessun file dei casi d'uso ha il testo del caso d'uso: allora non si giudica. */
   readonly testo?: TestoCasoDUso;
+  /** Attori e relazioni dei diagrammi che riguardano il caso d'uso, come li riceve il modello (RF-51). */
+  readonly attoriERelazioni?: string;
   readonly elementi: readonly Elemento[];
   /** Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58). */
   readonly nonOttenuto?: string;
@@ -103,11 +108,14 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
       })),
     ];
     if (testo === undefined) return { casoDUso: collegati.casoUso, elementi };
+    const { attori = [], relazioni = [] } = ingressi.casiDUso;
+    const attoriERelazioni = testoAttoriERelazioni(collegati.casoUso, attori, relazioni);
     // contano i testi che la richiesta manda, senza le istruzioni (docs#215, punto 12)
-    const limite = controllaLimite([testo.testo, ...elementi.map((e) => e.testo)]);
+    const limite = controllaLimite([attoriERelazioni, testo.testo, ...elementi.map((e) => e.testo)]);
     return {
       casoDUso: collegati.casoUso,
       testo,
+      attoriERelazioni,
       elementi,
       ...(limite.stato === "non ottenuto" ? { nonOttenuto: limite.motivo } : {}),
     };
@@ -115,7 +123,21 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
   return { stato: "pronta", change, richieste, segnalazioni: segnalazioniLettura(ingressi) };
 }
 
-/** Materiale in Markdown per il modello: istruzioni e, per ogni caso d'uso, il suo testo e gli elementi collegati. */
+/**
+ * Attori e relazioni dei diagrammi per la richiesta di un caso d'uso (RF-51, docs#215 punti 1 e 12): le relazioni che
+ * hanno il caso d'uso come estremo, nel verso del sorgente e senza ripetizioni tra file, e gli attori estremi di quelle
+ * relazioni, con il nome se diverso dall'identificativo.
+ */
+export function testoAttoriERelazioni(casoDUso: string, attori: readonly Attore[], relazioni: readonly Relazione[]): string {
+  const sue = relazioni.filter((r) => r.da === casoDUso || r.a === casoDUso);
+  if (sue.length === 0) return "Nessuna relazione nei diagrammi.";
+  const estremi = new Set(sue.flatMap((r) => [r.da, r.a]));
+  const righeAttori = attori.filter((a) => estremi.has(a.id)).map((a) => (a.nome === a.id ? `- ${a.id}` : `- ${a.id}: ${a.nome}`));
+  const righeRelazioni = [...new Set(sue.map((r) => `- ${r.tipo} da ${r.da} a ${r.a}`))];
+  return ["Attori:", "", ...(righeAttori.length > 0 ? righeAttori : ["- nessuno"]), "", "Relazioni:", "", ...righeRelazioni].join("\n");
+}
+
+/** Materiale in Markdown per il modello: istruzioni e, per ogni caso d'uso, attori, relazioni, testo ed elementi collegati. */
 export function preparaConfronto(lettura: LetturaPronta): string {
   const richiesteDaGiudicare = lettura.richieste.filter(daGiudicare);
   const righe: string[] = [
@@ -155,7 +177,9 @@ export function preparaConfronto(lettura: LetturaPronta): string {
       righe.push(`## ${testo.id} ${testo.titolo}`, "", `Giudizio non ottenuto: ${richiesta.nonOttenuto}. Non si giudica.`, "");
       continue;
     }
-    righe.push(`## ${testo.id} ${testo.titolo}`, "", `### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testo.testo, 3), "");
+    righe.push(`## ${testo.id} ${testo.titolo}`, "");
+    if (richiesta.attoriERelazioni !== undefined) righe.push("### Attori e relazioni dai diagrammi", "", richiesta.attoriERelazioni, "");
+    righe.push(`### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testo.testo, 3), "");
     righe.push("### Elementi collegati", "");
     for (const elemento of richiesta.elementi) righe.push(`#### ${elemento.nome}`, "", abbassaTitoli(elemento.testo, 4), "");
   }
