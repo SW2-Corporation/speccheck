@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Configurazione } from "../src/configurazione.ts";
-import { cercaIngressi } from "../src/ricerca-ingressi.ts";
+import { cercaIngressi, confronta } from "../src/ricerca-ingressi.ts";
 
 const CONFIGURAZIONE: Configurazione = {
   casiDUso: { percorsi: ["casi-d-uso"], escludi: [] },
@@ -278,4 +278,11 @@ test("RF-17 come OpenSpec 2.1.1, change e capacità in cartelle che cominciano c
     ]);
     assert.deepEqual(trovati.mancanti, []);
   });
+});
+
+test("RQ-1: confronta ordina i testi per codice dei caratteri, come sort() e senza la lingua del sistema", () => {
+  const testi = ["b", "UC10", "é", "a", "z", "B", "UC1", "UC2"];
+  assert.deepEqual([...testi].sort(confronta), ["B", "UC1", "UC10", "UC2", "a", "b", "z", "é"]);
+  assert.deepEqual([...testi].sort(confronta), [...testi].sort());
+  assert.equal(confronta("UC1", "UC1"), 0);
 });
