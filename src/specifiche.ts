@@ -245,6 +245,8 @@ export interface ChangeLetto {
    * unite da a capo: è l'elemento collegato di RF-145. Senza la sezione è il testo intero; manca senza `proposal.md`.
    */
   readonly proposalSenzaCasiUso?: Documento;
+  /** Documenti del change che ci sono ma non si leggono (errori di lettura, RF-30): il change si legge con gli altri. */
+  readonly nonLetti?: readonly string[];
 }
 
 export interface LetturaChange {

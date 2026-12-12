@@ -246,7 +246,7 @@ test("RQ-1 gli errori dello stesso file seguono l'ordine di riga e poi di motivo
 });
 
 test(
-  "RF-30 un proposal.md che non si legge è un errore di lettura e il change non si legge",
+  "RF-30 un proposal.md che non si legge è un errore di lettura e il change si legge con design.md, senza casi d'uso",
   { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
   async () => {
     await conProgetto(PROGETTO, async (radice) => {
@@ -254,14 +254,21 @@ test(
       const ingressi = await letti(radice);
       assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/changes/restituzione/proposal.md"]);
       assert.equal(ingressi.errori[0]!.motivo, "il file non si legge: permesso negato (EACCES)");
-      assert.deepEqual(ingressi.change, []);
+      const [change] = ingressi.change;
+      assert.equal(ingressi.change.length, 1, "il change resta tra quelli letti (docs#215 punto 7)");
+      assert.deepEqual(change!.nonLetti, ["proposal.md"]);
+      assert.equal(change!.proposal, undefined);
+      assert.equal(change!.design?.file, "openspec/changes/restituzione/design.md");
+      assert.deepEqual(change!.casiUso, [], "senza proposal.md non ci sono casi d'uso da cercare");
+      assert.deepEqual(ingressi.avvisi, [], "niente avviso «change senza casi d'uso» (RF-132)");
+      assert.ok(!ingressi.mancanti.some((m) => m.file?.endsWith("proposal.md")), "non è un ingresso mancante");
       assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
     });
   },
 );
 
 test(
-  "RF-30 un design.md che non si legge è un errore di lettura e il change non si legge",
+  "RF-30 un design.md che non si legge è un errore di lettura e il change si legge con proposal.md",
   { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
   async () => {
     await conProgetto(PROGETTO, async (radice) => {
@@ -269,7 +276,12 @@ test(
       const ingressi = await letti(radice);
       assert.deepEqual(ingressi.errori.map((e) => e.file), ["openspec/changes/restituzione/design.md"]);
       assert.equal(ingressi.errori[0]!.motivo, "il file non si legge: permesso negato (EACCES)");
-      assert.deepEqual(ingressi.change, []);
+      const [change] = ingressi.change;
+      assert.equal(ingressi.change.length, 1, "il change resta tra quelli letti (docs#215 punto 7)");
+      assert.deepEqual(change!.nonLetti, ["design.md"]);
+      assert.equal(change!.design, undefined);
+      assert.deepEqual(change!.casiUso, ["UC1"]);
+      assert.ok(!ingressi.mancanti.some((m) => m.file?.endsWith("design.md")), "non è un ingresso mancante");
       assert.deepEqual(ingressi.requisiti.map((r) => r.id), ["REQ-1", "REQ-2"], "le specifiche delta del change si leggono");
     });
   },

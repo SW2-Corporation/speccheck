@@ -178,10 +178,14 @@ export async function leggiIngressi(
     if (c.proposal === undefined && c.design === undefined) continue;
     const proposal = c.proposal === undefined ? undefined : await documento(c.proposal);
     const design = c.design === undefined ? undefined : await documento(c.design);
-    // un documento che c'è ma non si legge è un errore di lettura e il change non si legge (RF-30)
-    if ((c.proposal !== undefined && proposal === undefined) || (c.design !== undefined && design === undefined)) continue;
+    // un documento che c'è ma non si legge è un errore di lettura, non un ingresso mancante: il change si legge con
+    // l'altro (RF-30, decisione 04; docs#215 punto 7)
+    const nonLetti = [
+      ...(c.proposal !== undefined && proposal === undefined ? ["proposal.md"] : []),
+      ...(c.design !== undefined && design === undefined ? ["design.md"] : []),
+    ];
     const letto = leggiChange(c.nome, proposal, design);
-    change.push(letto.change);
+    change.push(nonLetti.length ? { ...letto.change, nonLetti } : letto.change);
     errori.push(...letto.errori);
     avvisi.push(...letto.avvisi);
   }
