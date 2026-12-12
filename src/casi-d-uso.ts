@@ -18,7 +18,7 @@ import { leggiTesti, type TestiLetti, type TestoCasoDUso } from "./testo-casi-d-
 
 /** Ordina per identificativo numerico (UC2 prima di UC10); a parità, per file. */
 export function ordinaCasiDUso<T extends { readonly id: string; readonly file: string }>(casi: readonly T[]): T[] {
-  return [...casi].sort((a, b) => confrontaIdentificativi(a.id, b.id) || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  return [...casi].sort((a, b) => confrontaIdentificativi(a.id, b.id) || confronta(a.file, b.file));
 }
 
 function confrontaIdentificativi(a: string, b: string): number {

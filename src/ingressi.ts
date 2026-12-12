@@ -14,7 +14,7 @@ import {
 } from "./configurazione.ts";
 import type { Attore, Relazione } from "./diagrammi-casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
-import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
+import { cercaIngressi, confronta, type IngressoMancante } from "./ricerca-ingressi.ts";
 import {
   leggiChange,
   leggiSpecifica,
@@ -127,10 +127,6 @@ export async function leggiConfigurazione(
 }
 
 const CAPACITA = /(?:^|\/)specs\/([^/]+)\/spec\.md$/;
-
-function confronta(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
 
 /** Legge gli ingressi del progetto con radice `radice`; i casi d'uso con `lettoreCasiDUso`, se non se ne passa un altro. */
 export async function leggiIngressi(
