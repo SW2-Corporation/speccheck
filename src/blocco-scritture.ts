@@ -63,7 +63,8 @@ export function rispostaScrittura(
 
 /** Percorso relativo alla radice con `/`, o nessuno se il percorso esce dalla radice. */
 function relativoAllaRadice(risorsa: string, radice: string): string | undefined {
-  // shortcut: il formato delle risorse di `edit` in OpenCode 2.3.2 è da provare (decisione 04); si accettano percorsi relativi o assoluti
+  // OpenCode 2.3.2 chiede `edit` con il percorso relativo alla cartella aperta e «/», assoluto solo fuori dalla cartella
+  // (prova del 2026-12-10, test RV-36 di test/opencode.test.ts): un percorso assoluto si riporta alla radice prima del confronto
   const relativo = path.isAbsolute(risorsa) ? path.relative(radice, risorsa) : risorsa;
   const normale = path.posix.normalize(relativo.replaceAll("\\", "/"));
   return normale === ".." || normale.startsWith("../") || path.isAbsolute(normale) ? undefined : normale;
