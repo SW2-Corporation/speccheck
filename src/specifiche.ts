@@ -1,10 +1,14 @@
-// Lettura delle specifiche di OpenSpec (progettazione speccheck#12, decisione 01): requisiti delle specifiche principali
+// Lettura delle specifiche di OpenSpec (progettazione speccheck#12 e #139, decisione 01): requisiti delle specifiche principali
 // e delta dei change non archiviati, `proposal.md` e `design.md` dei change. Il nome di un requisito comincia con il suo
 // identificativo; la descrizione può dichiarare casi d'uso e tipo, solo in italiano.
 
 export type TipoRequisito = "funzionale" | "qualità" | "prestazionale" | "vincolo";
 
-/** Requisito letto da un blocco `### Requirement:`. */
+/**
+ * Requisito letto da un titolo `###`, come in OpenSpec 2.1.1 (decisione 01): nelle specifiche principali ogni titolo
+ * della sezione `## Requirements`, con o senza `Requirement:`; nelle sezioni ADDED e MODIFIED delle delta solo
+ * `### Requirement:`.
+ */
 export interface Requisito {
   readonly id: string;
   readonly nome: string;
@@ -53,6 +57,7 @@ const ID_CASO = /^[A-Z]+\d+(?:\.\d+)*$/;
 const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
 const RIGA_TIPO = /^tipo\s*:\s*(.*)$/i;
 const SEZIONE_DELTA = /^(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements$/i;
+const SEZIONE_REQUISITI = /^Requirements$/i;
 const APERTURA = /^\s*(`{3,}|~{3,})(.*)/;
 const CHIUSURA = /^\s*(`{3,}|~{3,})\s*$/;
 const METADATO = /^\*\*[^*]+\*\*:/;
@@ -120,22 +125,43 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
   const errore = (indice: number, motivo: string) => errori.push({ file: contesto.file, riga: indice + 1, motivo });
 
   let sezione = "";
+  // OpenSpec 2.1.1 legge solo la prima sezione «Requirements» di una specifica principale
+  let sezioniRequisiti = 0;
   tutti.forEach((titolo, posizione) => {
-    if (titolo.livello === 2) sezione = senzaChiusura(titolo.testo);
-    const intestazione = titolo.livello === 3 ? REQUISITO.exec(senzaChiusura(titolo.testo)) : null;
-    if (!intestazione) return;
-    if (contesto.change !== undefined) {
+    if (titolo.livello === 2) {
+      sezione = senzaChiusura(titolo.testo);
+      if (SEZIONE_REQUISITI.test(sezione)) sezioniRequisiti++;
+    }
+    // in OpenSpec 2.1.1 un titolo di livello 1 chiude la sezione Requirements, non le sezioni delta
+    if (titolo.livello === 1 && contesto.change === undefined) sezione = "";
+    if (titolo.livello !== 3) return;
+    const testoTitolo = senzaChiusura(titolo.testo);
+    const intestazione = REQUISITO.exec(testoTitolo);
+    let nomeRequisito: string;
+    if (contesto.change === undefined) {
+      if (SEZIONE_REQUISITI.test(sezione) && sezioniRequisiti === 1) {
+        nomeRequisito = intestazione ? intestazione[1]! : testoTitolo;
+      } else {
+        if (intestazione) errore(titolo.indice, "requisito fuori dalla sezione Requirements: OpenSpec 2.1.1 lo ignora");
+        return;
+      }
+    } else {
       const operazione = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase();
       // limite noto: REMOVED e RENAMED non portano requisiti da leggere; servono quando si calcolano i requisiti in vigore
       if (operazione === "REMOVED" || operazione === "RENAMED") return;
       if (operazione === undefined) {
-        errore(titolo.indice, "requisito fuori dalle sezioni ADDED, MODIFIED, REMOVED o RENAMED");
+        if (intestazione) errore(titolo.indice, "requisito fuori dalle sezioni ADDED, MODIFIED, REMOVED o RENAMED");
         return;
       }
+      if (!intestazione) {
+        errore(titolo.indice, `titolo senza «Requirement:» nella sezione ${operazione}: OpenSpec 2.1.1 lo ignora: «${testoTitolo}»`);
+        return;
+      }
+      nomeRequisito = intestazione[1]!;
     }
-    const identificato = ID_REQUISITO.exec(intestazione[1]!);
+    const identificato = ID_REQUISITO.exec(nomeRequisito);
     if (!identificato) {
-      errore(titolo.indice, `il nome del requisito non comincia con un identificativo: «${intestazione[1]}»`);
+      errore(titolo.indice, `il nome del requisito non comincia con un identificativo: «${nomeRequisito}»`);
       return;
     }
     const successivo = tutti.slice(posizione + 1).find((t) => t.livello <= 3);
@@ -219,6 +245,8 @@ export interface ChangeLetto {
    * unite da a capo: è l'elemento collegato di RF-145. Senza la sezione è il testo intero; manca senza `proposal.md`.
    */
   readonly proposalSenzaCasiUso?: Documento;
+  /** Documenti del change che ci sono ma non si leggono (errori di lettura, RF-30): il change si legge con gli altri. */
+  readonly nonLetti?: readonly string[];
 }
 
 export interface LetturaChange {

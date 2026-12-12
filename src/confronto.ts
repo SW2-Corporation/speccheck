@@ -32,11 +32,14 @@ export interface Richiesta {
   /** Attori e relazioni dei diagrammi che riguardano il caso d'uso, come li riceve il modello (RF-51). */
   readonly attoriERelazioni?: string;
   readonly elementi: readonly Elemento[];
-  /** Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58). */
+  /**
+   * Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58), oppure un documento
+   * del change non si legge e un errore di lettura ha escluso dati (RF-66, A9; docs#215 punto 7).
+   */
   readonly nonOttenuto?: string;
 }
 
-/** Una richiesta va al modello se il caso d'uso ha un testo e i testi della richiesta stanno nel limite (RF-58). */
+/** Una richiesta va al modello se il caso d'uso ha un testo, i documenti del change si leggono e i testi stanno nel limite. */
 function daGiudicare(richiesta: Richiesta): boolean {
   return richiesta.testo !== undefined && richiesta.nonOttenuto === undefined;
 }
@@ -87,6 +90,12 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
   const { ingressi } = esito;
   const letto = ingressi.change.find((c) => c.change === change);
   if (letto === undefined) return { stato: "ferma", messaggio: changeInesistente(change, ingressi.change) ?? "" };
+  if (letto.casiUso.length === 0 && letto.nonLetti?.includes("proposal.md")) {
+    return {
+      stato: "ferma",
+      messaggio: `Il change ${change} non ha casi d'uso da cercare: proposal.md non si legge (errore di lettura). Il confronto non si fa.`,
+    };
+  }
   if (letto.casiUso.length === 0) {
     return {
       stato: "ferma",
@@ -111,13 +120,20 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
     const { attori = [], relazioni = [] } = ingressi.casiDUso;
     const attoriERelazioni = testoAttoriERelazioni(collegati.casoUso, attori, relazioni);
     // contano i testi che la richiesta manda, senza le istruzioni (docs#215, punto 12)
-    const limite = controllaLimite([attoriERelazioni, testo.testo, ...elementi.map((e) => e.testo)]);
+    const limite = controllaLimite([attoriERelazioni, testoDelCasoDUso(testo), ...elementi.map((e) => e.testo)]);
+    // un documento del change che non si legge ha escluso dati: «non giudicato», non «non trovato» (A9, docs#215 punto 7)
+    const nonLetti = letto.nonLetti ?? [];
+    const nonOttenuto = nonLetti.length
+      ? `${nonLetti.join(" e ")} del change non si legge (errore di lettura)`
+      : limite.stato === "non ottenuto"
+        ? limite.motivo
+        : undefined;
     return {
       casoDUso: collegati.casoUso,
       testo,
       attoriERelazioni,
       elementi,
-      ...(limite.stato === "non ottenuto" ? { nonOttenuto: limite.motivo } : {}),
+      ...(nonOttenuto === undefined ? {} : { nonOttenuto }),
     };
   });
   return { stato: "pronta", change, richieste, segnalazioni: segnalazioniLettura(ingressi) };
@@ -135,6 +151,25 @@ export function testoAttoriERelazioni(casoDUso: string, attori: readonly Attore[
   const righeAttori = attori.filter((a) => estremi.has(a.id)).map((a) => (a.nome === a.id ? `- ${a.id}` : `- ${a.id}: ${a.nome}`));
   const righeRelazioni = [...new Set(sue.map((r) => `- ${r.tipo} da ${r.da} a ${r.a}`))];
   return ["Attori:", "", ...(righeAttori.length > 0 ? righeAttori : ["- nessuno"]), "", "Relazioni:", "", ...righeRelazioni].join("\n");
+}
+
+/**
+ * Testo di un caso d'uso come lo riceve il modello: le parti lette una volta sola dal lettore del testo (docs#215,
+ * «Lettore predefinito», punto 2), con i passi numerati e gli scenari alternativi che servono a RF-53 e alle
+ * citazioni (RF-55). Il diagramma resta fuori: attori e relazioni arrivano a parte (RF-51). Le sezioni vuote non ci sono.
+ */
+function testoDelCasoDUso(testo: TestoCasoDUso): string {
+  const sezioni: [string, string[]][] = [
+    ["Descrizione", testo.voci.map((v) => `- ${v.nome}: ${v.testo}`)],
+    ["Scenario principale", testo.passi.map((p) => `${p.numero}. ${p.testo}`)],
+    ["Scenari alternativi", testo.scenariAlternativi.map((s) => `- ${s.id}. ${s.testo}`)],
+    ["Relazioni", testo.relazioni === "" ? [] : [testo.relazioni]],
+    ["Termini", testo.termini === "" ? [] : [testo.termini]],
+  ];
+  return sezioni
+    .filter(([, righe]) => righe.length > 0)
+    .map(([nome, righe]) => [`## ${nome}`, "", ...righe].join("\n"))
+    .join("\n\n");
 }
 
 /** Materiale in Markdown per il modello: istruzioni e, per ogni caso d'uso, attori, relazioni, testo ed elementi collegati. */
@@ -174,12 +209,12 @@ export function preparaConfronto(lettura: LetturaPronta): string {
       continue;
     }
     if (richiesta.nonOttenuto !== undefined) {
-      righe.push(`## ${testo.id} ${testo.titolo}`, "", `Giudizio non ottenuto: ${richiesta.nonOttenuto}. Non si giudica.`, "");
+      righe.push(`## ${testo.id} ${testo.nome}`, "", `Giudizio non ottenuto: ${richiesta.nonOttenuto}. Non si giudica.`, "");
       continue;
     }
-    righe.push(`## ${testo.id} ${testo.titolo}`, "");
+    righe.push(`## ${testo.id} ${testo.nome}`, "");
     if (richiesta.attoriERelazioni !== undefined) righe.push("### Attori e relazioni dai diagrammi", "", richiesta.attoriERelazioni, "");
-    righe.push(`### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testo.testo, 3), "");
+    righe.push(`### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testoDelCasoDUso(testo), 3), "");
     righe.push("### Elementi collegati", "");
     for (const elemento of richiesta.elementi) righe.push(`#### ${elemento.nome}`, "", abbassaTitoli(elemento.testo, 4), "");
   }
@@ -314,7 +349,7 @@ export interface EsitoConfronto {
   /** Non trovato nella proposta: né `proposal.md` né `design.md` lo trattano (RF-146). */
   readonly nonTrovato: boolean;
   readonly giudizio?: Giudizio;
-  /** Motivo del giudizio non ottenuto: testi della richiesta oltre il limite di dimensione (RF-58). */
+  /** Motivo del giudizio non ottenuto: testi oltre il limite di dimensione (RF-58) o documento che non si legge (RF-66). */
   readonly nonOttenuto?: string;
 }
 
@@ -324,7 +359,7 @@ export function calcolaEsiti(richieste: readonly Richiesta[], giudizi: readonly 
     const giudizio = giudizi.find((g) => g.casoDUso === richiesta.casoDUso);
     const base = {
       casoDUso: richiesta.casoDUso,
-      titolo: richiesta.testo?.titolo ?? "",
+      titolo: richiesta.testo?.nome ?? "",
       ...(richiesta.nonOttenuto === undefined ? {} : { nonOttenuto: richiesta.nonOttenuto }),
     };
     if (giudizio === undefined) return { ...base, esito: esitoCasoDUso(richiesta.elementi.length), nonTrovato: false };

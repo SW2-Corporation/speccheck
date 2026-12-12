@@ -4,7 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { analizzaCasoDUso, leggiCasiDUsoUniti, ordinaCasiDUso, type CasoDUso } from "./casi-d-uso.ts";
+import { leggiCasiDUsoUniti, ordinaCasiDUso } from "./casi-d-uso.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -24,6 +24,7 @@ import {
   type ErroreLettura,
   type Requisito,
 } from "./specifiche.ts";
+import type { TestoCasoDUso } from "./testo-casi-d-uso.ts";
 
 /** Quello che il lettore dei casi d'uso restituisce e che serve alle discrepanze degli ingressi (RF-31–RF-34). */
 export interface CasiDUsoLetti {
@@ -32,8 +33,11 @@ export interface CasiDUsoLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly errori: readonly ErroreLettura[];
-  /** Testo dei casi d'uso, per le richieste di giudizio della Verifica di un change; c'è se il lettore lo dà. */
-  readonly testi?: readonly CasoDUso[];
+  /**
+   * Testo dei casi d'uso, uno per file e in ordine di identificativo, per le richieste di giudizio della Verifica di
+   * un change; c'è se il lettore lo dà.
+   */
+  readonly testi?: readonly TestoCasoDUso[];
   /** Attori e relazioni dei diagrammi, per le richieste di giudizio (RF-51); ci sono se il lettore li dà. */
   readonly attori?: readonly Attore[];
   readonly relazioni?: readonly Relazione[];
@@ -45,21 +49,18 @@ export type LettoreCasiDUso = (documenti: readonly Documento[]) => CasiDUsoLetti
 /**
  * Lettura dei casi d'uso della decisione 04 (diagrammi e testo, uniti per identificativo), nella forma che serve alle
  * discrepanze degli ingressi: un'occorrenza per ogni caso d'uso di ogni diagramma e una per ogni testo, con il nome,
- * che serve a RF-31 per gli identificativi usati da casi d'uso con nomi diversi. Il testo intero
- * dei casi d'uso, per le richieste di giudizio della skill di confronto, resta quello di `analizzaCasoDUso`.
+ * che serve a RF-31 per gli identificativi usati da casi d'uso con nomi diversi. Le richieste di giudizio usano lo
+ * stesso testo, letto una volta sola (docs#215, «Lettore predefinito», punto 2).
  */
 export async function lettoreCasiDUso(documenti: readonly Documento[]): Promise<CasiDUsoLetti> {
   const { attori, casiDUso, relazioni, testi, errori } = await leggiCasiDUsoUniti(documenti);
-  const testiDaGiudicare = documenti
-    .map(({ testo, file }) => analizzaCasoDUso(testo, file))
-    .filter((caso): caso is CasoDUso => caso !== undefined);
   return {
     casiNeiDiagrammi: casiDUso.flatMap(({ id, occorrenze }) =>
       occorrenze.map(({ file, riga, nome }) => ({ id, nome, file, riga })),
     ),
     sezioniDiTesto: testi.map(({ id, nome, file, riga }) => ({ id, nome, file, riga })),
     errori,
-    testi: ordinaCasiDUso(testiDaGiudicare),
+    testi: ordinaCasiDUso(testi),
     attori,
     relazioni,
   };
@@ -140,7 +141,8 @@ export async function leggiIngressi(
   if (esito.stato !== "letta") return esito;
   const { configurazione } = esito;
   const file = await cercaIngressi(radice, configurazione);
-  const errori: ErroreLettura[] = [];
+  // i collegamenti simbolici che non si leggono sono già errori di lettura (decisione 04)
+  const errori: ErroreLettura[] = [...file.errori];
 
   /** Testo di un file relativo alla radice; se non si legge, un errore di lettura e nessun testo (RF-30). */
   const documento = async (relativo: string): Promise<Documento | undefined> => {
@@ -177,10 +179,14 @@ export async function leggiIngressi(
     if (c.proposal === undefined && c.design === undefined) continue;
     const proposal = c.proposal === undefined ? undefined : await documento(c.proposal);
     const design = c.design === undefined ? undefined : await documento(c.design);
-    // un documento che c'è ma non si legge è un errore di lettura e il change non si legge (RF-30)
-    if ((c.proposal !== undefined && proposal === undefined) || (c.design !== undefined && design === undefined)) continue;
+    // un documento che c'è ma non si legge è un errore di lettura, non un ingresso mancante: il change si legge con
+    // l'altro (RF-30, decisione 04; docs#215 punto 7)
+    const nonLetti = [
+      ...(c.proposal !== undefined && proposal === undefined ? ["proposal.md"] : []),
+      ...(c.design !== undefined && design === undefined ? ["design.md"] : []),
+    ];
     const letto = leggiChange(c.nome, proposal, design);
-    change.push(letto.change);
+    change.push(nonLetti.length ? { ...letto.change, nonLetti } : letto.change);
     errori.push(...letto.errori);
     avvisi.push(...letto.avvisi);
   }
