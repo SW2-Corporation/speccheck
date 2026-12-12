@@ -50,13 +50,13 @@ function oggetto(s: Schema | undefined, campi: readonly string[], obbligatori: r
   return s.properties ?? {};
 }
 
-test("speccheck_prepara_confronto chiede progetto e change, con change obbligatorio, e nessun altro parametro", async () => {
+test("decisione 04: speccheck_prepara_confronto chiede progetto e change, con change obbligatorio, e nessun altro parametro", async () => {
   const campi = oggetto(await schema("speccheck_prepara_confronto"), ["progetto", "change"], ["change"]);
   assert.equal(campi["progetto"]?.type, "string");
   assert.equal(campi["change"]?.type, "string");
 });
 
-test("speccheck_rapporto_confronto chiede i giudizi nella forma della skill e rifiuta campi in più a ogni livello", async () => {
+test("decisione 04: speccheck_rapporto_confronto chiede i giudizi nella forma della skill e rifiuta campi in più a ogni livello", async () => {
   const campi = oggetto(await schema("speccheck_rapporto_confronto"), ["progetto", "change", "giudizi"], ["change", "giudizi"]);
   assert.equal(campi["giudizi"]?.type, "array");
   const giudizio = oggetto(campi["giudizi"]?.items, ["casoDUso", "elementi", "nonRiportati"], ["casoDUso", "elementi", "nonRiportati"]);
@@ -73,7 +73,7 @@ test("speccheck_rapporto_confronto chiede i giudizi nella forma della skill e ri
   assert.equal(elemento["citazioni"]?.items?.type, "string");
 });
 
-test("la skill speccheck-confronto nomina tutti i campi degli schemi dei due strumenti", async () => {
+test("decisione 04: la skill speccheck-confronto nomina tutti i campi degli schemi dei due strumenti", async () => {
   const skill = await readFile(new URL("../.opencode/skills/speccheck-confronto/SKILL.md", import.meta.url), "utf8");
   for (const campo of ["progetto", "change", "giudizi", "casoDUso", "elementi", "nonRiportati"]) {
     assert.match(skill, new RegExp(`[\`"]${campo}[\`"]`), `la skill non nomina il campo ${campo}`);
