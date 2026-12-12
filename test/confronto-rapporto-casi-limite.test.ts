@@ -27,7 +27,17 @@ const elemento = (nome: string, testo = `testo di ${nome}`) => ({ nome, testo })
 /** Richiesta di UC1 con testo e gli elementi dati. */
 const richiesta = (elementi: Richiesta["elementi"], testo = "Lo Spettatore acquista un biglietto."): Richiesta => ({
   casoDUso: "UC1",
-  testo: { id: "UC1", titolo: "Acquistare un biglietto", file: "casi-d-uso/uc1.md", riga: 1, sezioni: new Map(), testo },
+  testo: {
+    id: "UC1",
+    nome: "Acquistare un biglietto",
+    file: "casi-d-uso/uc1.md",
+    riga: 1,
+    voci: [],
+    passi: [{ numero: 1, testo }],
+    scenariAlternativi: [],
+    relazioni: "",
+    termini: "",
+  },
   elementi,
 });
 

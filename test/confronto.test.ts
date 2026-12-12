@@ -330,7 +330,17 @@ test("una richiesta esattamente al limite di dimensione parte (RF-58)", () => {
     richieste: [
       {
         casoDUso: "UC1",
-        testo: { id: "UC1", titolo: "Titolo", file: "casi-d-uso/uc1.md", riga: 1, sezioni: new Map(), testo: testoCaso },
+        testo: {
+          id: "UC1",
+          nome: "Titolo",
+          file: "casi-d-uso/uc1.md",
+          riga: 1,
+          voci: [],
+          passi: [{ numero: 1, testo: testoCaso }],
+          scenariAlternativi: [],
+          relazioni: "",
+          termini: "",
+        },
         elementi: [{ nome: "proposal.md", testo: "pp" }],
       },
     ],

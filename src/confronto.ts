@@ -45,7 +45,7 @@ export interface Richiesta {
  * elementi collegati. Li contano il limite (docs#215, punto 12) e il controllo delle citazioni (punto 11).
  */
 function testiDellaRichiesta(richiesta: Pick<Richiesta, "attoriERelazioni" | "testo" | "elementi">): string[] {
-  return [richiesta.attoriERelazioni ?? "", richiesta.testo?.testo ?? "", ...richiesta.elementi.map((e) => e.testo)];
+  return [richiesta.attoriERelazioni ?? "", richiesta.testo ? testoDelCasoDUso(richiesta.testo) : "", ...richiesta.elementi.map((e) => e.testo)];
 }
 
 /** Una richiesta va al modello se il caso d'uso ha un testo, i documenti del change si leggono e i testi stanno nel limite. */
@@ -162,6 +162,25 @@ export function testoAttoriERelazioni(casoDUso: string, attori: readonly Attore[
   return ["Attori:", "", ...(righeAttori.length > 0 ? righeAttori : ["- nessuno"]), "", "Relazioni:", "", ...righeRelazioni].join("\n");
 }
 
+/**
+ * Testo di un caso d'uso come lo riceve il modello: le parti lette una volta sola dal lettore del testo (docs#215,
+ * «Lettore predefinito», punto 2), con i passi numerati e gli scenari alternativi che servono a RF-53 e alle
+ * citazioni (RF-55). Il diagramma resta fuori: attori e relazioni arrivano a parte (RF-51). Le sezioni vuote non ci sono.
+ */
+function testoDelCasoDUso(testo: TestoCasoDUso): string {
+  const sezioni: [string, string[]][] = [
+    ["Descrizione", testo.voci.map((v) => `- ${v.nome}: ${v.testo}`)],
+    ["Scenario principale", testo.passi.map((p) => `${p.numero}. ${p.testo}`)],
+    ["Scenari alternativi", testo.scenariAlternativi.map((s) => `- ${s.id}. ${s.testo}`)],
+    ["Relazioni", testo.relazioni === "" ? [] : [testo.relazioni]],
+    ["Termini", testo.termini === "" ? [] : [testo.termini]],
+  ];
+  return sezioni
+    .filter(([, righe]) => righe.length > 0)
+    .map(([nome, righe]) => [`## ${nome}`, "", ...righe].join("\n"))
+    .join("\n\n");
+}
+
 /** Materiale in Markdown per il modello: istruzioni e, per ogni caso d'uso, attori, relazioni, testo ed elementi collegati. */
 export function preparaConfronto(lettura: LetturaPronta): string {
   const richiesteDaGiudicare = lettura.richieste.filter(daGiudicare);
@@ -199,12 +218,12 @@ export function preparaConfronto(lettura: LetturaPronta): string {
       continue;
     }
     if (richiesta.nonOttenuto !== undefined) {
-      righe.push(`## ${testo.id} ${testo.titolo}`, "", `Giudizio non ottenuto: ${richiesta.nonOttenuto}. Non si giudica.`, "");
+      righe.push(`## ${testo.id} ${testo.nome}`, "", `Giudizio non ottenuto: ${richiesta.nonOttenuto}. Non si giudica.`, "");
       continue;
     }
-    righe.push(`## ${testo.id} ${testo.titolo}`, "");
+    righe.push(`## ${testo.id} ${testo.nome}`, "");
     if (richiesta.attoriERelazioni !== undefined) righe.push("### Attori e relazioni dai diagrammi", "", richiesta.attoriERelazioni, "");
-    righe.push(`### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testo.testo, 3), "");
+    righe.push(`### Testo del caso d'uso (${testo.file})`, "", abbassaTitoli(testoDelCasoDUso(testo), 3), "");
     righe.push("### Elementi collegati", "");
     for (const elemento of richiesta.elementi) righe.push(`#### ${elemento.nome}`, "", abbassaTitoli(elemento.testo, 4), "");
   }
@@ -352,7 +371,7 @@ export function calcolaEsiti(richieste: readonly Richiesta[], giudizi: readonly 
     const giudizio = giudizi.find((g) => g.casoDUso === richiesta.casoDUso);
     const base = {
       casoDUso: richiesta.casoDUso,
-      titolo: richiesta.testo?.titolo ?? "",
+      titolo: richiesta.testo?.nome ?? "",
       ...(richiesta.nonOttenuto === undefined ? {} : { nonOttenuto: richiesta.nonOttenuto }),
     };
     if (giudizio === undefined) return { ...base, esito: esitoCasoDUso(richiesta.elementi.length), nonTrovato: false };
