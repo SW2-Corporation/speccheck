@@ -23,7 +23,8 @@ const giudicato = (elemento: string, esito: "coerente" | "incoerente" | "non per
   elemento,
   esito,
   motivazione,
-  citazioni: ["una frase"],
+  // da proposal.md, che ogni richiesta del progetto cinema contiene (docs#215, punto 11)
+  citazioni: ["riducendo le code alle casse fisiche del cinema"],
 });
 
 /** Lettura del change `prova` con le segnalazioni date: la funzione pura usa solo nome e segnalazioni. */

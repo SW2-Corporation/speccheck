@@ -27,7 +27,10 @@ async function letturaCinema(): Promise<LetturaPronta> {
   return lettura;
 }
 
-const elemento = (nome: string, esito: string, motivazione = "motivazione", citazioni = ["una frase citata"]) => ({
+// Citazione presa da proposal.md, che ogni richiesta del progetto cinema contiene (docs#215, punto 11).
+const CITAZIONE = "riducendo le code alle casse fisiche del cinema";
+
+const elemento = (nome: string, esito: string, motivazione = "motivazione", citazioni = [CITAZIONE]) => ({
   elemento: nome,
   esito,
   motivazione,
@@ -178,13 +181,13 @@ test("validaGiudizi rimette giudizi ed elementi nell'ordine delle richieste e ri
   const { richieste } = await letturaCinema();
   const giudizi = [...GIUDIZI_CINEMA].reverse().map((g) => ({
     ...g,
-    elementi: [...g.elementi].reverse().map((e) => ({ ...e, motivazione: ` ${e.motivazione} `, citazioni: [" a ", "", "b"] })),
+    elementi: [...g.elementi].reverse().map((e) => ({ ...e, motivazione: ` ${e.motivazione} `, citazioni: [" riducendo le code ", "", "alle casse fisiche"] })),
     nonRiportati: g.nonRiportati.map((n) => ` ${n} `),
   }));
   const validi = validaGiudizi(richieste, giudizi);
   assert.deepEqual(validi.map((g) => g.casoDUso), ["UC1", "UC2", "UC3"]);
   assert.deepEqual(validi[0]?.elementi.map((e) => e.elemento), ["proposal.md", "design.md", "RF-2", "RF-3", "RF-4"]);
-  assert.deepEqual(validi[0]?.elementi[0]?.citazioni, ["a", "b"]);
+  assert.deepEqual(validi[0]?.elementi[0]?.citazioni, ["riducendo le code", "alle casse fisiche"]);
   assert.equal(validi[2]?.elementi[0]?.motivazione, "Nessun codice sconto.");
   assert.deepEqual(validi[2]?.nonRiportati, ["1", "2", "3"]);
 });
