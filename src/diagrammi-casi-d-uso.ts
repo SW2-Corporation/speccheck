@@ -83,6 +83,30 @@ const APERTURA = /^```[ \t]*(\S*)[ \t]*$/;
 const CHIUSURA = /^```[ \t]*$/;
 const ETICHETTA = /^(UC\d+(?:\.\d+)?)[ \t]+(\S.*?)[ \t]*$/;
 const RIGA_DEL_PARSER = /at line (\d+)/;
+const COLONNA_DEL_PARSER = /at line \d+, column (\d+)/;
+const TROVATO = /but found:? (?:--> )?'([^]*?)'(?: <--)? at line/;
+const ATTESO_UNICO = /Expecting token of type --> (\S+) <--/;
+const ATTESI = /\d+\. \[([^\]]+)\]/g;
+const SENZA_TIPO = /^No diagram type detected/;
+
+/** Motivo in italiano (RV-16) per un errore del parser di Mermaid 12.3.0: colonna, cosa si aspettava, cosa ha trovato. */
+export function motivoSintassiMermaid(messaggio: string): string {
+  if (SENZA_TIPO.test(messaggio)) {
+    return "sintassi di Mermaid non valida: la prima riga non dichiara un tipo di diagramma (per i casi d'uso `usecase-beta`)";
+  }
+  const colonna = COLONNA_DEL_PARSER.exec(messaggio)?.[1];
+  const trovato = TROVATO.exec(messaggio)?.[1];
+  const unico = ATTESO_UNICO.exec(messaggio)?.[1];
+  const attesi = unico === undefined ? [...messaggio.matchAll(ATTESI)].map((m) => m[1] as string) : [unico];
+  if (colonna === undefined || trovato === undefined || attesi.length === 0) {
+    // forma di messaggio non prevista: si riporta il testo del parser, su una riga
+    return `sintassi di Mermaid non valida: ${messaggio.replace(/\s+/g, " ").trim()}`;
+  }
+  const nomi = attesi.map((a) => `\`${a}\``);
+  const elencoAttesi = nomi.length === 1 ? nomi[0] : `${nomi.slice(0, -1).join(", ")} o ${nomi.at(-1)}`;
+  const visto = trovato.trim() === "" ? "la fine della riga" : `«${trovato}»`;
+  return `sintassi di Mermaid non valida alla colonna ${colonna}: atteso ${elencoAttesi}, trovato ${visto}`;
+}
 
 const elenco = <T>(valori: Elenco<T>): T[] => (valori instanceof Map ? [...valori.values()] : [...(valori as T[])]);
 
@@ -150,7 +174,7 @@ export async function leggiDiagramma({ file, testo }: FileCasiDUso): Promise<Dia
   } catch (eccezione) {
     const messaggio = String((eccezione as Error).message ?? eccezione);
     const riga = Number(RIGA_DEL_PARSER.exec(messaggio)?.[1] ?? 1);
-    return errore(primaRiga + riga - 1, `sintassi di Mermaid non valida: ${messaggio.replace(/\s+/g, " ").trim()}`);
+    return errore(primaRiga + riga - 1, motivoSintassiMermaid(messaggio));
   }
 
   /** Riga del file in cui l'elemento è dichiarato (`id(` o `actor id`), altrimenti la prima in cui compare. */

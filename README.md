@@ -80,15 +80,34 @@ Il progetto verificato dice a SpecCheck dove si trovano i suoi ingressi con il f
 }
 ```
 
-- `casiDUso`: i file dei casi d'uso, con diagramma e testo.
-- `openspec`: la cartella di OpenSpec, con le specifiche e i change; un solo percorso.
-- `codice`: il codice TypeScript con i suoi test.
+- `casiDUso`: i file dei casi d'uso, con diagramma e testo; si leggono solo i file `.md`.
+- `openspec`: la cartella di OpenSpec, con le specifiche e i change; un solo percorso. Si leggono `specs/<capacità>/spec.md` e, per ogni change di `changes/`, `proposal.md`, `design.md` e `specs/<capacità>/spec.md`. Come in OpenSpec 2.1.1, non si leggono `changes/archive/` e le cartelle che cominciano con «.» (decisione 01).
+- `codice`: il codice TypeScript con i suoi test; si leggono solo i file `.ts`.
 - `percorsi`: obbligatorio, almeno un file o una cartella; le cartelle si leggono con tutte le sottocartelle.
 - `escludi`: facoltativo; un file o una cartella esclusi non si leggono, anche se stanno sotto un percorso da leggere.
 
 I percorsi sono relativi alla radice del progetto, con `/` o `\`; non possono essere assoluti né uscire dal progetto (`..`). Chiavi diverse da queste rendono la configurazione non valida, con il motivo.
 
 Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non legge altri file del progetto.
+
+### Che cosa legge SpecCheck
+
+Sotto i percorsi di `speccheck.json`, tolti gli esclusi, SpecCheck legge (decisioni 01 e 04):
+
+| Ingresso | File letti | File saltati |
+|---|---|---|
+| `casiDUso` | i file `.md` | gli altri file |
+| `openspec` | `specs/<capacità>/spec.md`; per ogni change di `changes/`: `proposal.md`, `design.md` e `specs/<capacità>/spec.md` | `changes/archive/` e le cartelle il cui nome comincia con «.», come OpenSpec 2.1.1 |
+| `codice` | i file `.ts`, codice e test | gli altri file |
+
+Un tipo di ingresso senza file, e un change senza `proposal.md` o senza `design.md`, sono ingressi mancanti (RF-29). Un file che c'è ma non si legge è un errore di lettura (RF-30).
+
+Perché un requisito di OpenSpec si legga:
+- il nome comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero: `REQ-12 Prestito di un libro`. Senza identificativo c'è un errore di lettura;
+- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`; REMOVED e RENAMED no;
+- la descrizione può dichiarare i casi d'uso e il tipo, in italiano, con le righe `Casi d'uso: UC1, UC1.2` e `Tipo: qualità` (tipi: `funzionale`, `qualità`, `prestazionale`, `vincolo`; senza `Tipo:` il requisito è funzionale). Una dichiarazione non valida esclude il requisito, con un errore di lettura.
+
+In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
 
 ## Struttura
 
@@ -250,6 +269,33 @@ Preparazione di una prova:
 4. Si confronta la risposta con `discrepanze.md`. Una discrepanza con un caso d'uso è trovata se quel caso d'uso non è `coperto` e la motivazione cita il file del codice indicato in `discrepanze.md`. Se il codice non ha un file per la discrepanza, come la 2 (UC3, nessun codice sconto), basta l'esito `non coperto`. La 3, che non ha un caso d'uso, è trovata se `annulla` compare tra le funzioni che non realizzano nessun caso d'uso.
 
 Un progetto di prova nuovo segue la stessa forma: casi d'uso in `casi-d-uso/`, change in `openspec/`, codice TypeScript in `codice/`, discrepanze note in `discrepanze.md`. `tsconfig.json` include già ogni `esempi/*/codice`.
+
+## Prova di lettura dei diagrammi da immagini
+
+RV-30 chiede di documentare una prova di lettura dei diagrammi dei casi d'uso da immagini con un modello che accetta immagini. Come prevede la decisione 04, è una prova con l'agente, senza componenti di SpecCheck: il plugin legge solo i diagrammi Mermaid e la lettura da immagini (RF-118) resta opzionale.
+
+Prova del 2026-12-11, con OpenCode 2.3.2 e i modelli gratuiti di OpenCode (decisione VE-2026-11-17.5):
+
+1. Immagine: il diagramma di `esempi/progetto-cinema/casi-d-uso/UC1-acquistare-un-biglietto.md`, disegnato in un browser con il Mermaid del repository (`node_modules/mermaid/dist/mermaid.min.js`, tema predefinito) e salvato come PNG di 1400×900 pixel. Contiene 4 attori, 3 casi d'uso, 7 relazioni (4 associazioni, un'inclusione, un'estensione, una generalizzazione tra attori), due note e il confine del sistema.
+2. Risultato atteso: la lettura del sorgente Mermaid con `leggiDiagramma` di `src/diagrammi-casi-d-uso.ts`.
+3. Comando, da una cartella che contiene solo l'immagine, così l'agente non vede il sorgente; ogni sessione è nuova:
+   ```
+   <speccheck>/node_modules/.bin/opencode run --standalone --model <modello> --file UC1.png "<domanda>"
+   ```
+   La domanda chiede solo un oggetto JSON con gli attori (nome), i casi d'uso (`UCn` e titolo) e le relazioni con il verso del modello dei casi d'uso, senza note né confine del sistema, e vieta di leggere o modificare file.
+4. Confronto: attori per nome, casi d'uso per identificativo e titolo, associazioni senza verso, inclusioni, estensioni e generalizzazioni con il verso.
+
+| Modello | Sessioni con risposta | Attori | Casi d'uso | Relazioni |
+|---|---|---|---|---|
+| `opencode/muse-ember-1.1-free` | 3 su 3 | 4/4 | 3/3 | 7/7 in tutte e tre |
+| `opencode/hy4-flash-free` | 3 su 3 | 4/4 | 3/3 | 4/7, 5/7, 6/7 |
+| `opencode/subq-savant-1.4-free` | 2 su 3 (una senza risposta in 200 s) | 4/4 | 3/3 | 4/7, 6/7 |
+| `opencode/deepseek-v4.1-flash-free` | 2 su 3 (una senza risposta in 170 s) | 4/4 | 3/3 | 5/7, 6/7 |
+| `opencode/mimo-v2.6-flash-free` | 0 su 3 (immagine non ricevuta, connessione chiusa) | - | - | - |
+
+Risultati: ogni modello che ha risposto ha letto tutti gli attori, i casi d'uso, l'inclusione, l'estensione e la generalizzazione, con il verso giusto. Gli errori sono tutti nelle associazioni, che nel disegno sono linee lunghe con più angoli: una associazione mancante sostituita da una con un caso d'uso vicino (per esempio Utente con UC1 al posto di UC2), mai un elemento inventato. `opencode/nemotron-3.5-super-vl-free` risponde al testo ma non alle immagini («Endpoint is unavailable»); degli altri modelli gratuiti, quelli non in tabella dichiarano di non accettare immagini o non rispondono.
+
+Limiti: un solo diagramma, disegnato da Mermaid e non a mano; i modelli gratuiti e la loro disponibilità cambiano nel tempo. Una lettura da immagini nel prodotto dovrebbe quindi controllare le relazioni lette prima di usarle.
 
 ## Licenza
 
