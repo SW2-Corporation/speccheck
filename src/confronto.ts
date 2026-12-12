@@ -40,7 +40,7 @@ export interface Richiesta {
 }
 
 /** Una richiesta va al modello se il caso d'uso ha un testo, i documenti del change si leggono e i testi stanno nel limite. */
-function daGiudicare(richiesta: Richiesta): boolean {
+function daGiudicare(richiesta: Richiesta): richiesta is Richiesta & { readonly testo: TestoCasoDUso } {
   return richiesta.testo !== undefined && richiesta.nonOttenuto === undefined;
 }
 
@@ -257,7 +257,8 @@ function eOggetto(valore: unknown): valore is Record<string, unknown> {
 
 /**
  * Controlla la risposta del modello: un giudizio per ogni caso d'uso da giudicare, con ogni elemento della richiesta
- * una e una sola volta, un esito ammesso, una motivazione e almeno una citazione (RF-55, docs#215 punto 10).
+ * una e una sola volta, un esito ammesso, una motivazione e almeno una citazione, e passi e scenari non riportati che
+ * esistono nel testo del caso d'uso (RF-53, RF-55, docs#215 punto 10).
  * Restituisce i giudizi nell'ordine delle richieste. Non controlla che le citazioni compaiano nei testi (punto 11).
  */
 export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown): Giudizio[] {
@@ -291,6 +292,13 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
     const nonRiportati = voce["nonRiportati"];
     if (!Array.isArray(nonRiportati) || !nonRiportati.every((n) => typeof n === "string" && n.trim() !== "")) {
       problemi.push(`${id}: «nonRiportati» deve essere un elenco di passi e scenari, anche vuoto`);
+    } else {
+      const ammessi = passiEScenari(richiesta.testo);
+      for (const n of nonRiportati as string[]) {
+        if (!ammessi.has(n.trim())) {
+          problemi.push(`${id}: «nonRiportati» cita «${n.trim()}», che non è un passo né uno scenario alternativo del caso d'uso`);
+        }
+      }
     }
     if (problemi.length === prima) {
       perCaso.set(id, { casoDUso: id, elementi, nonRiportati: (nonRiportati as string[]).map((n) => n.trim()) });
@@ -302,6 +310,11 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
   }
   if (problemi.length > 0) throw new Error(`Giudizi non validi:\n- ${problemi.join("\n- ")}`);
   return richiesteDaGiudicare.map((r) => perCaso.get(r.casoDUso)).filter((g) => g !== undefined);
+}
+
+/** Numeri dei passi dello scenario principale e identificativi degli scenari alternativi del testo inviato (RF-53). */
+function passiEScenari(testo: TestoCasoDUso): Set<string> {
+  return new Set([...testo.passi.map((p) => String(p.numero)), ...testo.scenariAlternativi.map((s) => s.id)]);
 }
 
 /** Giudizi degli elementi di un caso d'uso, nell'ordine della richiesta; i problemi si aggiungono a `problemi`. */

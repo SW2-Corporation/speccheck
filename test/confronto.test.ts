@@ -139,10 +139,35 @@ test("con tutti gli elementi coerenti e la lettura senza discrepanze si può pro
 
 test("un passo non riportato rende il caso d'uso parzialmente coperto e non permette di procedere", async () => {
   const lettura = await letturaCinema();
-  const giudizi = tutteCoerenti().map((g) => (g.casoDUso === "UC2" ? { ...g, nonRiportati: ["2a"] } : g));
+  const giudizi = tutteCoerenti().map((g) => (g.casoDUso === "UC2" ? { ...g, nonRiportati: ["4a"] } : g));
   const esiti = calcolaEsiti(lettura.richieste, validaGiudizi(lettura.richieste, giudizi));
   assert.deepEqual(esiti.map((e) => e.esito), ["coperto", "parzialmente coperto", "coperto"]);
   assert.match(componiRapporto(lettura, esiti), /Esito: 1 caso d'uso da controllare\. Non procedere/);
+});
+
+test("@req RF-53 @req RF-55 «nonRiportati» accetta i numeri dei passi e gli identificativi degli scenari del testo inviato", async () => {
+  const lettura = await letturaCinema();
+  // UC2 del progetto cinema: passi da 1 a 5 e lo scenario alternativo 4a
+  const giudizi = tutteCoerenti().map((g) => (g.casoDUso === "UC2" ? { ...g, nonRiportati: ["5", " 4a "] } : g));
+  const uc2 = validaGiudizi(lettura.richieste, giudizi).find((g) => g.casoDUso === "UC2");
+  assert.deepEqual(uc2?.nonRiportati, ["5", "4a"]);
+});
+
+test("@req RF-53 @req RF-55 «nonRiportati» rifiuta passi e scenari che il testo del caso d'uso non ha", async () => {
+  const lettura = await letturaCinema();
+  const giudizi = tutteCoerenti().map((g) => (g.casoDUso === "UC2" ? { ...g, nonRiportati: ["2", "6", "2a", "UC2", "4A"] } : g));
+  const errore = (() => {
+    try {
+      validaGiudizi(lettura.richieste, giudizi);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    return "";
+  })();
+  for (const n of ["6", "2a", "UC2", "4A"]) {
+    assert.ok(errore.includes(`UC2: «nonRiportati» cita «${n}», che non è un passo né uno scenario alternativo del caso d'uso`), errore);
+  }
+  assert.ok(!errore.includes("cita «2»"), errore);
 });
 
 test("validaGiudizi rifiuta giudizi mancanti, ripetuti, inventati o incompleti", async () => {
