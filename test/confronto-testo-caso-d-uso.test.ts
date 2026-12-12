@@ -33,7 +33,7 @@ test("@req RF-25 @req RF-53 la richiesta manda voci, passi numerati, scenari alt
   assert.doesNotMatch(uc3, /mermaid|usecase-beta|Diagramma/);
 });
 
-test("il testo inviato non ha le sezioni vuote e la richiesta prende il nome dal titolo del testo", () => {
+test("@req RF-25 @req RF-53 il testo inviato non ha le sezioni vuote e la richiesta prende il nome dal titolo del testo", () => {
   const lettura: LetturaPronta = {
     stato: "pronta",
     change: "prova",
