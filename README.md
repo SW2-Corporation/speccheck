@@ -90,6 +90,25 @@ I percorsi sono relativi alla radice del progetto, con `/` o `\`; non possono es
 
 Se `speccheck.json` manca, SpecCheck lo indica, rimanda a questa sezione e non legge altri file del progetto.
 
+### Che cosa legge SpecCheck
+
+Sotto i percorsi di `speccheck.json`, tolti gli esclusi, SpecCheck legge (decisioni 01 e 04):
+
+| Ingresso | File letti | File saltati |
+|---|---|---|
+| `casiDUso` | i file `.md` | gli altri file |
+| `openspec` | `specs/<capacità>/spec.md`; per ogni change di `changes/`: `proposal.md`, `design.md` e `specs/<capacità>/spec.md` | `changes/archive/` e le cartelle il cui nome comincia con «.», come OpenSpec 2.1.1 |
+| `codice` | i file `.ts`, codice e test | gli altri file |
+
+Un tipo di ingresso senza file, e un change senza `proposal.md` o senza `design.md`, sono ingressi mancanti (RF-29). Un file che c'è ma non si legge è un errore di lettura (RF-30).
+
+Perché un requisito di OpenSpec si legga:
+- il nome comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero: `REQ-12 Prestito di un libro`. Senza identificativo c'è un errore di lettura;
+- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`; REMOVED e RENAMED no;
+- la descrizione può dichiarare i casi d'uso e il tipo, in italiano, con le righe `Casi d'uso: UC1, UC1.2` e `Tipo: qualità` (tipi: `funzionale`, `qualità`, `prestazionale`, `vincolo`; senza `Tipo:` il requisito è funzionale). Una dichiarazione non valida esclude il requisito, con un errore di lettura.
+
+In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
+
 ## Struttura
 
 ```
