@@ -38,7 +38,7 @@ const casi: Array<[string, string, string[]]> = [
 ];
 
 for (const [nome, blocco, invariate] of casi) {
-  test(`i titoli di design.md si abbassano anche dopo ${nome}`, async () => {
+  test(`decisioni 01 e 04: i titoli di design.md si abbassano anche dopo ${nome}`, async () => {
     const righe = await materialeConDesign(blocco);
     // design.md sta sotto «#### design.md»: i suoi titoli scendono di quattro livelli
     assert.ok(righe.includes("###### Dopo il blocco"), "titolo dopo il blocco abbassato");
