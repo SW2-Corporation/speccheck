@@ -13,9 +13,11 @@ const RADICE = fileURLToPath(new URL("..", import.meta.url));
 const CINEMA = path.join(RADICE, "esempi", "progetto-cinema");
 const CHANGE = "gestione-biglietteria";
 
-const giudizio = (casoDUso: string, elementi: readonly string[]) => ({
+// la citazione sono le prime parole del testo inviato di ogni elemento, valida anche con il controllo di RF-55
+const primeParole = (testo: string): string => testo.replace(/[*`]/g, "").split(/\s+/).filter(Boolean).slice(0, 5).join(" ");
+const giudizio = (casoDUso: string, elementi: readonly { nome: string; testo: string }[]) => ({
   casoDUso,
-  elementi: elementi.map((nome) => ({ elemento: nome, esito: "coerente", motivazione: "motivazione", citazioni: ["una frase citata"] })),
+  elementi: elementi.map((e) => ({ elemento: e.nome, esito: "coerente", motivazione: "motivazione", citazioni: [primeParole(e.testo)] })),
   nonRiportati: [],
 });
 
@@ -56,7 +58,7 @@ test("RF-41 il giudizio si accetta per i due casi d'uso collegati e si rifiuta p
     const lettura = await leggiPerConfronto(cartella, CHANGE);
     assert.equal(lettura.stato, "pronta");
     if (lettura.stato !== "pronta") return;
-    const [uc1, uc2] = lettura.richieste.map((r) => giudizio(r.casoDUso, r.elementi.map((e) => e.nome)));
+    const [uc1, uc2] = lettura.richieste.map((r) => giudizio(r.casoDUso, r.elementi));
     const accettati = validaGiudizi(lettura.richieste, [uc1, uc2]);
     assert.deepEqual(accettati.map((g) => g.casoDUso), ["UC1", "UC2"]);
     assert.deepEqual(
@@ -64,7 +66,7 @@ test("RF-41 il giudizio si accetta per i due casi d'uso collegati e si rifiuta p
       ["UC1", "UC2"],
     );
     assert.throws(
-      () => validaGiudizi(lettura.richieste, [uc1, uc2, giudizio("UC3", ["proposal.md", "design.md"])]),
+      () => validaGiudizi(lettura.richieste, [uc1, uc2, giudizio("UC3", lettura.richieste[0]!.elementi.slice(0, 2))]),
       /il caso d'uso UC3 non è tra quelli da giudicare/,
     );
   });
