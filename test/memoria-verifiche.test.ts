@@ -1,83 +1,68 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { LetturaPronta } from "../src/confronto.ts";
 import { MemoriaVerifiche } from "../src/memoria-verifiche.ts";
 
-const richieste = (...casi: string[]) => new Map(casi.map((uc) => [uc, `testi di ${uc}`]));
-
-test("RQ-14: ricorda una richiesta per caso d'uso del change preparato", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  memoria.ricorda("aggiungi-prodotto", richieste("UC1", "UC2"));
-  assert.equal(memoria.richiesta("aggiungi-prodotto", "UC1"), "testi di UC1");
-  assert.equal(memoria.richiesta("aggiungi-prodotto", "UC2"), "testi di UC2");
-  assert.equal(memoria.richiesta("aggiungi-prodotto", "UC3"), undefined);
+/** Preparazione del change con una richiesta per caso d'uso: la memoria usa solo il change e i casi d'uso. */
+const preparazione = (change: string, ...casi: string[]): LetturaPronta => ({
+  stato: "pronta",
+  change,
+  richieste: casi.map((casoDUso) => ({ casoDUso, elementi: [] })),
+  segnalazioni: { discrepanze: [], avvisi: ["avviso della lettura"] },
 });
 
-test("RQ-14: la memoria non cambia se cambia la mappa passata alla preparazione", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  const mandate = richieste("UC1");
-  memoria.ricorda("c", mandate);
-  mandate.set("UC1", "altro");
-  assert.equal(memoria.richiesta("c", "UC1"), "testi di UC1");
+test("decisione 04: ricorda la preparazione del change, con richieste e segnalazioni della lettura, per progetto e change", () => {
+  const memoria = new MemoriaVerifiche();
+  const lettura = preparazione("aggiungi-prodotto", "UC1", "UC2");
+  memoria.ricorda("/progetto", lettura);
+  const verifica = memoria.verifica("/progetto", "aggiungi-prodotto");
+  assert.equal(verifica?.lettura, lettura);
+  assert.equal(verifica?.accettati.size, 0);
+  assert.equal(verifica?.nonOttenuti.size, 0);
+  assert.equal(memoria.verifica("/altro-progetto", "aggiungi-prodotto"), undefined);
+  assert.equal(memoria.verifica("/progetto", "altro-change"), undefined);
 });
 
-test("RF-56: conta le risposte di ogni caso d'uso, separate per caso d'uso e per change", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  memoria.ricorda("a", richieste("UC1", "UC2"));
-  memoria.ricorda("b", richieste("UC1"));
-  assert.equal(memoria.nuovoTentativo("a", "UC1"), 1);
-  assert.equal(memoria.nuovoTentativo("a", "UC1"), 2);
-  assert.equal(memoria.nuovoTentativo("a", "UC2"), 1);
-  assert.equal(memoria.nuovoTentativo("b", "UC1"), 1);
+test("RF-56: conta le risposte di ogni caso d'uso, separate per caso d'uso, change e progetto", () => {
+  const memoria = new MemoriaVerifiche();
+  memoria.ricorda("/p", preparazione("a", "UC1", "UC2"));
+  memoria.ricorda("/p", preparazione("b", "UC1"));
+  memoria.ricorda("/q", preparazione("a", "UC1"));
+  assert.equal(memoria.nuovoTentativo("/p", "a", "UC1"), 1);
+  assert.equal(memoria.nuovoTentativo("/p", "a", "UC1"), 2);
+  assert.equal(memoria.nuovoTentativo("/p", "a", "UC2"), 1);
+  assert.equal(memoria.nuovoTentativo("/p", "b", "UC1"), 1);
+  assert.equal(memoria.nuovoTentativo("/q", "a", "UC1"), 1);
 });
 
-test("RF-56: una nuova preparazione dello stesso change sostituisce richieste e tentativi", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  memoria.ricorda("c", richieste("UC1", "UC2"));
-  memoria.nuovoTentativo("c", "UC1");
-  memoria.nuovoTentativo("c", "UC1");
-  memoria.ricorda("c", richieste("UC1"));
-  assert.equal(memoria.richiesta("c", "UC2"), undefined);
-  assert.equal(memoria.nuovoTentativo("c", "UC1"), 1);
+test("RF-56, decisione 04: una nuova preparazione dello stesso change sostituisce quella in corso e riparte da zero", () => {
+  const memoria = new MemoriaVerifiche();
+  memoria.ricorda("/p", preparazione("c", "UC1", "UC2"));
+  memoria.nuovoTentativo("/p", "c", "UC1");
+  memoria.verifica("/p", "c")?.nonOttenuti.set("UC2", "motivo");
+  memoria.ricorda("/p", preparazione("c", "UC1"));
+  assert.equal(memoria.nuovoTentativo("/p", "c", "UC2"), undefined);
+  assert.equal(memoria.nuovoTentativo("/p", "c", "UC1"), 1);
+  assert.equal(memoria.verifica("/p", "c")?.nonOttenuti.size, 0);
 });
 
-test("decisione 04: senza preparazione, o dopo averlo dimenticato, il change non ha richieste né tentativi", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  assert.equal(memoria.richiesta("c", "UC1"), undefined);
-  assert.equal(memoria.nuovoTentativo("c", "UC1"), undefined);
-  memoria.ricorda("c", richieste("UC1"));
-  assert.equal(memoria.nuovoTentativo("c", "UC9"), undefined);
-  memoria.dimentica("c");
-  assert.equal(memoria.richiesta("c", "UC1"), undefined);
-  assert.equal(memoria.nuovoTentativo("c", "UC1"), undefined);
-});
-
-test("RQ-14: una preparazione senza casi d'uso non ha richieste né tentativi e non tocca gli altri change", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  memoria.ricorda("a", richieste("UC1"));
-  memoria.ricorda("vuoto", richieste());
-  assert.equal(memoria.richiesta("vuoto", "UC1"), undefined);
-  assert.equal(memoria.nuovoTentativo("vuoto", "UC1"), undefined);
-  assert.equal(memoria.richiesta("a", "UC1"), "testi di UC1");
-  assert.equal(memoria.nuovoTentativo("a", "UC1"), 1);
+test("decisione 04: senza preparazione, o dopo averlo dimenticato, il change non ha verifica né tentativi", () => {
+  const memoria = new MemoriaVerifiche();
+  assert.equal(memoria.nuovoTentativo("/p", "c", "UC1"), undefined);
+  memoria.ricorda("/p", preparazione("c", "UC1"));
+  assert.equal(memoria.nuovoTentativo("/p", "c", "UC9"), undefined);
+  memoria.dimentica("/p", "c");
+  assert.equal(memoria.verifica("/p", "c"), undefined);
+  assert.equal(memoria.nuovoTentativo("/p", "c", "UC1"), undefined);
 });
 
 test("decisione 04: dimenticare un change, anche mai preparato, lascia invariati gli altri change in corso", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  memoria.ricorda("a", richieste("UC1"));
-  memoria.ricorda("b", richieste("UC1"));
-  memoria.nuovoTentativo("a", "UC1");
-  memoria.dimentica("mai-preparato");
-  memoria.dimentica("b");
-  assert.equal(memoria.richiesta("a", "UC1"), "testi di UC1");
-  assert.equal(memoria.nuovoTentativo("a", "UC1"), 2);
-  assert.equal(memoria.richiesta("b", "UC1"), undefined);
-});
-
-test("RF-56: la richiesta ricordata resta la stessa a ogni nuovo tentativo del caso d'uso", () => {
-  const memoria = new MemoriaVerifiche<string>();
-  memoria.ricorda("c", richieste("UC1"));
-  for (let atteso = 1; atteso <= 3; atteso++) {
-    assert.equal(memoria.nuovoTentativo("c", "UC1"), atteso);
-    assert.equal(memoria.richiesta("c", "UC1"), "testi di UC1");
-  }
+  const memoria = new MemoriaVerifiche();
+  memoria.ricorda("/p", preparazione("a", "UC1"));
+  memoria.ricorda("/p", preparazione("b", "UC1"));
+  memoria.nuovoTentativo("/p", "a", "UC1");
+  memoria.dimentica("/p", "mai-preparato");
+  memoria.dimentica("/p", "b");
+  assert.equal(memoria.nuovoTentativo("/p", "a", "UC1"), 2);
+  assert.equal(memoria.verifica("/p", "b"), undefined);
 });

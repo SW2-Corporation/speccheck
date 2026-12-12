@@ -7,11 +7,10 @@ import { Plugin } from "@opencode/plugin";
 import { VERSIONE, descriviStato } from "./stato.ts";
 import { relative } from "node:path";
 import { controllaScrittura } from "./blocco-scritture.ts";
-import { leggiPerConfronto, preparaConfronto } from "./confronto.ts";
 import { ESITI_ELEMENTO } from "./esito-caso-d-uso.ts";
 import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "./richieste.ts";
 import { COMANDO_ULTIMA_VERIFICA, changeDelComando, testoUltimaVerifica } from "./ultima-verifica.ts";
-import { concludiERegistra } from "./verifica-confronto.ts";
+import { VerificaChange } from "./verifica-confronto.ts";
 import { leggiVerifiche } from "./verifiche.ts";
 
 const PROGETTO = {
@@ -27,6 +26,8 @@ const CHANGE = {
 export default Plugin.define({
   id: "speccheck",
   async setup(ctx) {
+    // decisione 04: una sola Verifica di un change, che tiene la memoria tra i due tool
+    const verifica = new VerificaChange();
     await ctx.tool.transform((editor) => {
       editor.add({
         name: "speccheck_stato",
@@ -55,15 +56,14 @@ export default Plugin.define({
         },
         async execute(input) {
           const richiesta = leggiRichiestaConfronto(input);
-          const lettura = await leggiPerConfronto(risolviCartellaProgetto(ctx.location.directory, richiesta.progetto), richiesta.change);
-          return { content: lettura.stato === "ferma" ? lettura.messaggio : preparaConfronto(lettura) };
+          return { content: await verifica.preparaVerifica(risolviCartellaProgetto(ctx.location.directory, richiesta.progetto), richiesta.change) };
         },
       });
 
       editor.add({
         name: "speccheck_rapporto_confronto",
         description:
-          "Ultimo passo della skill speccheck-confronto. Riceve il giudizio di ogni elemento collegato a ogni caso d'uso, lo controlla, calcola gli esiti dei casi d'uso, registra la verifica del change nella cartella dei risultati del progetto e restituisce il rapporto e il riepilogo della verifica, con i casi d'uso non trovati nella proposta.",
+          "Ultimo passo della skill speccheck-confronto. Riceve il giudizio di ogni elemento collegato a ogni caso d'uso e lo controlla sui testi mandati dal primo strumento. Tiene i giudizi accettati e dice quali casi d'uso rimandare, una volta sola. Quando ogni caso d'uso ha un giudizio accettato o non ottenuto, calcola gli esiti, registra la verifica del change nella cartella dei risultati del progetto e restituisce il rapporto e il riepilogo della verifica, con i casi d'uso non trovati nella proposta.",
         input: {
           type: "object",
           properties: {
@@ -108,9 +108,9 @@ export default Plugin.define({
         async execute(input) {
           const richiesta = leggiRichiestaRapporto(input);
           const radice = risolviCartellaProgetto(ctx.location.directory, richiesta.progetto);
-          const lettura = await leggiPerConfronto(radice, richiesta.change);
-          if (lettura.stato === "ferma") return { content: lettura.messaggio };
-          const { rapporto, riepilogo, file, nonTrovati } = await concludiERegistra(radice, lettura, richiesta.giudizi);
+          const conclusa = await verifica.concludiVerifica(radice, richiesta.change, richiesta.giudizi);
+          if (conclusa.stato !== "registrata") return { content: conclusa.testo };
+          const { rapporto, riepilogo, file, nonTrovati } = conclusa;
           const registrata = relative(radice, file);
           return {
             content: [rapporto, "## Verifica registrata", "", `File: ${registrata}`, "", riepilogo, ""].join("\n"),

@@ -4,9 +4,10 @@
 // Il modello giudica ogni elemento (RF-52-RF-54); il secondo strumento controlla il giudizio e calcola senza il modello
 // l'esito del caso d'uso (RF-42, CV-3) e i casi d'uso non trovati nella proposta (RF-146).
 // Una richiesta i cui testi superano il limite di dimensione non parte e il giudizio non è ottenuto (RF-58, decisione 04).
-// Fuori da questo modulo: controllo testuale delle citazioni (docs#215, punto 11) e calcolo del limite (punto 12).
+// Il controllo testuale delle citazioni (docs#215, punto 11) e il calcolo del limite (punto 12) stanno in moduli propri.
 
 import { changeInesistente } from "./change-inesistente.ts";
+import { PAROLE_MINIME_CITAZIONE, problemiCitazioni } from "./citazioni.ts";
 import { elementiCollegati } from "./elementi-change.ts";
 import { ESITI_ELEMENTO, esitoCasoDUso, type EsitoCasoDUso, type EsitoElementoCollegato } from "./esito-caso-d-uso.ts";
 import { leggiIngressi, type IngressiLettiCompleti } from "./ingressi.ts";
@@ -39,8 +40,16 @@ export interface Richiesta {
   readonly nonOttenuto?: string;
 }
 
+/**
+ * Testi che la richiesta manda al modello, senza le istruzioni della skill: attori e relazioni, testo del caso d'uso ed
+ * elementi collegati. Li contano il limite (docs#215, punto 12) e il controllo delle citazioni (punto 11).
+ */
+function testiDellaRichiesta(richiesta: Pick<Richiesta, "attoriERelazioni" | "testo" | "elementi">): string[] {
+  return [richiesta.attoriERelazioni ?? "", richiesta.testo ? testoDelCasoDUso(richiesta.testo) : "", ...richiesta.elementi.map((e) => e.testo)];
+}
+
 /** Una richiesta va al modello se il caso d'uso ha un testo, i documenti del change si leggono e i testi stanno nel limite. */
-function daGiudicare(richiesta: Richiesta): boolean {
+export function daGiudicare(richiesta: Richiesta): richiesta is Richiesta & { readonly testo: TestoCasoDUso } {
   return richiesta.testo !== undefined && richiesta.nonOttenuto === undefined;
 }
 
@@ -120,7 +129,7 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
     const { attori = [], relazioni = [] } = ingressi.casiDUso;
     const attoriERelazioni = testoAttoriERelazioni(collegati.casoUso, attori, relazioni);
     // contano i testi che la richiesta manda, senza le istruzioni (docs#215, punto 12)
-    const limite = controllaLimite([attoriERelazioni, testoDelCasoDUso(testo), ...elementi.map((e) => e.testo)]);
+    const limite = controllaLimite(testiDellaRichiesta({ attoriERelazioni, testo, elementi }));
     // un documento del change che non si legge ha escluso dati: «non giudicato», non «non trovato» (A9, docs#215 punto 7)
     const nonLetti = letto.nonLetti ?? [];
     const nonOttenuto = nonLetti.length
@@ -186,7 +195,7 @@ export function preparaConfronto(lettura: LetturaPronta): string {
     "",
     ...ESITI_ELEMENTO.map((esito) => `- \`${esito}\`: ${DEFINIZIONI[esito]}`),
     "",
-    "Per ogni elemento scrivi la motivazione e almeno una citazione: una frase copiata parola per parola dal testo dell'elemento o del caso d'uso.",
+    `Per ogni elemento scrivi la motivazione e almeno una citazione: una frase di almeno ${PAROLE_MINIME_CITAZIONE} parole copiata parola per parola dal testo dell'elemento o del caso d'uso.`,
     "In `nonRiportati` elenca i passi dello scenario principale (per esempio \"9\") e gli scenari alternativi (per esempio \"4a\") del caso d'uso che nessun elemento riporta; se non ce ne sono, un elenco vuoto.",
     "",
     "Poi chiama lo strumento `speccheck_rapporto_confronto` con un giudizio per ogni caso d'uso da giudicare, in questa forma:",
@@ -255,53 +264,102 @@ function eOggetto(valore: unknown): valore is Record<string, unknown> {
   return typeof valore === "object" && valore !== null && !Array.isArray(valore);
 }
 
+/** Esito del controllo di una risposta, caso d'uso per caso d'uso (decisione 04, tentativi del giudizio). */
+export interface ControlloGiudizi {
+  /** Giudizi accettati, nell'ordine delle richieste. */
+  readonly accettati: Giudizio[];
+  /** Problemi dei casi d'uso da giudicare il cui giudizio non è accettato: contano come una risposta (RF-56). */
+  readonly problemi: ReadonlyMap<string, readonly string[]>;
+  /** Voci che non riguardano un caso d'uso da giudicare: non contano e non fermano le altre. */
+  readonly nonAttribuibili: readonly string[];
+}
+
 /**
- * Controlla la risposta del modello: un giudizio per ogni caso d'uso da giudicare, con ogni elemento della richiesta
- * una e una sola volta, un esito ammesso, una motivazione e almeno una citazione (RF-55, docs#215 punto 10).
- * Restituisce i giudizi nell'ordine delle richieste. Non controlla che le citazioni compaiano nei testi (punto 11).
+ * Controlla la risposta del modello caso d'uso per caso d'uso: per ogni caso d'uso da giudicare, ogni elemento della
+ * richiesta una e una sola volta, un esito ammesso, una motivazione e almeno una citazione, e passi e scenari non
+ * riportati che esistono nel testo del caso d'uso (RF-53, RF-55, docs#215 punto 10). Ogni citazione deve comparire nei
+ * testi della richiesta di quel caso d'uso e avere almeno 3 parole (punto 11). Due giudizi dello stesso caso d'uso
+ * sono un problema di quel caso d'uso; un caso d'uso senza giudizio nella risposta non compare. Le voci dei casi d'uso
+ * in `chiusi` (già giudicati, con la descrizione) si ignorano. Una risposta che non è un elenco si rifiuta.
  */
-export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown): Giudizio[] {
+export function controllaGiudizi(
+  richieste: readonly Richiesta[],
+  risposta: unknown,
+  chiusi: ReadonlyMap<string, string> = new Map(),
+): ControlloGiudizi {
   if (!Array.isArray(risposta)) {
     throw new Error("I giudizi devono essere un elenco di oggetti { casoDUso, elementi, nonRiportati }");
   }
   const richiesteDaGiudicare = richieste.filter(daGiudicare);
-  const problemi: string[] = [];
+  const nonAttribuibili: string[] = [];
+  const problemi = new Map<string, string[]>();
   const perCaso = new Map<string, Giudizio>();
-  const visti = new Set<string>();
 
   risposta.forEach((voce: unknown, i) => {
     const posizione = `giudizio ${i + 1}`;
     if (!eOggetto(voce)) {
-      problemi.push(`${posizione}: non è un oggetto`);
+      nonAttribuibili.push(`${posizione}: non è un oggetto`);
+      return;
+    }
+    const chiuso = chiusi.get(String(voce["casoDUso"]));
+    if (chiuso !== undefined) {
+      nonAttribuibili.push(`${posizione}: ${String(voce["casoDUso"])} ${chiuso}: questo giudizio si ignora`);
       return;
     }
     const richiesta = richiesteDaGiudicare.find((r) => r.casoDUso === voce["casoDUso"]);
     if (richiesta === undefined) {
-      problemi.push(`${posizione}: il caso d'uso ${String(voce["casoDUso"])} non è tra quelli da giudicare`);
+      nonAttribuibili.push(`${posizione}: il caso d'uso ${String(voce["casoDUso"])} non è tra quelli da giudicare`);
       return;
     }
     const id = richiesta.casoDUso;
-    if (visti.has(id)) {
-      problemi.push(`${posizione}: ${id} ha già un giudizio`);
+    const delCaso = problemi.get(id) ?? [];
+    problemi.set(id, delCaso);
+    if (perCaso.has(id) || delCaso.length > 0) {
+      perCaso.delete(id);
+      delCaso.push(`${posizione}: ${id} ha già un giudizio`);
       return;
     }
-    visti.add(id);
-    const prima = problemi.length;
-    const elementi = validaElementi(id, richiesta, voce["elementi"], problemi);
+    const elementi = validaElementi(id, richiesta, voce["elementi"], delCaso);
     const nonRiportati = voce["nonRiportati"];
     if (!Array.isArray(nonRiportati) || !nonRiportati.every((n) => typeof n === "string" && n.trim() !== "")) {
-      problemi.push(`${id}: «nonRiportati» deve essere un elenco di passi e scenari, anche vuoto`);
+      delCaso.push(`${id}: «nonRiportati» deve essere un elenco di passi e scenari, anche vuoto`);
+    } else {
+      const ammessi = passiEScenari(richiesta.testo);
+      for (const n of nonRiportati as string[]) {
+        if (!ammessi.has(n.trim())) {
+          delCaso.push(`${id}: «nonRiportati» cita «${n.trim()}», che non è un passo né uno scenario alternativo del caso d'uso`);
+        }
+      }
     }
-    if (problemi.length === prima) {
+    if (delCaso.length === 0) {
       perCaso.set(id, { casoDUso: id, elementi, nonRiportati: (nonRiportati as string[]).map((n) => n.trim()) });
     }
   });
 
-  for (const richiesta of richiesteDaGiudicare) {
-    if (!visti.has(richiesta.casoDUso)) problemi.push(`manca il giudizio di ${richiesta.casoDUso}`);
-  }
-  if (problemi.length > 0) throw new Error(`Giudizi non validi:\n- ${problemi.join("\n- ")}`);
-  return richiesteDaGiudicare.map((r) => perCaso.get(r.casoDUso)).filter((g) => g !== undefined);
+  for (const [id, delCaso] of problemi) if (delCaso.length === 0) problemi.delete(id);
+  const accettati = richiesteDaGiudicare.map((r) => perCaso.get(r.casoDUso)).filter((g) => g !== undefined);
+  return { accettati, problemi, nonAttribuibili };
+}
+
+/**
+ * Controlla la risposta del modello in una volta sola, come `controllaGiudizi`, e la rifiuta tutta se un caso d'uso da
+ * giudicare manca o ha un problema, o se una voce non riguarda un caso d'uso da giudicare. Restituisce i giudizi
+ * nell'ordine delle richieste.
+ */
+export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown): Giudizio[] {
+  const { accettati, problemi, nonAttribuibili } = controllaGiudizi(richieste, risposta);
+  const mancanti = richieste
+    .filter(daGiudicare)
+    .filter((r) => !problemi.has(r.casoDUso) && !accettati.some((g) => g.casoDUso === r.casoDUso))
+    .map((r) => `manca il giudizio di ${r.casoDUso}`);
+  const tutti = [...nonAttribuibili, ...[...problemi.values()].flat(), ...mancanti];
+  if (tutti.length > 0) throw new Error(`Giudizi non validi:\n- ${tutti.join("\n- ")}`);
+  return accettati;
+}
+
+/** Numeri dei passi dello scenario principale e identificativi degli scenari alternativi del testo inviato (RF-53). */
+function passiEScenari(testo: TestoCasoDUso): Set<string> {
+  return new Set([...testo.passi.map((p) => String(p.numero)), ...testo.scenariAlternativi.map((s) => s.id)]);
 }
 
 /** Giudizi degli elementi di un caso d'uso, nell'ordine della richiesta; i problemi si aggiungono a `problemi`. */
@@ -333,8 +391,10 @@ function validaElementi(id: string, richiesta: Richiesta, valore: unknown, probl
     } else if (valide.length === 0) {
       problemi.push(`${id}, ${nome}: serve almeno una citazione`);
     } else {
+      const citazioniErrate = problemiCitazioni(valide, testiDellaRichiesta(richiesta));
+      problemi.push(...citazioniErrate.map((problema) => `${id}, ${nome}: ${problema}`));
       const giudizio = { elemento: nome, esito: esito as EsitoElementoCollegato, motivazione: motivazione.trim() };
-      perNome.set(nome, { ...giudizio, citazioni: valide.map((c) => c.trim()) });
+      if (citazioniErrate.length === 0) perNome.set(nome, { ...giudizio, citazioni: valide.map((c) => c.trim()) });
     }
   }
   for (const nome of nomi.filter((n) => !visti.has(n))) problemi.push(`${id}: manca il giudizio dell'elemento ${nome}`);
