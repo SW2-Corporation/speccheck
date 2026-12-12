@@ -59,17 +59,17 @@ const GIUDIZI = [
     elementi: [
       elemento("proposal.md", "coerente", "Tratta l'acquisto del biglietto.", ["acquisto del biglietto"]),
       elemento("design.md", "incoerente", "Il design invia il codice per SMS, il caso d'uso per email.", ["invia il codice"]),
-      elemento("RF-2", "coerente", "Consultazione delle proiezioni come nel caso d'uso.", ["proiezioni disponibili"]),
-      elemento("RF-3", "coerente", "Selezione della poltrona come nel caso d'uso.", ["poltrona libera"]),
-      elemento("RF-4", "incoerente", "Il requisito manda il codice per SMS, il caso d'uso per email.", ["via SMS"]),
+      elemento("RF-2", "coerente", "Consultazione delle proiezioni come nel caso d'uso.", ["consultare le proiezioni disponibili"]),
+      elemento("RF-3", "coerente", "Selezione della poltrona come nel caso d'uso.", ["una poltrona libera"]),
+      elemento("RF-4", "incoerente", "Il requisito manda il codice per SMS, il caso d'uso per email.", ["codice via SMS"]),
     ],
     nonRiportati: [],
   },
   {
     casoDUso: "UC2",
     elementi: [
-      elemento("proposal.md", "coerente", "Tratta l'autenticazione.", ["autenticazione"]),
-      elemento("design.md", "coerente", "Il design prevede l'autenticazione.", ["autenticazione"]),
+      elemento("proposal.md", "coerente", "Tratta l'autenticazione.", ["Autenticazione degli utenti registrati"]),
+      elemento("design.md", "coerente", "Il design prevede l'autenticazione.", ["gestisce la verifica delle credenziali"]),
       elemento("RF-1", "coerente", "Login con email e password come nel caso d'uso.", ["indirizzo email e password"]),
     ],
     nonRiportati: [],
@@ -77,8 +77,8 @@ const GIUDIZI = [
   {
     casoDUso: "UC3",
     elementi: [
-      elemento("proposal.md", "non pertinente", "La proposta non parla di codici sconto.", ["codice sconto"]),
-      elemento("design.md", "non pertinente", "Il design non parla di codici sconto.", ["codice sconto"]),
+      elemento("proposal.md", "non pertinente", "La proposta non parla di codici sconto.", ["inserire un codice sconto"]),
+      elemento("design.md", "non pertinente", "Il design non parla di codici sconto.", ["inserire un codice sconto"]),
     ],
     nonRiportati: [],
   },
