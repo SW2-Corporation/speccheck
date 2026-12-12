@@ -25,13 +25,29 @@ export const MESSAGGIO_CONFIGURAZIONE_MANCANTE =
   `Manca la configurazione della verifica: il progetto non ha ${FILE_CONFIGURAZIONE} nella radice. ` +
   `Per crearla segui la sezione «Configurazione della verifica» del README di SpecCheck.`;
 
+/**
+ * Dove o perché `JSON.parse` si ferma, detto in italiano (RV-16): il messaggio di Node.js è in inglese e a volte ripete
+ * tutto il contenuto del file, come per gli errori del file system di `ingressi.ts`.
+ */
+function dettaglioJsonNonValido(errore: unknown): string | undefined {
+  // legge le forme dei messaggi di JSON.parse di Node.js 26: con una forma nuova il motivo resta senza dettaglio
+  const messaggio = String((errore as Error).message);
+  const posizione = /\(line (\d+) column (\d+)\)/.exec(messaggio);
+  if (posizione) return `riga ${posizione[1]}, colonna ${posizione[2]}`;
+  const carattere = /^Unexpected token '(.)'/.exec(messaggio);
+  if (carattere) return `carattere inatteso «${carattere[1]}»`;
+  if (messaggio.startsWith("Unexpected end of JSON input")) return "il testo finisce prima del previsto";
+  return undefined;
+}
+
 /** Controlla il contenuto di `speccheck.json` e ne ricava percorsi ed esclusi di ogni tipo di ingresso. */
 export function analizzaConfigurazione(testo: string): EsitoConfigurazione {
   let dati: unknown;
   try {
     dati = JSON.parse(testo);
   } catch (errore) {
-    return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non è un JSON valido: ${(errore as Error).message}`] };
+    const dettaglio = dettaglioJsonNonValido(errore);
+    return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} non è un JSON valido${dettaglio ? ` (${dettaglio})` : ""}`] };
   }
   if (!eOggetto(dati)) {
     return { stato: "non valida", errori: [`${FILE_CONFIGURAZIONE} deve contenere un oggetto JSON`] };
