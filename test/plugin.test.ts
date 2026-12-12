@@ -64,8 +64,8 @@ test("gli strumenti del confronto leggono il progetto cinema, restituiscono mate
   const fermo = await prepara.execute({ progetto: "esempi/progetto-cinema", change: "inesistente" }, {});
   assert.match(String(fermo.content), /Il change inesistente non esiste/);
   const fermoRapporto = await rapporto.execute({ progetto: "esempi/progetto-cinema", change: "inesistente", giudizi: [] }, {});
-  assert.match(String(fermoRapporto.content), /Il change inesistente non esiste/);
-  // RF-148: un change inesistente non si registra
+  // decisione 04: il change inesistente non ha preparazione in memoria; RF-148: non si registra
+  assert.match(String(fermoRapporto.content), /Nessuna preparazione in corso del change inesistente: richiama speccheck_prepara_confronto/);
   await assert.rejects(readdir(path.join(cinema, CARTELLA_VERIFICHE)), { code: "ENOENT" });
 
   const giudizio = (casoDUso: string, nomi: string[], esito: string) => ({

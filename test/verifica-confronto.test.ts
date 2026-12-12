@@ -4,14 +4,14 @@ import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { leggiPerConfronto, type EsitoConfronto, type LetturaPronta } from "../src/confronto.ts";
+import type { EsitoConfronto, LetturaPronta } from "../src/confronto.ts";
 import { NON_APPLICARE, NON_TROVATO_NELLA_PROPOSTA } from "../src/riepilogo-change.ts";
 import {
   COLLEGAMENTO_NON_PERTINENTE,
   INCOERENTE,
   NON_DETERMINABILE,
   PARZIALMENTE_COPERTO,
-  concludiERegistra,
+  VerificaChange,
   verificaDelChange,
 } from "../src/verifica-confronto.ts";
 import { CARTELLA_VERIFICHE, leggiVerifiche, ultimaVerificaDiUnChange } from "../src/verifiche.ts";
@@ -113,6 +113,15 @@ test("A16: un caso d'uso non giudicato è un avviso; le segnalazioni della lettu
   assert.deepEqual(verifica.avvisi, ["caso d'uso non giudicato: UC9", "ingresso mancante: casi d'uso"]);
 });
 
+/** Prepara e conclude la verifica del change del progetto cinema in una volta; deve registrarla. */
+async function preparaEConcludi(cartella: string, giudizi: unknown) {
+  const verifica = new VerificaChange();
+  await verifica.preparaVerifica(cartella, "gestione-biglietteria");
+  const conclusa = await verifica.concludiVerifica(cartella, "gestione-biglietteria", giudizi, DATA);
+  assert.equal(conclusa.stato, "registrata");
+  return conclusa;
+}
+
 async function conCinema(prova: (cartella: string) => Promise<void>): Promise<void> {
   const cartella = await mkdtemp(path.join(tmpdir(), "speccheck-registra-"));
   try {
@@ -135,9 +144,7 @@ const GIUDIZI_CINEMA = [
 
 test("RF-144, RF-76: la verifica del change si registra e diventa l'ultima verifica del change (RV-36)", () =>
   conCinema(async (cartella) => {
-    const letta = await leggiPerConfronto(cartella, "gestione-biglietteria");
-    assert.equal(letta.stato, "pronta");
-    const { file, nonTrovati, rapporto } = await concludiERegistra(cartella, letta, GIUDIZI_CINEMA, DATA);
+    const { file, nonTrovati, rapporto } = await preparaEConcludi(cartella, GIUDIZI_CINEMA);
     assert.equal(path.dirname(file), path.join(cartella, CARTELLA_VERIFICHE));
     assert.deepEqual(nonTrovati, ["UC3"]);
     assert.match(rapporto, /^# Rapporto di SpecCheck: change gestione-biglietteria/);
@@ -155,19 +162,19 @@ test("RF-144, RF-76: la verifica del change si registra e diventa l'ultima verif
 
 test("RF-78, RF-151, RF-152: il riepilogo della verifica registrata conta gli esiti e dice di non applicare il change", () =>
   conCinema(async (cartella) => {
-    const letta = await leggiPerConfronto(cartella, "gestione-biglietteria");
-    assert.equal(letta.stato, "pronta");
-    const { riepilogo } = await concludiERegistra(cartella, letta, GIUDIZI_CINEMA, DATA);
+    const { riepilogo } = await preparaEConcludi(cartella, GIUDIZI_CINEMA);
     assert.match(riepilogo, /^Verifica di un change: gestione-biglietteria \(2026-12-10T10:00:00\.000Z\)/);
     assert.match(riepilogo, /Casi d'uso per esito: coperto 2, non coperto 1/);
     assert.match(riepilogo, /Casi d'uso non trovati nella proposta: UC3 Applicare un codice sconto/);
     assert.ok(riepilogo.trimEnd().endsWith(NON_APPLICARE));
   }));
 
-test("con i giudizi rifiutati la verifica non si registra", () =>
+test("RF-56: senza un giudizio per ogni caso d'uso la verifica non si registra; una risposta che non è un elenco si rifiuta", () =>
   conCinema(async (cartella) => {
-    const letta = await leggiPerConfronto(cartella, "gestione-biglietteria");
-    assert.equal(letta.stato, "pronta");
-    await assert.rejects(concludiERegistra(cartella, letta, [], DATA), /Giudizi non validi/);
+    const verifica = new VerificaChange();
+    await verifica.preparaVerifica(cartella, "gestione-biglietteria");
+    const conclusa = await verifica.concludiVerifica(cartella, "gestione-biglietteria", [], DATA);
+    assert.equal(conclusa.stato, "da completare");
+    await assert.rejects(verifica.concludiVerifica(cartella, "gestione-biglietteria", { casoDUso: "UC1" }, DATA), /devono essere un elenco/);
     await assert.rejects(readdir(path.join(cartella, CARTELLA_VERIFICHE)), { code: "ENOENT" });
   }));
