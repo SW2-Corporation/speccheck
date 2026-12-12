@@ -95,7 +95,9 @@ test("RF-58, RF-51: attori e relazioni contano per il limite di dimensione della
     await writeFile(file, testo.replace("actor Utente\n", `actor Utente("${"x".repeat(LIMITE_CARATTERI_RICHIESTA)}")\n`));
     const uc2 = (await lettura(cartella)).richieste.find((r) => r.casoDUso === "UC2");
     assert.ok(uc2?.testo !== undefined);
-    const senzaAttori = uc2.testo.testo.length + uc2.elementi.reduce((n, e) => n + e.testo.length, 0);
+    // il testo di UC2 mandato al modello viene dal suo file e non è più lungo del file
+    const fileUC2 = path.join(cartella, "casi-d-uso", "UC2-autenticarsi.md");
+    const senzaAttori = (await readFile(fileUC2, "utf8")).length + uc2.elementi.reduce((n, e) => n + e.testo.length, 0);
     assert.ok(senzaAttori < LIMITE_CARATTERI_RICHIESTA, "testo ed elementi di UC2 stanno nel limite");
     assert.ok(uc2.attoriERelazioni?.includes("x".repeat(LIMITE_CARATTERI_RICHIESTA)));
     assert.notEqual(uc2.nonOttenuto, undefined);
