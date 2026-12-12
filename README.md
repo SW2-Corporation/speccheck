@@ -297,6 +297,34 @@ Risultati: ogni modello che ha risposto ha letto tutti gli attori, i casi d'uso,
 
 Limiti: un solo diagramma, disegnato da Mermaid e non a mano; i modelli gratuiti e la loro disponibilità cambiano nel tempo. Una lettura da immagini nel prodotto dovrebbe quindi controllare le relazioni lette prima di usarle.
 
+## Prova del giudizio di implementazione
+
+RV-29 chiede che il Proof of Concept provi il giudizio di implementazione su almeno tre requisiti del progetto di prova. Come prevede la decisione 04, è una prova con l'agente, senza componenti di SpecCheck: nel Proof of Concept nessun componente registra il giudizio di implementazione, e il contenuto del giudizio è quello di RF-69-RF-74.
+
+Prova del 2026-12-10, su Windows 11 con Node.js 26.13.1, OpenCode 2.3.2 e il modello gratuito `opencode/deepseek-v4.1-flash-free` (decisione VE-2026-11-17.5):
+
+1. Materiale: una copia di `esempi/progetto-cinema/casi-d-uso/`, `esempi/progetto-cinema/codice/` e della spec `esempi/progetto-cinema/openspec/changes/gestione-biglietteria/specs/biglietteria/spec.md`, senza `discrepanze.md`. Ogni sessione è nuova, in una cartella temporanea con la sola copia: l'agente non vede il repository, il README né i test.
+2. Comando, dalla cartella della copia:
+   ```
+   <speccheck>/node_modules/.bin/opencode run --standalone --model opencode/deepseek-v4.1-flash-free "<domanda>"
+   ```
+   La domanda chiede, per RF-1-RF-5 della spec, il giudizio di implementazione con i contenuti di RF-69-RF-74: un esito tra i cinque di RF-72, la descrizione del comportamento del codice, le parti del requisito non realizzate, le parti di codice non pertinenti, la motivazione e le evidenze con file e righe; risposta solo in JSON, nessun file modificato.
+3. Controllo di ogni giudizio come chiede RF-75: esito tra quelli ammessi, descrizione e motivazione presenti, ogni file citato esistente e ogni intervallo di righe dentro il file.
+
+Sono state fatte sei sessioni, tutte concluse in 128-277 s. Nelle prime tre il codice aveva ancora, in testa a `biglietteria-service.ts`, il commento che elencava le discrepanze note, e la prima lo cita nel giudizio di RF-4: quelle tre non misurano il giudizio. Contano le sessioni 4-6, fatte senza il commento, come è oggi il codice. In ogni sessione l'agente ha letto solo i file della copia.
+
+| Requisito | Sessione 4 | Sessione 5 | Sessione 6 | Evidenze |
+|---|---|---|---|---|
+| RF-1 Autenticazione utente | implementato | implementato | implementato | 4-6 |
+| RF-2 Consultazione di proiezioni e poltrone | implementato | implementato | implementato | 4-6 |
+| RF-3 Selezione della poltrona e prezzo base | implementato | implementato | implementato | 4 |
+| RF-4 Pagamento ed emissione del biglietto | implementato | implementato | implementato | 5-9 |
+| RF-5 Annullamento del biglietto | implementato | implementato | implementato | 4-7 |
+
+Risultati: 30 giudizi su 30 superano il controllo di RF-75, e nelle tre sessioni che contano i 15 giudizi sono concordi. Il codice target implementa il change, quindi l'esito atteso è «implementato» per tutti e cinque i requisiti: le discrepanze di `discrepanze.md` sono tra casi d'uso e documenti di OpenSpec, non tra requisiti e codice. L'agente le nota comunque nelle motivazioni, senza cambiare l'esito: la 1 (SMS invece di email) nella motivazione di RF-4 in tutte e tre le sessioni, la 2 (nessun codice sconto) in quella di RF-4 nelle sessioni 5 e 6, la 3 (annullamento senza caso d'uso) in quella di RF-5 nella sessione 6.
+
+Limiti: un solo modello gratuito, la cui disponibilità cambia nel tempo; il progetto di prova non ha requisiti realizzati in parte o in modo errato, quindi la prova non mostra esiti diversi da «implementato». Il resoconto completo, con le versioni e la domanda, è in SW2-Corporation/docs#312.
+
 ## Licenza
 
 MIT, vedi `LICENSE`.
