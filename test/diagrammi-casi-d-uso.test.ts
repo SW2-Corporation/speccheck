@@ -128,7 +128,7 @@ test("RV-10 RF-30 un errore di sintassi di Mermaid ha la riga del file ed esclud
   const letti = await leggiDiagramma({ file: "c.md", testo: fileCon("usecase-beta\ndirection LR\nactor A\n  A -- -- UC1") });
   assert.equal(letti.errori.length, 1);
   assert.equal(letti.errori[0]?.riga, R + 3);
-  assert.match(letti.errori[0]?.motivo ?? "", /^sintassi di Mermaid non valida: .*at line 4/);
+  assert.match(letti.errori[0]?.motivo ?? "", /^sintassi di Mermaid non valida alla colonna 8: /);
   assert.deepEqual([letti.attori, letti.casiDUso, letti.relazioni], [[], [], []]);
 });
 

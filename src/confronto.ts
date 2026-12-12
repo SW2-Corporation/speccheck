@@ -32,11 +32,14 @@ export interface Richiesta {
   /** Attori e relazioni dei diagrammi che riguardano il caso d'uso, come li riceve il modello (RF-51). */
   readonly attoriERelazioni?: string;
   readonly elementi: readonly Elemento[];
-  /** Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58). */
+  /**
+   * Motivo per cui la richiesta non parte: i suoi testi superano il limite di dimensione (RF-58), oppure un documento
+   * del change non si legge e un errore di lettura ha escluso dati (RF-66, A9; docs#215 punto 7).
+   */
   readonly nonOttenuto?: string;
 }
 
-/** Una richiesta va al modello se il caso d'uso ha un testo e i testi della richiesta stanno nel limite (RF-58). */
+/** Una richiesta va al modello se il caso d'uso ha un testo, i documenti del change si leggono e i testi stanno nel limite. */
 function daGiudicare(richiesta: Richiesta): richiesta is Richiesta & { readonly testo: TestoCasoDUso } {
   return richiesta.testo !== undefined && richiesta.nonOttenuto === undefined;
 }
@@ -87,6 +90,12 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
   const { ingressi } = esito;
   const letto = ingressi.change.find((c) => c.change === change);
   if (letto === undefined) return { stato: "ferma", messaggio: changeInesistente(change, ingressi.change) ?? "" };
+  if (letto.casiUso.length === 0 && letto.nonLetti?.includes("proposal.md")) {
+    return {
+      stato: "ferma",
+      messaggio: `Il change ${change} non ha casi d'uso da cercare: proposal.md non si legge (errore di lettura). Il confronto non si fa.`,
+    };
+  }
   if (letto.casiUso.length === 0) {
     return {
       stato: "ferma",
@@ -112,12 +121,19 @@ export async function leggiPerConfronto(radice: string, change: string): Promise
     const attoriERelazioni = testoAttoriERelazioni(collegati.casoUso, attori, relazioni);
     // contano i testi che la richiesta manda, senza le istruzioni (docs#215, punto 12)
     const limite = controllaLimite([attoriERelazioni, testoDelCasoDUso(testo), ...elementi.map((e) => e.testo)]);
+    // un documento del change che non si legge ha escluso dati: «non giudicato», non «non trovato» (A9, docs#215 punto 7)
+    const nonLetti = letto.nonLetti ?? [];
+    const nonOttenuto = nonLetti.length
+      ? `${nonLetti.join(" e ")} del change non si legge (errore di lettura)`
+      : limite.stato === "non ottenuto"
+        ? limite.motivo
+        : undefined;
     return {
       casoDUso: collegati.casoUso,
       testo,
       attoriERelazioni,
       elementi,
-      ...(limite.stato === "non ottenuto" ? { nonOttenuto: limite.motivo } : {}),
+      ...(nonOttenuto === undefined ? {} : { nonOttenuto }),
     };
   });
   return { stato: "pronta", change, richieste, segnalazioni: segnalazioniLettura(ingressi) };
@@ -346,7 +362,7 @@ export interface EsitoConfronto {
   /** Non trovato nella proposta: né `proposal.md` né `design.md` lo trattano (RF-146). */
   readonly nonTrovato: boolean;
   readonly giudizio?: Giudizio;
-  /** Motivo del giudizio non ottenuto: testi della richiesta oltre il limite di dimensione (RF-58). */
+  /** Motivo del giudizio non ottenuto: testi oltre il limite di dimensione (RF-58) o documento che non si legge (RF-66). */
   readonly nonOttenuto?: string;
 }
 
