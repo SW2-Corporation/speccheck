@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { analizzaCasoDUso, leggiCasiDUsoUniti } from "../src/casi-d-uso.ts";
+import { leggiCasiDUsoUniti } from "../src/casi-d-uso.ts";
 import { leggiIngressi, lettoreCasiDUso } from "../src/ingressi.ts";
+import { leggiTesti } from "../src/testo-casi-d-uso.ts";
 
 // Lettura degli ingressi con la vera Lettura dei casi d'uso (decisione 04): diagrammi e testo uniti per identificativo.
 const ESEMPIO = readFileSync(
@@ -103,11 +104,13 @@ test("@req RF-30 il lettore degli ingressi passa gli errori della Lettura dei ca
   assert.deepEqual(letti.errori, (await leggiCasiDUsoUniti(documenti)).errori);
 });
 
-test("@req RF-24 il lettore degli ingressi passa anche il testo intero dei casi d'uso per le richieste di giudizio", async () => {
+test("@req RF-24 @req RF-25 le richieste di giudizio usano il testo letto una volta sola, con i passi numerati", async () => {
   const testo = ["# UC7 Annullare un ordine", "", "## Scenario principale", "", "1. L'utente annulla l'ordine.", ""].join("\n");
   const documenti = [{ file: "casi-d-uso/UC7.md", testo }];
   const letti = await lettoreCasiDUso(documenti);
-  assert.deepEqual(letti.testi, [analizzaCasoDUso(testo, "casi-d-uso/UC7.md")]);
+  // un solo lettore del testo (docs#215, «Lettore predefinito», punto 2): niente seconda analisi dello stesso file
+  assert.deepEqual(letti.testi, leggiTesti(documenti).testi);
+  assert.deepEqual(letti.testi?.[0]?.passi, [{ numero: 1, testo: "L'utente annulla l'ordine." }]);
 });
 
 test("@req RF-31 le occorrenze dei diagrammi e del testo portano il nome del caso d'uso", async () => {
