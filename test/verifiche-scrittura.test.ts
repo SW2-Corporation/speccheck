@@ -31,7 +31,7 @@ test(
       await chmod(cartella, 0o500);
       await assert.rejects(registraVerifica(progetto, VERIFICA), (errore: NodeJS.ErrnoException) => {
         assert.equal(errore.code, "EACCES", "l'errore del disco arriva a chi registra");
-        assert.doesNotMatch(errore.message, /verifica non valida/);
+        assert.doesNotMatch(errore.message, /Verifica non valida/);
         return true;
       });
       assert.deepEqual(await readdir(cartella), [], "nessun file scritto con un altro nome");

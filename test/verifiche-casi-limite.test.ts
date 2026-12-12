@@ -40,7 +40,7 @@ async function conProgetto(prova: (progetto: string) => Promise<void>): Promise<
 test("RF-76: una verifica con elementi nulli, campi non testuali o una data impossibile non si registra", () =>
   conProgetto(async (progetto) => {
     for (const [caso, verifica] of Object.entries(NON_VALIDE)) {
-      await assert.rejects(registraVerifica(progetto, verifica), /verifica non valida/, caso);
+      await assert.rejects(registraVerifica(progetto, verifica), /Verifica non valida/, caso);
     }
     await assert.rejects(readdir(join(progetto, CARTELLA_VERIFICHE)), { code: "ENOENT" });
   }));
@@ -68,7 +68,7 @@ test("RF-76: se la cartella dei risultati non si può creare, la registrazione f
     await writeFile(join(progetto, ".speccheck"), "non è una cartella");
     await assert.rejects(registraVerifica(progetto, VERIFICA), (errore: NodeJS.ErrnoException) => {
       assert.ok(errore.code, "errore del disco con il suo codice");
-      assert.doesNotMatch(errore.message, /verifica non valida/);
+      assert.doesNotMatch(errore.message, /Verifica non valida/);
       return true;
     });
   }));
