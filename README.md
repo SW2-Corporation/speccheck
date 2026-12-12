@@ -255,6 +255,29 @@ Il riepilogo dice il tipo di verifica, che cosa è stato verificato e la data, p
 
 Le verifiche si leggono da `.speccheck/verifiche/` della cartella aperta in OpenCode, un file JSON per verifica (decisione 02). I file illeggibili o non validi si saltano. Se non c'è nessuna verifica, il comando risponde «Nessuna verifica registrata.»; con il nome di un change, «Nessuna verifica registrata del change <nome>.».
 
+## Blocco delle scritture
+
+Finché la verifica di un change ha discrepanze alte, SpecCheck rifiuta all'agente le scritture del codice (RV-36,
+decisione 04, «Comando e blocco»). Il plugin guarda ogni richiesta di permesso di OpenCode, senza passare dal modello.
+
+- Un change è bloccato se non è archiviato e la sua ultima verifica ha almeno una discrepanza alta. L'ultima verifica
+  è la stessa del comando `/speccheck-ultima-verifica <change>`: la più recente di quel change con almeno un caso
+  d'uso con esito diverso da «non giudicato». Un change mai verificato non è bloccato.
+- Con almeno un change bloccato sono rifiutate le richieste con azione `edit` sui file dei percorsi `codice` di
+  `speccheck.json`, tranne gli esclusi. Il plugin non sa quale change sta applicando l'agente: basta un change
+  bloccato. Restano scrivibili i file fuori dai percorsi del codice, di solito `openspec/` e i casi d'uso, così
+  l'agente può correggere il change.
+- Configurazione, change non archiviati e verifiche in `.speccheck/verifiche/` si rileggono a ogni richiesta. Senza
+  una configurazione valida non si blocca niente; un percorso fuori dalla cartella aperta in OpenCode non si blocca.
+- Il blocco finisce quando l'ultima verifica del change non ha discrepanze alte, o quando il change è archiviato.
+
+Il messaggio di rifiuto nomina i file, i change bloccati e il comando per il riepilogo. Nel progetto cinema, con una
+verifica di `gestione-biglietteria` a discrepanza alta e `codice` come percorso del codice:
+
+```
+SpecCheck rifiuta la scrittura di codice/biglietteria-service.ts: l'ultima verifica del change gestione-biglietteria ha discrepanze alte. Non applicare il change finché le discrepanze alte non sono risolte. Correggi il change o i casi d'uso, ripeti la verifica e guarda il riepilogo con /speccheck-ultima-verifica <change>.
+```
+
 ## Prove del PoC sul codice TypeScript
 
 Le prove di lettura e verifica del codice partono dal TypeScript (decisione VE-2026-11-26.3) e usano OpenCode 2.3.2, la versione fissata nelle Norme di Progetto (decisione VE-2026-11-26.4).
