@@ -133,7 +133,7 @@ test("RF-26 il tipo dichiarato si legge senza distinguere le maiuscole", () => {
   assert.deepEqual(letto.requisiti.map((r) => [r.id, r.tipo]), [["REQ-1", "prestazionale"], ["REQ-2", "vincolo"]]);
 });
 
-test("RF-26 un titolo «Requirement:» che non è di livello 3 non è un requisito e non è un errore di lettura", () => {
+test("RF-26 un titolo «Requirement:» che non è di livello 3 non è un requisito, e un «##» chiude la sezione Requirements", () => {
   const testo = [
     "## Requirements",
     "",
@@ -148,6 +148,9 @@ test("RF-26 un titolo «Requirement:» che non è di livello 3 non è un requisi
     "",
   ].join("\n");
   const letto = leggiSpecifica(testo, CONTESTO);
-  assert.deepEqual(letto.errori, []);
-  assert.deepEqual(letto.requisiti.map((r) => r.id), ["REQ-3"]);
+  // come in OpenSpec 2.1.1 (decisione 01): «## Requirement: REQ-1» chiude «## Requirements», quindi REQ-3 ne è fuori
+  assert.deepEqual(letto.errori, [
+    { file: "f.md", riga: 9, motivo: "requisito fuori dalla sezione Requirements: OpenSpec 2.1.1 lo ignora" },
+  ]);
+  assert.deepEqual(letto.requisiti, []);
 });
