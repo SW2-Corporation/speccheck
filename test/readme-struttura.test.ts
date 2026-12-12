@@ -39,6 +39,11 @@ test("ogni cartella della radice del repository è nella sezione «Struttura» d
   assert.deepEqual(cartelle.filter((c) => !descritto(c)), []);
 });
 
+test("ogni file della radice del repository è nella sezione «Struttura» del README", () => {
+  const file = tracciati.filter((f) => !f.includes("/"));
+  assert.deepEqual(file.filter((f) => !percorsi.includes(f)), []);
+});
+
 test("ogni plugin, skill e progetto di prova è nella sezione «Struttura» del README", () => {
   const cartelle = [
     ...new Set(

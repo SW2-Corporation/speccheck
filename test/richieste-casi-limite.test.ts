@@ -8,14 +8,14 @@ import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgett
 
 const RADICE = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-test("l'input che non è un oggetto si rifiuta: elenco, testo, numero", () => {
+test("decisione 04: l'input che non è un oggetto si rifiuta: elenco, testo, numero", () => {
   for (const input of [[], ["change"], "gestione-biglietteria", 3, undefined]) {
     assert.throws(() => leggiRichiestaConfronto(input), /L'input deve essere un oggetto/, JSON.stringify(input));
     assert.throws(() => leggiRichiestaRapporto(input), /L'input deve essere un oggetto/, JSON.stringify(input));
   }
 });
 
-test("progetto vuoto, di soli spazi o non testo si rifiuta, invece di usare la cartella aperta", () => {
+test("decisione 04: progetto vuoto, di soli spazi o non testo si rifiuta, invece di usare la cartella aperta", () => {
   for (const progetto of ["", "   ", 5, null, ["esempi"]]) {
     assert.throws(
       () => leggiRichiestaConfronto({ progetto, change: "gestione-biglietteria" }),
@@ -25,26 +25,26 @@ test("progetto vuoto, di soli spazi o non testo si rifiuta, invece di usare la c
   }
 });
 
-test("change di soli spazi si rifiuta; gli spazi intorno al nome si tolgono, quelli interni restano", () => {
+test("decisione 04: change di soli spazi si rifiuta; gli spazi intorno al nome si tolgono, quelli interni restano", () => {
   assert.throws(() => leggiRichiestaConfronto({ change: "   " }), /Il campo "change" deve essere un testo non vuoto/);
   assert.equal(leggiRichiestaConfronto({ change: "\t gestione biglietteria \n" }).change, "gestione biglietteria");
 });
 
-test("i campi in più dell'input si ignorano", () => {
+test("decisione 04: i campi in più dell'input si ignorano", () => {
   assert.deepEqual(leggiRichiestaConfronto({ change: "c", modello: "grande", giudizi: [] }), { progetto: ".", change: "c" });
 });
 
-test("nel rapporto il campo change resta obbligatorio anche con i giudizi", () => {
+test("decisione 04: nel rapporto il campo change resta obbligatorio anche con i giudizi", () => {
   assert.throws(() => leggiRichiestaRapporto({ giudizi: [] }), /Manca il campo "change"/);
 });
 
-test("i giudizi in un testo JSON si leggono qualunque sia il valore; la loro forma la controlla validaGiudizi", () => {
+test("decisione 04: i giudizi in un testo JSON si leggono qualunque sia il valore; la loro forma la controlla validaGiudizi", () => {
   assert.deepEqual(leggiRichiestaRapporto({ change: "c", giudizi: '{"casoDUso":"UC1"}' }).giudizi, { casoDUso: "UC1" });
   assert.equal(leggiRichiestaRapporto({ change: "c", giudizi: '"testo"' }).giudizi, "testo");
   assert.equal(leggiRichiestaRapporto({ change: "c", giudizi: null }).giudizi, null);
 });
 
-test("i giudizi come testo vuoto o JSON troncato si rifiutano con un messaggio chiaro", () => {
+test("decisione 04: i giudizi come testo vuoto o JSON troncato si rifiutano con un messaggio chiaro", () => {
   for (const giudizi of ["", "   ", '[{"casoDUso":"UC1"']) {
     assert.throws(
       () => leggiRichiestaRapporto({ change: "c", giudizi }),
@@ -54,30 +54,30 @@ test("i giudizi come testo vuoto o JSON troncato si rifiutano con un messaggio c
   }
 });
 
-test("una cartella che esce e rientra nel progetto si accetta; una che esce e basta no", () => {
+test("decisione 04: una cartella che esce e rientra nel progetto si accetta; una che esce e basta no", () => {
   assert.equal(risolviCartellaProgetto(RADICE, "esempi/../src"), path.join(RADICE, "src"));
   assert.throws(() => risolviCartellaProgetto(RADICE, "esempi/../../altro"), /La cartella esempi\/\.\.\/\.\.\/altro è fuori da/);
 });
 
-test("un percorso assoluto si accetta solo dentro la cartella aperta", () => {
+test("decisione 04: un percorso assoluto si accetta solo dentro la cartella aperta", () => {
   assert.equal(risolviCartellaProgetto(RADICE, path.join(RADICE, "esempi")), path.join(RADICE, "esempi"));
   const fuori = path.join(path.dirname(RADICE), "altro-progetto");
   assert.throws(() => risolviCartellaProgetto(RADICE, fuori), /è fuori da/);
   assert.throws(() => risolviCartellaProgetto(RADICE, path.parse(RADICE).root), /è fuori da/);
 });
 
-test("la cartella aperta si confronta risolta: separatore finale e percorso relativo non cambiano l'esito", () => {
+test("decisione 04: la cartella aperta si confronta risolta: separatore finale e percorso relativo non cambiano l'esito", () => {
   assert.equal(risolviCartellaProgetto(RADICE + path.sep, "esempi"), path.join(RADICE, "esempi"));
   assert.equal(risolviCartellaProgetto(path.relative(process.cwd(), RADICE) || ".", "esempi"), path.join(RADICE, "esempi"));
   assert.throws(() => risolviCartellaProgetto(RADICE + path.sep, ".."), /è fuori da/);
 });
 
-test("su Windows un percorso su un'altra unità è fuori dal progetto", { skip: process.platform !== "win32" }, () => {
+test("decisione 04: su Windows un percorso su un'altra unità è fuori dal progetto", { skip: process.platform !== "win32" }, () => {
   const unita = RADICE.slice(0, 1).toUpperCase() === "Z" ? "Y:\\x" : "Z:\\x";
   assert.throws(() => risolviCartellaProgetto(RADICE, unita), /è fuori da/);
 });
 
-test("la cartella fuori dal progetto si rifiuta con il percorso indicato e con cosa scrivere al suo posto", () => {
+test("decisione 04: la cartella fuori dal progetto si rifiuta con il percorso indicato e con cosa scrivere al suo posto", () => {
   const motivo = (() => {
     try {
       risolviCartellaProgetto(RADICE, "../altro");
