@@ -140,7 +140,8 @@ export async function leggiIngressi(
   if (esito.stato !== "letta") return esito;
   const { configurazione } = esito;
   const file = await cercaIngressi(radice, configurazione);
-  const errori: ErroreLettura[] = [];
+  // i collegamenti simbolici che non si leggono sono già errori di lettura (decisione 04)
+  const errori: ErroreLettura[] = [...file.errori];
 
   /** Testo di un file relativo alla radice; se non si legge, un errore di lettura e nessun testo (RF-30). */
   const documento = async (relativo: string): Promise<Documento | undefined> => {
