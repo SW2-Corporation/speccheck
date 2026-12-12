@@ -52,7 +52,7 @@ test("RF-76: l'errore di una verifica non valida nomina tipo, ambito e motivo", 
     ];
     for (const [caso, verifica, motivo] of casi) {
       const testo = await messaggio(progetto, verifica);
-      assert.match(testo, /^verifica non valida, non registrata: /, caso);
+      assert.match(testo, /^Verifica non valida, non registrata: /, caso);
       assert.ok(testo.includes(motivo), `${caso}: «${motivo}» manca in «${testo}»`);
     }
     await assert.rejects(readdir(join(progetto, CARTELLA_VERIFICHE)), { code: "ENOENT" });
@@ -67,7 +67,7 @@ test("RF-76: con più motivi l'errore li elenca tutti, in ordine, separati da pu
     });
     assert.equal(
       testo,
-      "verifica non valida, non registrata: change gestione-biglietteria " +
+      "Verifica non valida, non registrata: change gestione-biglietteria " +
         "(data «ieri» non in formato ISO 8601 UTC; esiti, voce 1: id non testuale; esiti, voce 1: motivazione non testuale)",
     );
   }));
