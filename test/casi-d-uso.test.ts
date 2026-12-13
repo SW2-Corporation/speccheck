@@ -8,14 +8,14 @@ import { ordinaCasiDUso } from "../src/casi-d-uso.ts";
 
 const voce = (id: string, file = `${id}.md`, nome = "Titolo") => ({ id, file, nome });
 
-test("ordinaCasiDUso ordina per numero e, a parità, per file", () => {
+test("RQ-1 ordinaCasiDUso ordina per numero e, a parità, per file", () => {
   assert.deepEqual(
     ordinaCasiDUso([voce("UC10"), voce("UC2"), voce("UC1.1"), voce("UC1", "b.md"), voce("UC1", "a.md")]).map((c) => `${c.id} ${c.file}`),
     ["UC1 a.md", "UC1 b.md", "UC1.1 UC1.1.md", "UC2 UC2.md", "UC10 UC10.md"],
   );
 });
 
-test("ordinaCasiDUso: sotto-casi dopo il caso padre, a parità di identificativo per file, e non cambia l'elenco ricevuto", () => {
+test("RQ-1 ordinaCasiDUso: sotto-casi dopo il caso padre, a parità di identificativo per file, e non cambia l'elenco ricevuto", () => {
   const elenco = [voce("UC1.10", "e.md"), voce("UC1", "c.md"), voce("UC1.2", "d.md"), voce("UC1", "a.md"), voce("UC1", "b.md")];
   const copia = [...elenco];
   assert.deepEqual(
@@ -25,7 +25,7 @@ test("ordinaCasiDUso: sotto-casi dopo il caso padre, a parità di identificativo
   assert.deepEqual(elenco, copia);
 });
 
-test("ordinaCasiDUso tiene nell'ordine ricevuto due voci con stesso identificativo e stesso file", () => {
+test("RQ-1 ordinaCasiDUso tiene nell'ordine ricevuto due voci con stesso identificativo e stesso file", () => {
   const prima = voce("UC7", "UC7.md", "Prima");
   const seconda = voce("UC7", "UC7.md", "Seconda");
   assert.deepEqual(ordinaCasiDUso([seconda, prima]).map((c) => c.nome), ["Seconda", "Prima"]);

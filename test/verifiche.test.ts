@@ -89,7 +89,7 @@ test("RF-76: una verifica non valida non si registra", () =>
       { ...VERIFICA, esiti: [{ id: "UC1", esito: "implementato", motivazione: "m" }] },
       { ...REQUISITI, esiti: [{ id: "REQ-1", esito: "coperto", motivazione: "m" }] },
     ];
-    for (const verifica of nonValide) await assert.rejects(registraVerifica(progetto, verifica), /verifica non valida/);
+    for (const verifica of nonValide) await assert.rejects(registraVerifica(progetto, verifica), /Verifica non valida/);
     await assert.rejects(readdir(join(progetto, CARTELLA_VERIFICHE)), { code: "ENOENT" });
   }));
 

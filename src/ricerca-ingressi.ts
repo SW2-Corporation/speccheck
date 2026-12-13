@@ -6,6 +6,11 @@ import path from "node:path";
 import { dentro, type Configurazione, type Ingresso, type TipoDiIngresso } from "./configurazione.ts";
 import type { ErroreLettura } from "./specifiche.ts";
 
+/** Ordine dei testi per codice dei caratteri, lo stesso di `sort()` senza argomenti: non dipende dalla lingua del sistema. */
+export function confronta(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** File di un change non archiviato; `proposal` e `design` mancano se il change non li ha. */
 export interface ChangeDaLeggere {
   readonly nome: string;
@@ -100,7 +105,7 @@ export async function cercaIngressi(radice: string, configurazione: Configurazio
     }
   }
   const elencoChange = [...change.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .sort(([a], [b]) => confronta(a, b))
     .map(([cartella, voce]) => ({ nome: path.posix.basename(cartella), cartella, ...voce }));
 
   const mancanti: IngressoMancante[] = [];
@@ -123,7 +128,7 @@ export async function cercaIngressi(radice: string, configurazione: Configurazio
     })),
     codice,
     mancanti,
-    errori: errori.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)),
+    errori: errori.sort((a, b) => confronta(a.file, b.file)),
   };
 }
 
@@ -167,7 +172,7 @@ export async function fileDiIngresso(
     }
   };
   for (const percorso of ingresso.percorsi) await visita(percorso);
-  collegamenti.sort((a, b) => (a.percorso < b.percorso ? -1 : a.percorso > b.percorso ? 1 : 0));
+  collegamenti.sort((a, b) => confronta(a.percorso, b.percorso));
   return [...trovati].sort();
 }
 
