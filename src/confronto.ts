@@ -237,12 +237,14 @@ const CHIUSURA_BLOCCO = /^\s*(`{3,}|~{3,})\s*$/;
 /**
  * Abbassa di livello i titoli Markdown, così i file inclusi restano sotto la propria sezione. Le righe dei blocchi di
  * codice restano come sono: il blocco si chiude solo con lo stesso carattere e un recinto lungo almeno quanto
- * l'apertura, e una riga come ```` ```npm test``` ```` è codice in linea, non un'apertura.
+ * l'apertura, e una riga come ```` ```npm test``` ```` è codice in linea, non un'apertura. Le righe si dividono anche
+ * su CRLF e sul solo ritorno carrello, come nella Lettura delle specifiche e nei lettori dei casi d'uso.
  */
 function abbassaTitoli(testo: string, livelli: number): string {
   const prefisso = "#".repeat(livelli);
   let aperto: { carattere: string; lunghezza: number } | undefined;
   return testo
+    .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((riga) => {
       if (aperto !== undefined) {
@@ -457,8 +459,9 @@ function nomeCaso(e: EsitoConfronto): string {
   return e.titolo ? `${e.casoDUso} ${e.titolo}` : e.casoDUso;
 }
 
+/** Una voce per riga: gli a capo (anche il solo CR e i separatori Unicode) diventano spazi. */
 function unaRiga(testo: string): string {
-  return testo.replace(/\s*\n\s*/g, " ").trim();
+  return testo.replace(/\s*[\r\n\u2028\u2029]\s*/g, " ").trim();
 }
 
 /**
