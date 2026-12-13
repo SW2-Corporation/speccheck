@@ -34,10 +34,21 @@ function dettaglioJsonNonValido(errore: unknown): string | undefined {
   const messaggio = String((errore as Error).message);
   const posizione = /\(line (\d+) column (\d+)\)/.exec(messaggio);
   if (posizione) return `riga ${posizione[1]}, colonna ${posizione[2]}`;
-  const carattere = /^Unexpected token '(.)'/.exec(messaggio);
-  if (carattere) return `carattere inatteso «${carattere[1]}»`;
+  // con /s il punto prende anche i separatori di riga (U+2028, U+2029)
+  const carattere = /^Unexpected token '(.)'/s.exec(messaggio);
+  if (carattere) return `carattere inatteso ${nomeCarattere(carattere[1] as string)}`;
   if (messaggio.startsWith("Unexpected end of JSON input")) return "il testo finisce prima del previsto";
   return undefined;
+}
+
+/**
+ * Il carattere tra caporali; uno spazio o un carattere che non si vede (spazio non separabile, spazio a larghezza zero,
+ * separatore di riga) col suo codice, perché tra caporali non si leggerebbe.
+ */
+function nomeCarattere(carattere: string): string {
+  if (!/^[\p{Z}\p{Cc}\p{Cf}]$/u.test(carattere)) return `«${carattere}»`;
+  const codice = (carattere.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0");
+  return `invisibile U+${codice}`;
 }
 
 /** Controlla il contenuto di `speccheck.json` e ne ricava percorsi ed esclusi di ogni tipo di ingresso. */
