@@ -174,9 +174,8 @@ Il workflow `.github/workflows/verifica.yml` parte a ogni pull request e a ogni 
 | `verifica` | Commit della pull request | nessun commit della pull request ha righe di trailer (solo nelle pull request) |
 | `verifica` | Installazione | `npm ci` con le versioni esatte di `package-lock.json` |
 | `verifica` | Versione di OpenCode | `opencode --version` stampa la versione di `@opencode/cli` fissata in `package.json` |
-| `verifica` | Tipi, test e copertura | `npm run verifica`, con le soglie di copertura di `npm run copertura` |
+| `verifica` | Tipi, test e copertura | `npm run verifica`, con le soglie di copertura di `npm run copertura`; tra i test, `openspec validate --all --strict` in ogni progetto di `esempi/` che ha la cartella `openspec/` (RV-20), anche su macOS e Windows |
 | `verifica` | Caricamento del plugin | `.opencode/plugins/speccheck/index.ts` si importa con Node.js e dà il plugin `speccheck` |
-| `verifica` | Progetti di prova di OpenSpec | `openspec validate --all --strict` in ogni progetto di `esempi/` che ha la cartella `openspec/` |
 | `verifica-macos` | Bash di sistema | i test lanciano la bash di sistema `/bin/bash`, non quella di Homebrew |
 | `verifica-macos` | Versione della bash | la bash è la 3.2 di macOS, quella con cui deve funzionare `installa.sh` (RV-6) |
 | `verifica-macos` | Installazione | `npm ci`, come nel job `verifica` |
