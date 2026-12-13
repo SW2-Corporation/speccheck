@@ -12,6 +12,10 @@ const OBBLIGATORI_POC = [
   "RF-155", "RQ-1", "RV-1", "RV-6", "RV-9", "RV-10", "RV-11", "RV-12", "RV-15", "RV-17", "RV-28", "RV-33",
 ];
 
+// Requisiti desiderabili degli stessi change e di poc-verifica-codice e poc-prove-opencode (stesso requisiti.toml).
+// Un desiderabile già realizzato non deve perdere il suo test senza che il tracciamento lo dica.
+const DESIDERABILI_POC = ["RF-56", "RQ-14", "RV-27", "RV-29", "RV-30", "RV-35", "RV-36"];
+
 const cartella = new URL("./", import.meta.url);
 const QUESTO_FILE = "tracciamento-poc.test.ts";
 
@@ -33,8 +37,14 @@ test("tracciamento: ogni requisito obbligatorio del PoC ha almeno un test con il
   assert.deepEqual(senzaTest, []);
 });
 
+test("tracciamento: ogni requisito desiderabile del PoC ha almeno un test con il suo codice nel titolo", () => {
+  const senzaTest = DESIDERABILI_POC.filter((codice) => !titoli.some((titolo) => citato(codice, titolo)));
+  assert.deepEqual(senzaTest, []);
+});
+
 test("tracciamento: l'elenco dei requisiti del PoC non ha doppioni e i titoli si leggono", () => {
-  assert.equal(new Set(OBBLIGATORI_POC).size, OBBLIGATORI_POC.length);
+  const tutti = [...OBBLIGATORI_POC, ...DESIDERABILI_POC];
+  assert.equal(new Set(tutti).size, tutti.length);
   assert.ok(titoli.length > OBBLIGATORI_POC.length, "nessun titolo letto dai file dei test");
 });
 
