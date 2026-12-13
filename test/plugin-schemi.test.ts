@@ -15,6 +15,7 @@ interface Schema {
   readonly additionalProperties?: boolean;
   readonly items?: Schema;
   readonly enum?: readonly string[];
+  readonly description?: string;
 }
 
 interface StrumentoRegistrato {
@@ -77,5 +78,20 @@ test("decisione 04: la skill speccheck-confronto nomina tutti i campi degli sche
   const skill = await readFile(new URL("../.opencode/skills/speccheck-confronto/SKILL.md", import.meta.url), "utf8");
   for (const campo of ["progetto", "change", "giudizi", "casoDUso", "elementi", "nonRiportati"]) {
     assert.match(skill, new RegExp(`[\`"]${campo}[\`"]`), `la skill non nomina il campo ${campo}`);
+  }
+});
+
+/** Percorsi dei campi senza descrizione, compresi quelli degli oggetti degli elenchi. */
+function senzaDescrizione(s: Schema, percorso: string): string[] {
+  const campi = Object.entries(s.properties ?? {}).flatMap(([nome, campo]) => [
+    ...(campo.description?.trim() ? [] : [`${percorso}.${nome}`]),
+    ...senzaDescrizione(campo, `${percorso}.${nome}`),
+  ]);
+  return s.items === undefined ? campi : [...campi, ...senzaDescrizione(s.items, `${percorso}[]`)];
+}
+
+test("decisione 04: ogni campo degli schemi dei due strumenti del confronto ha una descrizione per il modello", async () => {
+  for (const nome of ["speccheck_prepara_confronto", "speccheck_rapporto_confronto"]) {
+    assert.deepEqual(senzaDescrizione(await schema(nome), nome), [], `campi senza descrizione in ${nome}`);
   }
 });

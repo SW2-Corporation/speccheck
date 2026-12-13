@@ -82,9 +82,12 @@ export default Plugin.define({
                     items: {
                       type: "object",
                       properties: {
-                        elemento: { type: "string" },
-                        esito: { type: "string", enum: [...ESITI_ELEMENTO] },
-                        motivazione: { type: "string" },
+                        elemento: {
+                          type: "string",
+                          description: "Nome dell'elemento collegato come nel materiale del primo strumento: proposal.md, design.md o l'identificativo del requisito.",
+                        },
+                        esito: { type: "string", enum: [...ESITI_ELEMENTO], description: "Esito del confronto dell'elemento con il caso d'uso." },
+                        motivazione: { type: "string", description: "Perché l'elemento ha questo esito, in poche frasi." },
                         citazioni: { type: "array", items: { type: "string" }, description: "Frasi copiate parola per parola dai testi." },
                       },
                       required: ["elemento", "esito", "motivazione", "citazioni"],
