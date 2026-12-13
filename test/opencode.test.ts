@@ -85,7 +85,7 @@ function chiedi({ indirizzo, password }: Accesso, metodo: string, percorso: stri
   return fetch(`${indirizzo}${percorso}`, {
     method: metodo,
     headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`, "content-type": "application/json" },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    body: corpo === undefined ? null : JSON.stringify(corpo),
   });
 }
 

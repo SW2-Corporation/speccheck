@@ -156,15 +156,15 @@ export async function fileDiIngresso(
     if (dentro(relativo, ingresso.escludi)) return;
     const pieno = path.join(radice, relativo);
     // la radice del progetto può essere essa stessa un collegamento: quella si segue sempre
-    const info = await (relativo === "." ? stat(pieno) : lstat(pieno)).catch(() => undefined);
-    if (info?.isSymbolicLink()) {
+    const dati = await (relativo === "." ? stat(pieno) : lstat(pieno)).catch(() => undefined);
+    if (dati?.isSymbolicLink()) {
       const motivo = await motivoCollegamento(pieno, radiceVera);
       if (motivo === undefined) trovati.add(relativo);
       else collegamenti.push({ percorso: relativo, motivo });
       return;
     }
-    if (info?.isFile()) trovati.add(relativo);
-    if (!info?.isDirectory()) return;
+    if (dati?.isFile()) trovati.add(relativo);
+    if (!dati?.isDirectory()) return;
     for (const voce of await readdir(pieno, { withFileTypes: true })) {
       if (voce.isFile() || voce.isDirectory() || voce.isSymbolicLink()) {
         await visita(path.posix.join(relativo, voce.name));
@@ -178,9 +178,9 @@ export async function fileDiIngresso(
 
 /** Perché un collegamento simbolico non si legge; `undefined` se porta a un file dentro il progetto (decisione 04). */
 async function motivoCollegamento(pieno: string, radiceVera: string): Promise<string | undefined> {
-  const info = await stat(pieno).catch(() => undefined);
-  if (info?.isDirectory()) return MOTIVO_CARTELLA;
-  if (!info?.isFile()) return MOTIVO_ROTTO;
+  const dati = await stat(pieno).catch(() => undefined);
+  if (dati?.isDirectory()) return MOTIVO_CARTELLA;
+  if (!dati?.isFile()) return MOTIVO_ROTTO;
   const relativo = path.relative(radiceVera, await realpath(pieno));
   return path.isAbsolute(relativo) || relativo.split(path.sep)[0] === ".." ? MOTIVO_FUORI : undefined;
 }
