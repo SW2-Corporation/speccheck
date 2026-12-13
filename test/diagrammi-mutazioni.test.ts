@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leggiDiagramma } from "../src/diagrammi-casi-d-uso.ts";
+import { leggiDiagramma, motivoSintassiMermaid } from "../src/diagrammi-casi-d-uso.ts";
 
 // Casi della lettura dei diagrammi (RV-10, RF-19, RF-30) che nessun test fissava: titolo della sezione con altro
 // testo dopo «Diagramma», blocco chiuso da un'altra apertura, ordine degli errori, riga di un caso d'uso dichiarato
@@ -65,4 +65,25 @@ test("RF-19 un caso d'uso dichiarato in una relazione non prende la riga di un a
   assert.deepEqual(letti.errori, []);
   assert.deepEqual(letti.attori, [{ id: "XUC1", nome: "XUC1" }]);
   assert.deepEqual(letti.casiDUso, [{ id: "UC1", nome: "Prenotare", file: "c.md", riga: R + 2 }]);
+});
+
+test("RV-10 la sezione «## Diagramma» si legge anche nella prima riga del file", async () => {
+  const testo = ["## Diagramma", "", "```mermaid", "usecase-beta", 'UC1("UC1 Prenotare")', "```", ""].join("\n");
+  const letti = await leggiDiagramma({ file: "c.md", testo });
+  assert.deepEqual(letti.errori, []);
+  assert.deepEqual(letti.casiDUso, [{ id: "UC1", nome: "Prenotare", file: "c.md", riga: 5 }]);
+});
+
+test("RF-30 un secondo blocco senza lingua è un solo errore, alla riga della sua apertura", async () => {
+  const testo = [fileCon(["usecase-beta", 'UC1("UC1 Prenotare")']), "", "```", "x", "```", ""].join("\n");
+  const letti = await leggiDiagramma({ file: "c.md", testo });
+  assert.deepEqual(letti.casiDUso, [{ id: "UC1", nome: "Prenotare", file: "c.md", riga: R + 1 }]);
+  assert.deepEqual(letti.errori, [
+    { file: "c.md", riga: R + 4, motivo: "la sezione «## Diagramma» ha più di un blocco di codice" },
+  ]);
+});
+
+test("RV-16 un messaggio del parser con atteso e trovato ma senza colonna si riporta com'è, su una riga", () => {
+  const messaggio = "Parse error: Expecting token of type --> NEWLINE <-- but found --> 'x' <-- at line 2";
+  assert.equal(motivoSintassiMermaid(messaggio), `sintassi di Mermaid non valida: ${messaggio}`);
 });
