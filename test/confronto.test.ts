@@ -65,7 +65,7 @@ const GIUDIZI_CINEMA = [
 const tutteCoerenti = () =>
   GIUDIZI_CINEMA.map((g) => ({ ...g, elementi: g.elementi.map((e) => ({ ...e, esito: "coerente" })), nonRiportati: [] }));
 
-test("leggiPerConfronto prepara una richiesta per caso d'uso con i suoi elementi collegati", async () => {
+test("RF-145, RF-155: leggiPerConfronto prepara una richiesta per caso d'uso con i suoi elementi collegati", async () => {
   const lettura = await letturaCinema();
   assert.deepEqual(
     lettura.richieste.map((r) => [r.casoDUso, r.elementi.map((e) => e.nome)]),
@@ -82,7 +82,7 @@ test("leggiPerConfronto prepara una richiesta per caso d'uso con i suoi elementi
   assert.match(lettura.richieste[0]?.elementi[4]?.testo ?? "", /^RF-4 Pagamento ed emissione del biglietto\n\n.*via SMS/s);
 });
 
-test("leggiPerConfronto si ferma senza speccheck.json, con una configurazione non valida o un change inesistente", async () => {
+test("RF-18, RF-148: leggiPerConfronto si ferma senza speccheck.json, con una configurazione non valida o un change inesistente", async () => {
   const senza = await leggiPerConfronto(path.join(CINEMA, "casi-d-uso"), "gestione-biglietteria");
   assert.equal(senza.stato, "ferma");
   assert.match(senza.stato === "ferma" ? senza.messaggio : "", /speccheck\.json/);
@@ -104,7 +104,7 @@ test("leggiPerConfronto si ferma senza speccheck.json, con una configurazione no
   }
 });
 
-test("preparaConfronto contiene istruzioni, esiti, testi dei casi d'uso ed elementi collegati", async () => {
+test("RF-51, RF-52: preparaConfronto contiene istruzioni, esiti, testi dei casi d'uso ed elementi collegati", async () => {
   const materiale = preparaConfronto(await letturaCinema());
   for (const esito of ["coerente", "incoerente", "non pertinente", "non determinabile"]) assert.ok(materiale.includes(`\`${esito}\``), esito);
   for (const titolo of ["## UC1 Acquistare un biglietto", "## UC2 Autenticarsi", "## UC3 Applicare un codice sconto"]) {
@@ -117,7 +117,7 @@ test("preparaConfronto contiene istruzioni, esiti, testi dei casi d'uso ed eleme
   assert.ok(materiale.includes("##### Scenario principale"), "i titoli del caso d'uso si abbassano di tre livelli");
 });
 
-test("sul progetto cinema UC3 risulta non trovato nella proposta e UC1 incoerente", async () => {
+test("RF-146, RF-151, RF-152: sul progetto cinema UC3 risulta non trovato nella proposta e UC1 incoerente", async () => {
   const lettura = await letturaCinema();
   const { rapporto, nonTrovati } = concludiConfronto(lettura, GIUDIZI_CINEMA);
   assert.deepEqual(nonTrovati, ["UC3"]);
@@ -132,7 +132,7 @@ test("sul progetto cinema UC3 risulta non trovato nella proposta e UC1 incoerent
   );
 });
 
-test("con tutti gli elementi coerenti e la lettura senza discrepanze si può procedere", async () => {
+test("RF-151, RF-152: con tutti gli elementi coerenti e la lettura senza discrepanze si può procedere", async () => {
   const lettura = await letturaCinema();
   const { rapporto, nonTrovati } = concludiConfronto(lettura, tutteCoerenti());
   assert.deepEqual(nonTrovati, []);
@@ -140,7 +140,7 @@ test("con tutti gli elementi coerenti e la lettura senza discrepanze si può pro
   assert.ok(rapporto.trimEnd().endsWith("Esito: tutti i casi d'uso sono coperti. Si può procedere con l'implementazione."));
 });
 
-test("un passo non riportato rende il caso d'uso parzialmente coperto e non permette di procedere", async () => {
+test("RF-42, RF-53: un passo non riportato rende il caso d'uso parzialmente coperto e non permette di procedere", async () => {
   const lettura = await letturaCinema();
   const giudizi = tutteCoerenti().map((g) => (g.casoDUso === "UC2" ? { ...g, nonRiportati: ["4a"] } : g));
   const esiti = calcolaEsiti(lettura.richieste, validaGiudizi(lettura.richieste, giudizi));
@@ -173,7 +173,7 @@ test("@req RF-53 @req RF-55 «nonRiportati» rifiuta passi e scenari che il test
   assert.ok(!errore.includes("cita «2»"), errore);
 });
 
-test("validaGiudizi rifiuta giudizi mancanti, ripetuti, inventati o incompleti", async () => {
+test("RF-55: validaGiudizi rifiuta giudizi mancanti, ripetuti, inventati o incompleti", async () => {
   const { richieste } = await letturaCinema();
   const [uc1, uc2, uc3] = GIUDIZI_CINEMA as [(typeof GIUDIZI_CINEMA)[number], (typeof GIUDIZI_CINEMA)[number], (typeof GIUDIZI_CINEMA)[number]];
   const errore = (risposta: unknown) => {
@@ -202,7 +202,7 @@ test("validaGiudizi rifiuta giudizi mancanti, ripetuti, inventati o incompleti",
   assert.match(errore(conElemento({ ...elemento("proposal.md", "non pertinente"), citazioni: "frase" })), /serve almeno una citazione/);
 });
 
-test("validaGiudizi rimette giudizi ed elementi nell'ordine delle richieste e ripulisce gli spazi", async () => {
+test("RF-55: validaGiudizi rimette giudizi ed elementi nell'ordine delle richieste e ripulisce gli spazi", async () => {
   const { richieste } = await letturaCinema();
   const giudizi = [...GIUDIZI_CINEMA].reverse().map((g) => ({
     ...g,
@@ -217,7 +217,7 @@ test("validaGiudizi rimette giudizi ed elementi nell'ordine delle richieste e ri
   assert.deepEqual(validi[2]?.nonRiportati, ["1", "2", "3"]);
 });
 
-test("un caso d'uso senza testo non si giudica e risulta non giudicato", () => {
+test("RF-32, RF-42: un caso d'uso senza testo non si giudica e risulta non giudicato", () => {
   const richieste: Richiesta[] = [{ casoDUso: "UC7", elementi: [{ nome: "proposal.md", testo: "p" }, { nome: "design.md", testo: "d" }] }];
   const lettura: LetturaPronta = {
     stato: "pronta",
@@ -239,7 +239,7 @@ test("un caso d'uso senza testo non si giudica e risulta non giudicato", () => {
   );
 });
 
-test("esitoComplessivo distingue singolare e plurale", () => {
+test("RF-151: esitoComplessivo distingue singolare e plurale", () => {
   const esiti = [
     { esito: "non coperto", nonTrovato: true },
     { esito: "non coperto", nonTrovato: true },
@@ -252,7 +252,7 @@ test("esitoComplessivo distingue singolare e plurale", () => {
   );
 });
 
-test("senza casi d'uso il confronto non dice che si può procedere", () => {
+test("RF-151, RF-152: senza casi d'uso il confronto non dice che si può procedere", () => {
   assert.equal(esitoComplessivo([]), "Esito: nessun caso d'uso confrontato. Non procedere con l'implementazione.");
 });
 
@@ -283,7 +283,7 @@ test("leggiPerConfronto si ferma se proposal.md non ha casi d'uso da cercare (RF
   }
 });
 
-test("senza design.md i casi d'uso si giudicano con gli elementi presenti e UC3 resta non trovato", async () => {
+test("RF-145, RF-146: senza design.md i casi d'uso si giudicano con gli elementi presenti e UC3 resta non trovato", async () => {
   const cartella = await mkdtemp(path.join(tmpdir(), "speccheck-"));
   try {
     await cp(CINEMA, cartella, { recursive: true });
