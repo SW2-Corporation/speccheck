@@ -117,7 +117,8 @@ function nomeScenario(titolo: string): string {
 
 /** Legge i requisiti di un file `spec.md`, principale o delta. */
 export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLette {
-  const righe = testo.replace(/\r\n/g, "\n").split("\n");
+  // Come OpenSpec 2.1.1: «\r\n» e il solo «\r» valgono come «\n».
+  const righe = testo.replace(/\r\n?/g, "\n").split("\n");
   const codice = righeDiCodice(righe);
   const tutti = titoli(righe, codice);
   const requisiti: Requisito[] = [];
@@ -264,7 +265,7 @@ export interface LetturaChange {
 export function leggiChange(change: string, proposal: Documento | undefined, design: Documento | undefined): LetturaChange {
   const conDesign = design === undefined ? {} : { design };
   if (proposal === undefined) return { change: { change, ...conDesign, casiUso: [] }, errori: [], avvisi: [] };
-  const righe = proposal.testo.replace(/\r\n/g, "\n").split("\n");
+  const righe = proposal.testo.replace(/\r\n?/g, "\n").split("\n");
   const tutti = titoli(righe);
   const errori: ErroreLettura[] = [];
   const casiUso: string[] = [];
