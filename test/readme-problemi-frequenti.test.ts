@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { leggiPerConfronto } from "../src/confronto.ts";
 import { testoUltimaVerifica } from "../src/ultima-verifica.ts";
+import { VerificaChange } from "../src/verifica-confronto.ts";
 
 // La sezione «Problemi frequenti» del README cita i messaggi che fermano la verifica di un change (RV-23, base del
 // Manuale Utente): questi test li ottengono dal codice e controllano che ogni messaggio abbia la sua riga.
@@ -87,6 +88,12 @@ test("RF-30 RV-23 il messaggio di proposal.md che non si legge ha la sua riga ne
     await chmod(path.join(radice, "openspec", "changes", "gestione-biglietteria", "proposal.md"), 0o000);
   });
   assert.ok(haLaSuaRiga(messaggio, "gestione-biglietteria"), messaggio);
+});
+
+test("RF-55 RV-23 il messaggio del secondo strumento senza preparazione del change ha la sua riga nel README", async () => {
+  const conclusione = await new VerificaChange().concludiVerifica(CINEMA, "gestione-biglietteria", []);
+  assert.equal(conclusione.stato, "non preparata");
+  assert.ok(haLaSuaRiga(conclusione.testo, "gestione-biglietteria"), conclusione.testo);
 });
 
 test("RV-35 RV-23 le risposte del comando senza verifiche registrate sono quelle del README", () => {
