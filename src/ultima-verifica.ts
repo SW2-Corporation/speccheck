@@ -11,7 +11,7 @@ export const COMANDO_ULTIMA_VERIFICA = "speccheck-ultima-verifica";
 export function changeDelComando(testo: string): string | undefined {
   // con l'API OpenCode 2.3.2 passa solo gli argomenti (prova del 2026-12-10, test RV-35 di test/opencode.test.ts);
   // limite noto: il testo che passa la TUI è da provare, quindi si accetta anche con il nome del comando davanti
-  const parole = testo.trim().split(/\s+/).filter((p) => p !== "");
+  const parole = testo.split(/\s+/).filter((p) => p !== "");
   if (parole[0] === `/${COMANDO_ULTIMA_VERIFICA}`) parole.shift();
   return parole.length > 0 ? parole.join(" ") : undefined;
 }

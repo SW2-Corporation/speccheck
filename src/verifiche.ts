@@ -70,7 +70,7 @@ export async function registraVerifica(progetto: string, verifica: Verifica): Pr
   const registrata: VerificaRegistrata = { formato: FORMATO, ...verifica };
   const problemi = problemiDellaVerifica(registrata);
   if (problemi.length > 0) {
-    throw new Error(`verifica non valida, non registrata: ${verifica.tipo} ${verifica.ambito} (${problemi.join("; ")})`);
+    throw new Error(`Verifica non valida, non registrata: ${verifica.tipo} ${verifica.ambito} (${problemi.join("; ")})`);
   }
   const cartella = join(progetto, CARTELLA_VERIFICHE);
   await mkdir(cartella, { recursive: true });
