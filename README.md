@@ -135,6 +135,22 @@ README.md                  questa guida
 .gitignore                 file esclusi da git: node_modules/, log, .DS_Store
 ```
 
+### File per componente
+
+I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`). Il commento in
+testa a ogni file di `src/` dice che cosa realizza.
+
+| Componente | File |
+|---|---|
+| Installazione | `installa.sh` |
+| Skill della verifica di un change | `.opencode/skills/speccheck-confronto/SKILL.md` |
+| Plugin | `.opencode/plugins/speccheck/index.ts`, `src/plugin.ts`, `src/stato.ts`, `src/richieste.ts` |
+| Verifica di un change | `src/confronto.ts`, `src/verifica-confronto.ts`, `src/memoria-verifiche.ts`, `src/elementi-change.ts`, `src/limite-richiesta.ts`, `src/citazioni.ts`, `src/tentativi-giudizio.ts`, `src/esito-caso-d-uso.ts`, `src/change-inesistente.ts`, `src/segnalazioni-lettura.ts`, `src/riepilogo-change.ts`, `src/ultima-verifica.ts`, `src/blocco-scritture.ts` |
+| Lettura degli ingressi | `src/ingressi.ts`, `src/ricerca-ingressi.ts`, `src/configurazione.ts`, `src/discrepanze.ts` |
+| Lettura dei casi d'uso | `src/casi-d-uso.ts`, `src/diagrammi-casi-d-uso.ts`, `src/testo-casi-d-uso.ts` |
+| Lettura delle specifiche | `src/specifiche.ts` |
+| Registro delle verifiche | `src/verifiche.ts` |
+
 ## Comandi
 
 | Comando | Cosa fa |
