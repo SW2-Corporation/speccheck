@@ -195,7 +195,7 @@ La skill controlla che i casi d'uso di un change di OpenSpec siano trattati nell
 
 Il secondo strumento rifiuta i giudizi che non rispettano la forma della skill e dice quali correggere (RF-55). In particolare controlla le citazioni (`problemiCitazioni` di `src/citazioni.ts`): ogni citazione ha almeno 3 parole e compare, parola per parola, in uno dei testi inviati per quel caso d'uso, cioè attori e relazioni, testo del caso d'uso ed elementi collegati. Nel confronto non contano `*`, `` ` `` e gli spazi o gli a capo ripetuti. Gli stessi testi contano per il limite di dimensione di una richiesta (`src/limite-richiesta.ts`, RF-58): oltre 32.000 caratteri la richiesta non parte e il caso d'uso ha il giudizio non ottenuto, con il motivo.
 
-Ora che le richieste mandano il testo letto, con passi e scenari, si potrà anche controllare che `nonRiportati` citi passi e scenari che esistono.
+Rifiuta anche i giudizi in cui `nonRiportati` cita un passo o uno scenario alternativo che il testo inviato del caso d'uso non ha (RF-53, RF-55).
 
 ### Esecuzione
 
