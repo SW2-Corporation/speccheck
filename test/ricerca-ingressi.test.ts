@@ -175,6 +175,16 @@ test("RF-17 un percorso che non esiste non dà file né errori, un percorso che 
   });
 });
 
+test("RF-29 con una radice del progetto che non esiste ogni tipo di ingresso è mancante, senza file né errori", async () => {
+  const radice = path.join(tmpdir(), `speccheck-ricerca-senza-radice-${process.pid}`);
+  rmSync(radice, { recursive: true, force: true });
+  const trovati = await cercaIngressi(radice, CONFIGURAZIONE);
+  assert.deepEqual(trovati.casiDUso, []);
+  assert.deepEqual(trovati.codice, []);
+  assert.deepEqual(trovati.errori, []);
+  assert.deepEqual(trovati.mancanti, [{ tipo: "casiDUso" }, { tipo: "openspec" }, { tipo: "codice" }]);
+});
+
 test("RQ-1 un file raggiunto da due percorsi sovrapposti compare una volta sola", async () => {
   await conProgetto(["casi-d-uso/UC1.md", "src/a.ts", "src/interno/b.ts"], async (radice) => {
     const configurazione: Configurazione = {
