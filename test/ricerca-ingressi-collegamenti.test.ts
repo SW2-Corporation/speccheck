@@ -139,6 +139,25 @@ test("decisione 04: i collegamenti a file che la ricerca non leggerebbe comunque
   });
 });
 
+// `changes/archive` è una cartella che OpenSpec 2.1.1 non legge (decisione 01): anche come collegamento, o con un
+// collegamento rotto sciolto dentro, non dà errori; un file sciolto in `archive/` ha la forma di un file di un change
+test("decisione 04: la cartella archive collegata e un collegamento rotto dentro archive non danno errori", async (t) => {
+  await conProgetto(t, { "copie/vecchio/proposal.md": "# Vecchio" }, async ({ radice, collega }) => {
+    if (!collega(path.join(radice, "copie", "vecchio"), "openspec/changes/archive")) return;
+    assert.deepEqual((await cercaIngressi(radice, CONFIGURAZIONE)).errori, []);
+  });
+  await conProgetto(t, {}, async ({ radice, collega }) => {
+    const rotti = [
+      collega(path.join(radice, "non-esiste.md"), "openspec/changes/archive/proposal.md"),
+      collega(path.join(radice, "non-esiste.md"), "openspec/changes/prestiti/proposal.md"),
+    ];
+    if (rotti.includes(false)) return;
+    // controllo: lo stesso collegamento rotto in un change non archiviato resta un errore
+    const errori = (await cercaIngressi(radice, CONFIGURAZIONE)).errori;
+    assert.deepEqual(errori, [{ file: "openspec/changes/prestiti/proposal.md", riga: 1, motivo: ROTTO }]);
+  });
+});
+
 test("decisione 04: la lettura degli ingressi riporta il collegamento che non si legge tra gli errori (RF-30)", async (t) => {
   const configurazione = JSON.stringify({
     casiDUso: { percorsi: ["casi-d-uso"] },
