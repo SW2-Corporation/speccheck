@@ -118,6 +118,24 @@ jobs:
       - name: Installazione
         run: npm ci
 
+      # come nel job verifica: il postinstall di @opencode/cli copia il binario di questo sistema
+      - name: Versione di OpenCode
+        shell: bash
+        run: |
+          atteso="opencode v$(node -p "require('./package.json').devDependencies['@opencode/cli']")"
+          trovato="$(node_modules/.bin/opencode --version)"
+          echo "atteso: $atteso, trovato: $trovato"
+          test "$trovato" = "$atteso"
+
+      - name: Caricamento del plugin
+        shell: bash
+        run: |
+          node --input-type=module -e '
+            const { default: plugin } = await import("./.opencode/plugins/speccheck/index.ts");
+            if (plugin?.id !== "speccheck") throw new Error("punto di ingresso senza il plugin speccheck");
+            console.log("plugin caricato:", plugin.id);
+          '
+
       - name: Tipi, test e copertura
         run: npm run verifica
 
@@ -147,6 +165,24 @@ jobs:
 
       - name: Installazione
         run: npm ci
+
+      # come nel job verifica: il postinstall di @opencode/cli copia il binario di questo sistema
+      - name: Versione di OpenCode
+        shell: bash
+        run: |
+          atteso="opencode v$(node -p "require('./package.json').devDependencies['@opencode/cli']")"
+          trovato="$(node_modules/.bin/opencode --version)"
+          echo "atteso: $atteso, trovato: $trovato"
+          test "$trovato" = "$atteso"
+
+      - name: Caricamento del plugin
+        shell: bash
+        run: |
+          node --input-type=module -e '
+            const { default: plugin } = await import("./.opencode/plugins/speccheck/index.ts");
+            if (plugin?.id !== "speccheck") throw new Error("punto di ingresso senza il plugin speccheck");
+            console.log("plugin caricato:", plugin.id);
+          '
 
       - name: Tipi, test e copertura
         run: npm run verifica
