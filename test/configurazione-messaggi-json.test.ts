@@ -47,3 +47,19 @@ test("RV-16 il motivo non contiene il messaggio inglese di Node.js", () => {
     assert.doesNotMatch(motivo(testo), /JSON at position|is not valid JSON|Unexpected|Expected|Unterminated/, testo);
   }
 });
+
+test("RV-16 speccheck.json non valido con un messaggio di JSON.parse di forma nuova: motivo senza dettaglio", (t) => {
+  // il messaggio inglese di Node.js può cambiare forma: il motivo resta in italiano, senza dettaglio né testo inglese
+  const errori = [
+    new SyntaxError("JSON non riconosciuto in un formato futuro"),
+    new SyntaxError("Bad control character in string literal"),
+    "errore lanciato come testo",
+  ];
+  for (const errore of errori) {
+    t.mock.method(JSON, "parse", () => {
+      throw errore;
+    });
+    assert.equal(motivo('{"casiDUso": {}}'), "speccheck.json non è un JSON valido", String(errore));
+    t.mock.restoreAll();
+  }
+});
