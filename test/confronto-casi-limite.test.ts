@@ -21,9 +21,12 @@ async function copiaCinema(modifica: (cartella: string) => Promise<void>): Promi
   return { cartella, lettura };
 }
 
+// Citazione presa da proposal.md, che ogni richiesta del progetto cinema contiene (docs#215, punto 11).
+const CITAZIONE = "riducendo le code alle casse fisiche del cinema";
+
 const giudizio = (casoDUso: string, elementi: readonly string[]) => ({
   casoDUso,
-  elementi: elementi.map((elemento) => ({ elemento, esito: "coerente", motivazione: "motivazione", citazioni: ["una frase"] })),
+  elementi: elementi.map((elemento) => ({ elemento, esito: "coerente", motivazione: "motivazione", citazioni: [CITAZIONE] })),
   nonRiportati: [],
 });
 

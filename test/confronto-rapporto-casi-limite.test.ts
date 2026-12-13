@@ -52,7 +52,8 @@ const giudicato = (nome: string, esito: "coerente" | "non pertinente", motivazio
   elemento: nome,
   esito,
   motivazione,
-  citazioni: ["una frase"],
+  // dal testo predefinito del caso d'uso della richiesta (docs#215, punto 11)
+  citazioni: ["Lo Spettatore acquista"],
 });
 
 test("RF-58: il limite di dimensione conta anche il testo del caso d'uso, non solo gli elementi collegati", async () => {
@@ -128,7 +129,7 @@ test("RF-52: nel rapporto una motivazione su più righe sta su una riga sola", (
   const richieste = [richiesta([elemento("proposal.md")])];
   const giudizi = [{ casoDUso: "UC1", elementi: [giudicato("proposal.md", "coerente", "Tratta l'acquisto.\n  Cita il pagamento.")], nonRiportati: [] }];
   const rapporto = componiRapporto(lettura(richieste), calcolaEsiti(richieste, validaGiudizi(richieste, giudizi)));
-  assert.ok(rapporto.includes("- proposal.md: coerente. Tratta l'acquisto. Cita il pagamento. Citazioni: «una frase»."), rapporto);
+  assert.ok(rapporto.includes("- proposal.md: coerente. Tratta l'acquisto. Cita il pagamento. Citazioni: «Lo Spettatore acquista»."), rapporto);
 });
 
 test("RF-53, RF-76: nel Registro la motivazione di un caso d'uso unisce i giudizi degli elementi e i passi non riportati", () => {
