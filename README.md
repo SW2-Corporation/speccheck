@@ -148,6 +148,32 @@ README.md                  questa guida
 
 Node.js 26 esegue i file `.ts` togliendo i tipi. Per questo il codice usa solo sintassi cancellabile (niente `enum` né `namespace`) e gli import locali con l'estensione `.ts`. `tsconfig.json` lo controlla con `erasableSyntaxOnly`.
 
+## Workflow Verifica
+
+Il workflow `.github/workflows/verifica.yml` parte a ogni pull request e a ogni integrazione su `main`. Ha tre job: `verifica` su Linux (Ubuntu), l'unico controllo richiesto dalle regole di `main`, poi `verifica-macos` e `verifica-windows`, che provano lo stesso prodotto sugli altri due sistemi. Prima dei passi con nome ogni job prende il repository e installa Node.js 26 con la cache di npm; le azioni sono fissate al commit della loro versione. Un push nuovo su una pull request annulla l'esecuzione del commit precedente.
+
+| Job | Passo | Che cosa controlla |
+|---|---|---|
+| `verifica` | Struttura del repository | la radice ha solo le voci fissate dalle Norme di Progetto |
+| `verifica` | Commit della pull request | nessun commit della pull request ha righe di trailer (solo nelle pull request) |
+| `verifica` | Installazione | `npm ci` con le versioni esatte di `package-lock.json` |
+| `verifica` | Versione di OpenCode | `opencode --version` stampa la versione di `@opencode/cli` fissata in `package.json` |
+| `verifica` | Tipi, test e copertura | `npm run verifica`, con le soglie di copertura di `npm run copertura` |
+| `verifica` | Caricamento del plugin | `.opencode/plugins/speccheck/index.ts` si importa con Node.js e dà il plugin `speccheck` |
+| `verifica` | Progetti di prova di OpenSpec | `openspec validate --all --strict` in ogni progetto di `esempi/` che ha la cartella `openspec/` |
+| `verifica-macos` | Bash di sistema | i test lanciano la bash di sistema `/bin/bash`, non quella di Homebrew |
+| `verifica-macos` | Versione della bash | la bash è la 3.2 di macOS, quella con cui deve funzionare `installa.sh` (RV-6) |
+| `verifica-macos` | Installazione | `npm ci`, come nel job `verifica` |
+| `verifica-macos` | Versione di OpenCode | il binario di OpenCode copiato per macOS ha la versione fissata |
+| `verifica-macos` | Caricamento del plugin | come nel job `verifica` |
+| `verifica-macos` | Tipi, test e copertura | `npm run verifica` su macOS |
+| `verifica-windows` | Bash di Git | i test lanciano il bash di Git per Windows, il bash con cui il README esegue `installa.sh` su Windows |
+| `verifica-windows` | Versione della bash | il bash che trova Node.js è quello di Git |
+| `verifica-windows` | Installazione | `npm ci`, come nel job `verifica` |
+| `verifica-windows` | Versione di OpenCode | il binario di OpenCode copiato per Windows ha la versione fissata |
+| `verifica-windows` | Caricamento del plugin | come nel job `verifica` |
+| `verifica-windows` | Tipi, test e copertura | `npm run verifica` su Windows |
+
 ## Installazione in un progetto
 
 Lo script bash `installa.sh` della radice (Linux e macOS; su Windows con il bash di Git) installa SpecCheck nella configurazione di OpenCode del progetto da verificare, cioè nella sua cartella `.opencode/`:
