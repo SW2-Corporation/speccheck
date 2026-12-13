@@ -56,7 +56,8 @@ export interface DiagrammiLetti {
 /** Elementi del diagramma come li restituisce il parser di Mermaid 12.3.0: alcuni elenchi sono Map, altri array. */
 interface Elemento {
   readonly id: string;
-  readonly label?: string;
+  // il parser mette sempre l'etichetta: quella tra parentesi, altrimenti l'identificativo
+  readonly label: string;
 }
 interface Collegamento {
   readonly source: string;
@@ -187,12 +188,12 @@ export async function leggiDiagramma({ file, testo }: FileCasiDUso): Promise<Dia
     return primaRiga + Math.max(j, 0);
   };
 
-  const attori = elenco(dati.getActors()).map((a) => ({ id: a.id, nome: a.label ?? a.id }));
+  const attori = elenco(dati.getActors()).map((a) => ({ id: a.id, nome: a.label }));
   const casiDUso: CasoDUsoNelDiagramma[] = [];
   // identificativo di Mermaid (`UC1_1`) -> identificativo del caso d'uso (`UC1.1`); assente se il caso non si legge
   const identificativi = new Map<string, string>(attori.map((a) => [a.id, a.id]));
   for (const caso of elenco(dati.getUseCases())) {
-    const etichetta = caso.label ?? caso.id;
+    const etichetta = caso.label;
     const riga = rigaDi(caso.id);
     const letta = ETICHETTA.exec(etichetta);
     if (!letta) {
