@@ -136,6 +136,20 @@ jobs:
             console.log("plugin caricato:", plugin.id);
           '
 
+      # come nel job verifica, con percorsi e fine riga di questo sistema; $PWD e non $GITHUB_WORKSPACE,
+      # che su Windows è un percorso con le barre rovesciate
+      - name: Progetti di prova di OpenSpec
+        shell: bash
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          openspec="$PWD/node_modules/.bin/openspec"
+          for progetto in esempi/*/; do
+            [ -d "$progetto/openspec" ] || continue
+            echo "== $progetto"
+            (cd "$progetto" && "$openspec" validate --all --strict --no-interactive)
+          done
+
       - name: Tipi, test e copertura
         run: npm run verifica
 
@@ -183,6 +197,20 @@ jobs:
             if (plugin?.id !== "speccheck") throw new Error("punto di ingresso senza il plugin speccheck");
             console.log("plugin caricato:", plugin.id);
           '
+
+      # come nel job verifica, con percorsi e fine riga di questo sistema; $PWD e non $GITHUB_WORKSPACE,
+      # che su Windows è un percorso con le barre rovesciate
+      - name: Progetti di prova di OpenSpec
+        shell: bash
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          openspec="$PWD/node_modules/.bin/openspec"
+          for progetto in esempi/*/; do
+            [ -d "$progetto/openspec" ] || continue
+            echo "== $progetto"
+            (cd "$progetto" && "$openspec" validate --all --strict --no-interactive)
+          done
 
       - name: Tipi, test e copertura
         run: npm run verifica
