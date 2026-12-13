@@ -30,3 +30,12 @@ test("RQ-1 ordinaCasiDUso tiene nell'ordine ricevuto due voci con stesso identif
   const seconda = voce("UC7", "UC7.md", "Seconda");
   assert.deepEqual(ordinaCasiDUso([seconda, prima]).map((c) => c.nome), ["Seconda", "Prima"]);
 });
+
+test("RQ-1 ordinaCasiDUso mette il caso padre prima del sotto-caso anche quando il sotto-caso sta in un file che viene prima", () => {
+  for (const elenco of [
+    [voce("UC1.1", "a.md"), voce("UC1", "z.md")],
+    [voce("UC1", "z.md"), voce("UC1.1", "a.md")],
+  ]) {
+    assert.deepEqual(ordinaCasiDUso(elenco).map((c) => `${c.id} ${c.file}`), ["UC1 z.md", "UC1.1 a.md"]);
+  }
+});

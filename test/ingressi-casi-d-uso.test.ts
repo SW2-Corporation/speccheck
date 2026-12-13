@@ -145,3 +145,11 @@ test("@req RF-31 nomi uguali a meno degli spazi non sono un identificativo dupli
     assert.deepEqual(duplicati, []);
   });
 });
+
+test("RQ-1 i testi per le richieste di giudizio sono in ordine di identificativo, non di percorso del file", async () => {
+  const { testi } = await lettoreCasiDUso([
+    { file: "casi-d-uso/a.md", testo: "# UC10 Restituire un libro\n" },
+    { file: "casi-d-uso/b.md", testo: "# UC2 Prendere in prestito\n" },
+  ]);
+  assert.deepEqual(testi?.map((t) => `${t.id} ${t.file}`), ["UC2 casi-d-uso/b.md", "UC10 casi-d-uso/a.md"]);
+});
