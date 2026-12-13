@@ -30,7 +30,7 @@ const giudizio = (casoDUso: string, elementi: readonly string[]) => ({
   nonRiportati: [],
 });
 
-test("un caso d'uso della proposta senza testo nei file dei casi d'uso non si giudica e nel rapporto ha il solo identificativo", async () => {
+test("RF-42, RF-151: un caso d'uso della proposta senza testo nei file dei casi d'uso non si giudica e nel rapporto ha il solo identificativo", async () => {
   const { cartella, lettura } = await copiaCinema(async (c) => {
     const file = (await readdir(path.join(c, "casi-d-uso"))).find((f) => f.startsWith("UC3"));
     assert.ok(file, "il progetto cinema ha il file di UC3");
@@ -61,7 +61,7 @@ test("un caso d'uso della proposta senza testo nei file dei casi d'uso non si gi
   }
 });
 
-test("un requisito collegato senza scenari dà un elemento con nome e testo, senza la riga degli scenari", async () => {
+test("RF-51: un requisito collegato senza scenari dà un elemento con nome e testo, senza la riga degli scenari", async () => {
   const { cartella, lettura } = await copiaCinema(async (c) => {
     const spec = path.join(c, SPEC);
     const testo = await readFile(spec, "utf8");

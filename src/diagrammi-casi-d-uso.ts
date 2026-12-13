@@ -147,7 +147,8 @@ export async function leggiDiagramma({ file, testo }: FileCasiDUso): Promise<Dia
     if (!apertura) continue;
     const chiusura = righe.findIndex((r, j) => j > i && j < fine && CHIUSURA.test(r));
     if (chiusura < 0) return errore(i + 1, "il blocco di codice della sezione «## Diagramma» non è chiuso");
-    blocchi.push({ apertura: i, chiusura, lingua: apertura[1] ?? "" });
+    // (\S*) cattura sempre, anche la lingua vuota di un blocco senza lingua
+    blocchi.push({ apertura: i, chiusura, lingua: apertura[1] as string });
     i = chiusura;
   }
   const blocco = blocchi[0];
