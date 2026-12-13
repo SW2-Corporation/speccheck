@@ -6,6 +6,10 @@ import path from "node:path";
 import { leggiIngressi, type CasiDUsoLetti, type LettoreCasiDUso } from "../src/ingressi.ts";
 import type { Documento } from "../src/specifiche.ts";
 
+// su Windows e per root i permessi dei file non impediscono di leggerli: i tre test sui file illeggibili si saltano
+const SENZA_PERMESSI =
+  process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false;
+
 const CONFIGURAZIONE = JSON.stringify({
   casiDUso: { percorsi: ["casi-d-uso"] },
   openspec: { percorsi: ["openspec"] },
@@ -213,7 +217,7 @@ test("RF-30 gli errori dei lettori sono errori di lettura in ordine di file e ri
 
 test(
   "RF-30 un file che non si legge è un errore di lettura e la lettura prosegue",
-  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
+  { skip: SENZA_PERMESSI },
   async () => {
     await conProgetto(PROGETTO, async (radice) => {
       chmodSync(path.join(radice, "openspec/specs/prestiti/spec.md"), 0o000);
@@ -247,7 +251,7 @@ test("RQ-1 gli errori dello stesso file seguono l'ordine di riga e poi di motivo
 
 test(
   "RF-30 un proposal.md che non si legge è un errore di lettura e il change si legge con design.md, senza casi d'uso",
-  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
+  { skip: SENZA_PERMESSI },
   async () => {
     await conProgetto(PROGETTO, async (radice) => {
       chmodSync(path.join(radice, "openspec/changes/restituzione/proposal.md"), 0o000);
@@ -269,7 +273,7 @@ test(
 
 test(
   "RF-30 un design.md che non si legge è un errore di lettura e il change si legge con proposal.md",
-  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "i permessi dei file non bloccano la lettura" : false },
+  { skip: SENZA_PERMESSI },
   async () => {
     await conProgetto(PROGETTO, async (radice) => {
       chmodSync(path.join(radice, "openspec/changes/restituzione/design.md"), 0o000);
