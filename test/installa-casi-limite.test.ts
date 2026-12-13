@@ -71,6 +71,16 @@ test("RF-1: lo script accetta il percorso del progetto relativo alla cartella da
   });
 });
 
+test("RF-1: lo script installa in una cartella del progetto il cui nome comincia con un trattino", () => {
+  conCartelle((sorgente, base) => {
+    mkdirSync(path.join(base, "-progetto"));
+    const esito = installa(sorgente, ["-progetto"], base);
+    assert.equal(esito.codice, 0, esito.errori);
+    assert.ok(existsSync(path.join(base, "-progetto/.opencode/plugins/speccheck/index.ts")));
+    assert.ok((esito.uscita.split("\n")[0] ?? "").endsWith("-progetto/.opencode"), esito.uscita);
+  });
+});
+
 test("RF-1: lo script si ferma se il percorso del progetto è un file, senza scrivere niente", () => {
   conCartelle((sorgente, base) => {
     const file = path.join(base, "progetto.txt");

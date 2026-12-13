@@ -9,7 +9,7 @@ set -euo pipefail
 shopt -s nullglob
 
 # Percorsi fisici (pwd -P): con un link nel percorso, come /var su macOS, il confronto con il progetto deve reggere.
-SORGENTE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+SORGENTE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
 if [ "$#" -ne 1 ]; then
   echo "Uso: $0 <cartella-del-progetto>" >&2
@@ -23,7 +23,8 @@ if [ ! -d "$1" ]; then
   echo "$1 non è una cartella: indica la cartella del progetto da verificare." >&2
   exit 1
 fi
-PROGETTO="$(cd "$1" && pwd -P)"
+# "--": una cartella il cui nome comincia con "-" non è un'opzione di cd
+PROGETTO="$(cd -- "$1" && pwd -P)"
 if [ "$PROGETTO" = "$SORGENTE" ]; then
   echo "La cartella $1 è il repository di SpecCheck: indica la cartella del progetto da verificare." >&2
   exit 1
