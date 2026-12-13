@@ -62,17 +62,18 @@ export async function leggiCasiDUsoUniti(files: readonly FileCasiDUso[]): Promis
   return unisciCasiDUso(await leggiDiagrammi(files), leggiTesti(files));
 }
 
-function confronta(a: string, b: string): number {
+/** Confronto per codice dei caratteri, come la lettura dei file, così il risultato è sempre lo stesso (RQ-1). */
+export function confronta(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Ordine di file e riga (RQ-1). */
-function confrontaPosizioni(a: { file: string; riga: number }, b: { file: string; riga: number }): number {
+export function confrontaPosizioni(a: { file: string; riga: number }, b: { file: string; riga: number }): number {
   return confronta(a.file, b.file) || a.riga - b.riga;
 }
 
 /** Nomi uguali «a meno degli spazi»: ogni sequenza di spazi vale uno spazio, senza spazi in testa e in coda. */
-function normalizzaNome(nome: string): string {
+export function normalizzaNome(nome: string): string {
   return nome.trim().replace(/\s+/g, " ");
 }
 

@@ -12,7 +12,7 @@ import { elementiCollegati } from "./elementi-change.ts";
 import { ESITI_ELEMENTO, esitoCasoDUso, type EsitoCasoDUso, type EsitoElementoCollegato } from "./esito-caso-d-uso.ts";
 import { leggiIngressi, type IngressiLettiCompleti } from "./ingressi.ts";
 import { controllaLimite } from "./limite-richiesta.ts";
-import { NON_TROVATO_NELLA_PROPOSTA } from "./riepilogo-change.ts";
+import { NON_TROVATO_NELLA_PROPOSTA, unaRiga } from "./riepilogo-change.ts";
 import { segnalazioniLettura, type SegnalazioniLettura } from "./segnalazioni-lettura.ts";
 
 type TestoCasoDUso = NonNullable<IngressiLettiCompleti["casiDUso"]["testi"]>[number];
@@ -499,11 +499,6 @@ export function componiRapporto(lettura: LetturaPronta, esiti: readonly EsitoCon
 
 function nomeCaso(e: EsitoConfronto): string {
   return e.titolo ? `${e.casoDUso} ${e.titolo}` : e.casoDUso;
-}
-
-/** Una voce per riga: gli a capo (anche il solo CR e i separatori Unicode) diventano spazi. */
-function unaRiga(testo: string): string {
-  return testo.replace(/\s*[\r\n\u2028\u2029]\s*/g, " ").trim();
 }
 
 /**
