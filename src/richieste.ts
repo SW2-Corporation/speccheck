@@ -16,7 +16,13 @@ export interface RichiestaRapporto extends RichiestaConfronto {
 export function leggiRichiestaConfronto(input: unknown): RichiestaConfronto {
   const campi = comeOggetto(input);
   return {
-    progetto: testoFacoltativo(campi, "progetto") ?? ".",
+    progetto:
+      testoFacoltativo(
+        campi,
+        "progetto",
+        'una cartella con un percorso relativo dentro quella aperta in OpenCode (per esempio "esempi/progetto-cinema"), ' +
+          "oppure omettilo per usare la cartella aperta",
+      ) ?? ".",
     change: testoObbligatorio(
       campi,
       "change",
@@ -76,18 +82,19 @@ function comeOggetto(input: unknown): Record<string, unknown> {
   return input as Record<string, unknown>;
 }
 
-function testoFacoltativo(campi: Record<string, unknown>, nome: string): string | undefined {
+/** `cosa` dice all'agente che cosa scrivere nel campo vuoto o non testo. */
+function testoFacoltativo(campi: Record<string, unknown>, nome: string, cosa: string): string | undefined {
   const valore = campi[nome];
   if (valore === undefined) return undefined;
   if (typeof valore !== "string" || valore.trim() === "") {
-    throw new Error(`Il campo "${nome}" deve essere un testo non vuoto`);
+    throw new Error(`Il campo "${nome}" deve essere un testo non vuoto: indica ${cosa}`);
   }
   return valore.trim();
 }
 
 /** `cosa` dice all'agente che cosa scrivere nel campo mancante. */
 function testoObbligatorio(campi: Record<string, unknown>, nome: string, cosa: string): string {
-  const valore = testoFacoltativo(campi, nome);
+  const valore = testoFacoltativo(campi, nome, cosa);
   if (valore === undefined) throw new Error(`Manca il campo "${nome}": indica ${cosa}`);
   return valore;
 }

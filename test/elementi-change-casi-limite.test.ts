@@ -57,3 +57,11 @@ test("RF-155 una sezione dei casi d'uso senza sottosezioni non ha casi d'uso da 
   const letto = leggiChange("restituzione", proposal("Nessun caso d'uso.\n"), DESIGN);
   assert.deepEqual(elementiCollegati(letto.change, delta(requisito("REQ-1", "UC2"))), []);
 });
+
+test("RF-155: un change senza proposal.md letta non ha casi d'uso da cercare, anche con casi d'uso registrati", () => {
+  const letto = leggiChange("restituzione", proposal("### UC2 Restituzione di un libro\n"), DESIGN);
+  const { proposalSenzaCasiUso, ...senzaProposal } = letto.change;
+  assert.ok(proposalSenzaCasiUso);
+  assert.deepEqual(senzaProposal.casiUso, ["UC2"]);
+  assert.deepEqual(elementiCollegati(senzaProposal, delta(requisito("REQ-1", "UC2"))), []);
+});

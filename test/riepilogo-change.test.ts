@@ -101,3 +101,11 @@ test("RF-151: motivazioni e descrizioni con a capo di Windows o righe vuote rest
   assert.match(riepilogo, /\n- media: comportamento diverso: UC2: prodotto tolto$/);
   assert.ok(!riepilogo.includes("\r"));
 });
+
+test("RF-151: gli spazi attorno a un a capo della motivazione non restano nel riepilogo", () => {
+  const riepilogo = riepilogoVerificaChange({
+    ...VERIFICA,
+    esiti: [{ id: "UC2", esito: "incoerente", motivazione: "design.md toglie  \n   il prodotto acquistato" }],
+  });
+  assert.ok(riepilogo.includes("- UC2 incoerente: design.md toglie il prodotto acquistato\n"));
+});

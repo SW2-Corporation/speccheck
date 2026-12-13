@@ -142,3 +142,36 @@ test("@req RF-23 l'esempio del modello: diagramma e testo di UC1 danno un solo c
     ["UC1"],
   );
 });
+
+test("@req RF-23 il nome viene dal titolo del testo anche quando l'unica occorrenza ha spazi doppi nel mezzo", () => {
+  const letti = unisciCasiDUso(
+    diagrammi([caso("UC5", "Rinnovare  il  prestito", "a.md", 2)]),
+    testi(testo("UC5", "Rinnovare il prestito", "UC5.md")),
+  );
+  assert.deepEqual(letti.casiDUso.map((c) => [c.id, c.nome]), [["UC5", "Rinnovare il prestito"]]);
+});
+
+test("@req RF-23 una tabulazione nel nome vale come uno spazio: le due occorrenze si uniscono", () => {
+  const letti = unisciCasiDUso(
+    diagrammi([caso("UC4", "Restituire\tun libro", "a.md", 3), caso("UC4", "Restituire un libro", "b.md", 5)]),
+    testi(),
+  );
+  assert.deepEqual(
+    letti.casiDUso.map((c) => [c.id, c.occorrenze.map((o) => o.file)]),
+    [["UC4", ["a.md", "b.md"]]],
+  );
+});
+
+test("@req RQ-1 nello stesso file casi d'uso e occorrenze seguono l'ordine di riga, non quello ricevuto", () => {
+  const letti = unisciCasiDUso(
+    diagrammi([caso("UC2", "Restituire", "a.md", 9), caso("UC1", "Prestare", "a.md", 4), caso("UC2", "Restituire", "a.md", 6)]),
+    testi(),
+  );
+  assert.deepEqual(
+    letti.casiDUso.map((c) => [c.id, c.occorrenze.map((o) => o.riga)]),
+    [
+      ["UC1", [4]],
+      ["UC2", [6, 9]],
+    ],
+  );
+});

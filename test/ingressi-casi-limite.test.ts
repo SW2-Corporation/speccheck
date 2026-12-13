@@ -83,3 +83,42 @@ test("RF-129 un change archiviato non dà né change né requisiti, anche se ha 
   assert.ok(!ingressi.change.some((c) => c.change.includes("vecchio")));
   assert.ok(!ingressi.mancanti.some((m) => JSON.stringify(m).includes("archive")), "l'archivio non è un ingresso mancante");
 });
+
+test("RF-146 RF-29 un change senza proposal.md non ha documenti non letti: proposal.md è un ingresso mancante", async () => {
+  const senzaProposal = Object.fromEntries(
+    Object.entries(PROGETTO).filter(([file]) => file !== "openspec/changes/a-rinnovo/proposal.md"),
+  );
+  const ingressi = await ingressiDi(senzaProposal);
+  const rinnovo = ingressi.change.find((c) => c.change === "a-rinnovo");
+  assert.ok(rinnovo, "il change si legge con il solo design.md");
+  assert.equal("nonLetti" in rinnovo, false);
+  assert.ok(ingressi.mancanti.some((m) => m.file === "openspec/changes/a-rinnovo/proposal.md"));
+});
+
+test("RF-30 un change con proposal.md e design.md letti non ha l'elenco dei documenti non letti", async () => {
+  const ingressi = await ingressiDi(PROGETTO);
+  assert.deepEqual(
+    ingressi.change.map((c) => [c.change, "nonLetti" in c]),
+    [
+      ["a-rinnovo", false],
+      ["b-restituzione", false],
+    ],
+  );
+});
+
+test("RF-26 con la cartella di OpenSpec nella radice del progetto la capacità si ricava da specs/<capacità>/spec.md", async () => {
+  const ingressi = await ingressiDi({
+    "speccheck.json": JSON.stringify({
+      casiDUso: { percorsi: ["casi-d-uso"] },
+      openspec: { percorsi: ["."] },
+      codice: { percorsi: ["src"] },
+    }),
+    "casi-d-uso/UC1-prestito.md": "# UC1 Prestito\n",
+    "specs/prestiti/spec.md": specifica("Requirements", "REQ-1", "Prestito"),
+    "src/prestiti.ts": "export {};\n",
+  });
+  assert.deepEqual(
+    ingressi.requisiti.map((r) => [r.id, r.capacita, r.file]),
+    [["REQ-1", "prestiti", "specs/prestiti/spec.md"]],
+  );
+});

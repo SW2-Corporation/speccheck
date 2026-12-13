@@ -52,5 +52,30 @@ test("decisione 04: i giudizi illeggibili si rifiutano dicendo di passare l'elen
 test("decisione 04: con i messaggi nuovi gli stessi input si accettano e si rifiutano di prima", () => {
   assert.deepEqual(leggiRichiestaConfronto({ change: "gestione-biglietteria" }), { progetto: ".", change: "gestione-biglietteria" });
   assert.deepEqual(leggiRichiestaRapporto({ change: "c", giudizi: "[]" }), { progetto: ".", change: "c", giudizi: [] });
-  assert.throws(() => leggiRichiestaConfronto({ change: "   " }), /^Error: Il campo "change" deve essere un testo non vuoto$/);
+  assert.throws(() => leggiRichiestaConfronto({ change: "   " }), /^Error: Il campo "change" deve essere un testo non vuoto: indica /);
+  assert.throws(() => leggiRichiestaConfronto({ progetto: "", change: "c" }), /^Error: Il campo "progetto" deve essere un testo non vuoto: /);
+});
+
+test("decisione 04: change vuoto o non testo si rifiuta dicendo di indicare il nome del change, come quando manca", () => {
+  for (const leggi of [leggiRichiestaConfronto, leggiRichiestaRapporto]) {
+    for (const change of ["", "   ", 5, null]) {
+      assert.equal(
+        messaggio(() => leggi({ change, giudizi: [] })),
+        "Il campo \"change\" deve essere un testo non vuoto: indica il nome del change di OpenSpec, cioè della sua " +
+          "cartella in openspec/changes/ (per esempio \"gestione-biglietteria\")",
+        JSON.stringify(change),
+      );
+    }
+  }
+});
+
+test("decisione 04: progetto vuoto o non testo si rifiuta dicendo di indicare una cartella relativa o di ometterlo", () => {
+  for (const progetto of ["", "   ", 5, null, ["esempi"]]) {
+    assert.equal(
+      messaggio(() => leggiRichiestaConfronto({ progetto, change: "gestione-biglietteria" })),
+      "Il campo \"progetto\" deve essere un testo non vuoto: indica una cartella con un percorso relativo dentro quella " +
+        "aperta in OpenCode (per esempio \"esempi/progetto-cinema\"), oppure omettilo per usare la cartella aperta",
+      JSON.stringify(progetto),
+    );
+  }
 });

@@ -17,7 +17,7 @@ function sezione(titolo: string): string {
 
 const installazione = sezione("Installazione in un progetto");
 
-test("il README dice ogni codice d'uscita di errore di installa.sh e nessun altro", () => {
+test("RF-1 il README dice ogni codice d'uscita di errore di installa.sh e nessun altro", () => {
   const nelloScript = [...new Set([...script.matchAll(/\bexit (\d+)\b/g)].map((m) => Number(m[1])))]
     .filter((codice) => codice !== 0)
     .sort();
@@ -26,13 +26,13 @@ test("il README dice ogni codice d'uscita di errore di installa.sh e nessun altr
   assert.deepEqual(nelReadme, nelloScript);
 });
 
-test("il README elenca i casi in cui installa.sh si ferma", () => {
+test("RF-1 il README elenca i casi in cui installa.sh si ferma", () => {
   for (const caso of ["mostra l'uso", "non esiste", "non è una cartella", "repository di SpecCheck", "`npm ci` non riesce"]) {
     assert.ok(installazione.includes(caso), `il README non dice il caso «${caso}»`);
   }
 });
 
-test("lo script ha i messaggi dei casi che il README elenca", () => {
+test("RF-1 lo script ha i messaggi dei casi che il README elenca", () => {
   for (const messaggio of ["Uso: ", "non esiste.", "non è una cartella", "è il repository di SpecCheck", "Installazione delle dipendenze non riuscita"]) {
     assert.ok(script.includes(messaggio), `installa.sh non ha il messaggio «${messaggio}»`);
   }
