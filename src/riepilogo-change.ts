@@ -14,7 +14,7 @@ export const NON_APPLICARE = "Non applicare il change finché le discrepanze alt
  * i casi d'uso non trovati nella proposta, le discrepanze per gravità e, se ce n'è una alta, l'indicazione di RF-152.
  */
 export function riepilogoVerificaChange(verifica: Verifica): string {
-  if (verifica.tipo !== "change") throw new Error(`non è la verifica di un change: ${verifica.tipo}`);
+  if (verifica.tipo !== "change") throw new Error(`Non è la verifica di un change: ${verifica.tipo}`);
   const nonTrovati = verifica.discrepanze.filter((d) => d.tipo === NON_TROVATO_NELLA_PROPOSTA).map((d) => d.descrizione);
   const discrepanze = [...verifica.discrepanze].sort((a, b) => GRAVITA.indexOf(a.gravita) - GRAVITA.indexOf(b.gravita));
   return [
