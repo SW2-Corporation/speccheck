@@ -17,13 +17,22 @@ export function leggiRichiestaConfronto(input: unknown): RichiestaConfronto {
   const campi = comeOggetto(input);
   return {
     progetto: testoFacoltativo(campi, "progetto") ?? ".",
-    change: testoObbligatorio(campi, "change"),
+    change: testoObbligatorio(
+      campi,
+      "change",
+      'il nome del change di OpenSpec, cioè della sua cartella in openspec/changes/ (per esempio "gestione-biglietteria")',
+    ),
   };
 }
 
 export function leggiRichiestaRapporto(input: unknown): RichiestaRapporto {
   const campi = comeOggetto(input);
-  if (!("giudizi" in campi)) throw new Error('Manca il campo "giudizi"');
+  if (!("giudizi" in campi)) {
+    throw new Error(
+      `Manca il campo "giudizi": indica un giudizio per ogni caso d'uso da giudicare, come chiede la richiesta di ` +
+        "speccheck_prepara_confronto",
+    );
+  }
   return { ...leggiRichiestaConfronto(campi), giudizi: daTestoJson(campi["giudizi"]) };
 }
 
@@ -51,13 +60,18 @@ function daTestoJson(valore: unknown): unknown {
   try {
     return JSON.parse(valore);
   } catch {
-    throw new Error('Il campo "giudizi" non è un elenco né un testo JSON valido');
+    throw new Error(
+      `Il campo "giudizi" non è un elenco né un testo JSON valido: passa l'elenco dei giudizi, oppure lo stesso elenco ` +
+        "scritto per intero come testo JSON",
+    );
   }
 }
 
 function comeOggetto(input: unknown): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new Error("L'input deve essere un oggetto");
+    throw new Error(
+      `L'input deve essere un oggetto con i campi dello strumento, per esempio { "change": "gestione-biglietteria" }`,
+    );
   }
   return input as Record<string, unknown>;
 }
@@ -71,8 +85,9 @@ function testoFacoltativo(campi: Record<string, unknown>, nome: string): string 
   return valore.trim();
 }
 
-function testoObbligatorio(campi: Record<string, unknown>, nome: string): string {
+/** `cosa` dice all'agente che cosa scrivere nel campo mancante. */
+function testoObbligatorio(campi: Record<string, unknown>, nome: string, cosa: string): string {
   const valore = testoFacoltativo(campi, nome);
-  if (valore === undefined) throw new Error(`Manca il campo "${nome}"`);
+  if (valore === undefined) throw new Error(`Manca il campo "${nome}": indica ${cosa}`);
   return valore;
 }
