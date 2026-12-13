@@ -24,6 +24,19 @@ test("RV-16 speccheck.json non valido: carattere inatteso senza ripetere il file
   assert.ok(!letto.includes("casi-d-uso"), "il motivo non ripete il contenuto del file");
 });
 
+test("RV-16 speccheck.json con un carattere invisibile: il motivo ne dà il codice", () => {
+  const casi: [number, string][] = [
+    [0xa0, "U+00A0"], // spazio non separabile, frequente copiando da una pagina web
+    [0x200b, "U+200B"], // spazio a larghezza zero
+    [0x2028, "U+2028"], // separatore di riga
+    [0x3000, "U+3000"], // spazio ideografico
+  ];
+  for (const [codice, atteso] of casi) {
+    const testo = `${String.fromCodePoint(codice)}{"casiDUso": {}}`;
+    assert.equal(motivo(testo), `speccheck.json non è un JSON valido (carattere inatteso invisibile ${atteso})`, atteso);
+  }
+});
+
 test("RV-16 speccheck.json vuoto o troncato: il testo finisce prima del previsto", () => {
   assert.equal(motivo(""), "speccheck.json non è un JSON valido (il testo finisce prima del previsto)");
   assert.equal(motivo('{"casiDUso": tru'), "speccheck.json non è un JSON valido (il testo finisce prima del previsto)");
