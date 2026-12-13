@@ -126,7 +126,7 @@ test("decisione 04: i moduli con un componente esistono e i componenti sono quel
   assert.deepEqual(fileImportato("../src/verifiche"), "verifiche.ts");
 });
 
-test("il controllo degli import riconosce le forme usate nel codice", () => {
+test("decisione 04: il controllo degli import riconosce le forme usate nel codice", () => {
   const esempio = [
     'import { Plugin } from "@opencode/plugin";',
     'import type { Requisito } from "./specifiche.ts";',
