@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Configurazione } from "../src/configurazione.ts";
-import { cercaIngressi, confronta } from "../src/ricerca-ingressi.ts";
+import { confronta } from "../src/casi-d-uso.ts";
+import { cercaIngressi } from "../src/ricerca-ingressi.ts";
 
 const CONFIGURAZIONE: Configurazione = {
   casiDUso: { percorsi: ["casi-d-uso"], escludi: [] },
