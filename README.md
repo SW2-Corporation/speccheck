@@ -219,6 +219,20 @@ npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill
 
 Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
 
+### Esiti dei casi d'uso
+
+Il secondo strumento dà a ogni caso d'uso cercato l'esito della prima regola dell'assunzione A9 che vale (RF-42), senza il modello:
+
+1. ci sono elementi collegati ma il giudizio di rispondenza non è stato ottenuto, per esempio perché la richiesta supera il limite di dimensione: `non giudicato`;
+2. nessun elemento collegato: `non coperto`;
+3. almeno un elemento `incoerente`: `incoerente`;
+4. tutti gli elementi `non pertinente`: `non coperto`;
+5. nessun elemento `coerente`: `non determinabile`;
+6. almeno un passo o uno scenario del caso d'uso non riportato da nessun elemento: `parzialmente coperto`;
+7. altrimenti: `coperto`.
+
+Il giudizio serve solo se ci sono elementi collegati: senza elementi collegati il caso d'uso è `non coperto` e al modello non si chiede niente. Gli esiti degli elementi sono quelli del passo 2 della skill.
+
 ### Prima dell'implementazione
 
 La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guidance di apply nel `openspec/config.yaml` del progetto:
@@ -359,6 +373,20 @@ Sono state fatte sei sessioni, tutte concluse in 128-277 s. Nelle prime tre il c
 Risultati: 30 giudizi su 30 superano il controllo di RF-75, e nelle tre sessioni che contano i 15 giudizi sono concordi. Il codice target implementa il change, quindi l'esito atteso è «implementato» per tutti e cinque i requisiti: le discrepanze di `discrepanze.md` sono tra casi d'uso e documenti di OpenSpec, non tra requisiti e codice. L'agente le nota comunque nelle motivazioni, senza cambiare l'esito: la 1 (SMS invece di email) nella motivazione di RF-4 in tutte e tre le sessioni, la 2 (nessun codice sconto) in quella di RF-4 nelle sessioni 5 e 6, la 3 (annullamento senza caso d'uso) in quella di RF-5 nella sessione 6.
 
 Limiti: un solo modello gratuito, la cui disponibilità cambia nel tempo; il progetto di prova non ha requisiti realizzati in parte o in modo errato, quindi la prova non mostra esiti diversi da «implementato». Il resoconto completo, con le versioni e la domanda, è in SW2-Corporation/docs#312.
+
+## Problemi frequenti
+
+Messaggi con cui `speccheck_prepara_confronto` e `speccheck_rapporto_confronto` fermano la verifica di un change, senza registrare niente, e che cosa fare. `<nome>` è il change indicato.
+
+| Messaggio | Che cosa fare |
+|---|---|
+| `Manca la configurazione della verifica: il progetto non ha speccheck.json nella radice.` | Crea `speccheck.json` nella cartella del progetto, cioè quella passata allo strumento (predefinita: quella aperta in OpenCode), come nella sezione «Configurazione della verifica». |
+| `La configurazione della verifica non è valida:` seguito da un elenco | Correggi `speccheck.json`: ogni riga dell'elenco dice che cosa non va, per esempio una chiave sconosciuta, un percorso che non è relativo dentro il progetto o un JSON non valido, con il punto in cui la lettura si ferma quando si conosce. |
+| `Il change <nome> non esiste tra quelli letti. Change letti:` seguito dall'elenco | Scrivi il nome della cartella del change in `openspec/changes/`, uguale. Se il change non è nell'elenco, controlla i percorsi di `openspec` in `speccheck.json`: le cartelle in `changes/archive/` e quelle che cominciano con «.» non si leggono. |
+| `Il change <nome> non ha casi d'uso da cercare: serve in proposal.md la sezione` | Aggiungi a `proposal.md` la sezione `## Casi d'uso`, con un titolo `### UCn Titolo` per ogni caso d'uso. |
+| `Il change <nome> non ha casi d'uso da cercare: proposal.md non si legge (errore di lettura).` | `proposal.md` c'è ma non si legge, per esempio per i permessi o per un collegamento simbolico: rendilo leggibile e ripeti la verifica. |
+
+Il comando `/speccheck-ultima-verifica` risponde `Nessuna verifica registrata.` finché nessuna verifica è arrivata a `speccheck_rapporto_confronto`, che è l'unico passo che la registra: esegui prima la skill speccheck-confronto. Con il nome di un change risponde `Nessuna verifica registrata del change <nome>.` anche se le verifiche di quel change hanno solo casi d'uso «non giudicato».
 
 ## Licenza
 

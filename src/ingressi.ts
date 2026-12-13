@@ -99,6 +99,7 @@ const MOTIVI_FILE_SYSTEM: Readonly<Record<string, string>> = {
   ENOENT: "il file non esiste più",
   EBUSY: "il file è in uso",
   EMFILE: "troppi file aperti",
+  ELOOP: "collegamenti simbolici in ciclo",
 };
 
 /** Perché un file non si legge, con il codice dell'errore; senza codice, il messaggio dell'errore. */
