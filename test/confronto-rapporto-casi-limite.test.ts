@@ -118,7 +118,7 @@ test("RF-146: con proposal.md e design.md il caso d'uso è non trovato solo se n
   assert.equal(nonTrovato("non pertinente", "non pertinente"), true);
 });
 
-test("rapporto: con soli avvisi della lettura la sezione delle segnalazioni elenca gli avvisi senza «Nessuna.»", () => {
+test("RF-151: nel rapporto, con soli avvisi della lettura la sezione delle segnalazioni elenca gli avvisi senza «Nessuna.»", () => {
   const letta = lettura([], { discrepanze: [], avvisi: ["UC9 senza testo"] });
   const rapporto = componiRapporto(letta, []);
   assert.ok(rapporto.includes("## Segnalazioni della lettura\n\n- avviso: UC9 senza testo\n"), rapporto);
