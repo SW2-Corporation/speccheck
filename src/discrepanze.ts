@@ -1,6 +1,7 @@
 // Discrepanze degli ingressi (RF-31–RF-34): le calcola la lettura degli ingressi dopo aver letto tutti i file.
 // Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
 
+import { confronta, confrontaPosizioni, normalizzaNome } from "./casi-d-uso.ts";
 import type { Requisito } from "./specifiche.ts";
 
 export type TipoDiscrepanza =
@@ -48,15 +49,6 @@ const ORDINE_TIPI: readonly TipoDiscrepanza[] = [
   "caso d'uso dichiarato inesistente",
 ];
 
-/** Confronto per codice dei caratteri, come la lettura dei file, così il risultato è sempre lo stesso (RQ-1). */
-function confronta(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function confrontaPosizioni(a: Posizione, b: Posizione): number {
-  return confronta(a.file, b.file) || a.riga - b.riga;
-}
-
 function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): Map<string, T[]> {
   const gruppi = new Map<string, T[]>();
   for (const elemento of elementi) {
@@ -66,11 +58,6 @@ function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): 
     else gruppi.set(k, [elemento]);
   }
   return gruppi;
-}
-
-/** Nomi uguali «a meno degli spazi»: ogni sequenza di spazi e di a capo vale uno spazio, ai lati nessuno. */
-function normalizzaNome(nome: string): string {
-  return nome.trim().replace(/\s+/g, " ");
 }
 
 function posizioni(elementi: readonly Posizione[]): Posizione[] {
