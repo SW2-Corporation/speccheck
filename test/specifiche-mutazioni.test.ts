@@ -133,3 +133,16 @@ test("RF-129 la sezione dei casi d'uso di proposal.md è solo quella di livello 
   assert.deepEqual(letto.errori, []);
   assert.deepEqual(letto.avvisi, [{ change: "prova", motivo: "change senza casi d'uso" }]);
 });
+
+test("RF-129 la sezione «Casi d'uso» vale anche come prima sezione di proposal.md: casi d'uso letti, nessun avviso", () => {
+  const proposal = {
+    file: "openspec/changes/prova/proposal.md",
+    testo: "## Casi d'uso\n\n### UC1 Prestito di un libro\n\n## Why\nServe la prova.\n",
+  };
+  const letto = leggiChange("prova", proposal, undefined);
+  assert.deepEqual(letto.change.casiUso, ["UC1"]);
+  assert.deepEqual(letto.errori, []);
+  assert.deepEqual(letto.avvisi, []);
+  // RF-145: l'elemento collegato è il testo di proposal.md senza la sezione dei casi d'uso
+  assert.equal(letto.change.proposalSenzaCasiUso?.testo, "## Why\nServe la prova.\n");
+});

@@ -60,7 +60,7 @@ test("RF-152: con sole discrepanze medie il riepilogo non indica di non applicar
 });
 
 test("RF-151: il riepilogo di un change non vale per gli altri tipi di verifica", () => {
-  assert.throws(() => riepilogoVerificaChange({ ...VERIFICA, tipo: "requisito" }), /non è la verifica di un change: requisito/);
+  assert.throws(() => riepilogoVerificaChange({ ...VERIFICA, tipo: "requisito" }), /Non è la verifica di un change: requisito/);
 });
 
 test("RF-151: a parità di gravità le discrepanze restano nell'ordine della verifica, dopo le alte", () => {

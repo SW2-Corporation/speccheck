@@ -41,7 +41,7 @@ function preparaCinema(gateway = { pagamentoRiuscito: true }) {
   return { auth, proiezioni, biglietteria, sms, movimenti };
 }
 
-test("l'acquisto addebita il prezzo base, occupa la poltrona e invia il codice via SMS", async () => {
+test("VE-2026-11-26.3: l'acquisto addebita il prezzo base, occupa la poltrona e invia il codice via SMS", async () => {
   const { auth, proiezioni, biglietteria, sms, movimenti } = preparaCinema();
   const { token } = auth.accedi("ada@esempio.it", "segreta");
   const biglietto = await biglietteria.acquista(token, "p1", "A1");
@@ -51,7 +51,7 @@ test("l'acquisto addebita il prezzo base, occupa la poltrona e invia il codice v
   assert.throws(() => biglietteria.prezzoBase("p1", "A1"), /non è disponibile/);
 });
 
-test("credenziali errate e pagamento rifiutato non emettono biglietti", async () => {
+test("VE-2026-11-26.3: credenziali errate e pagamento rifiutato non emettono biglietti", async () => {
   const { auth, biglietteria, sms } = preparaCinema({ pagamentoRiuscito: false });
   assert.throws(() => auth.accedi("ada@esempio.it", "sbagliata"), /Credenziali non valide/);
   const { token } = auth.accedi("ada@esempio.it", "segreta");
@@ -59,7 +59,7 @@ test("credenziali errate e pagamento rifiutato non emettono biglietti", async ()
   assert.equal(sms.length, 0);
 });
 
-test("l'annullamento vale fino a 2 ore prima della proiezione e chiede lo storno", async () => {
+test("VE-2026-11-26.3: l'annullamento vale fino a 2 ore prima della proiezione e chiede lo storno", async () => {
   const { auth, biglietteria, movimenti } = preparaCinema();
   const { token } = auth.accedi("ada@esempio.it", "segreta");
   const primo = await biglietteria.acquista(token, "p1", "A1");
@@ -70,7 +70,7 @@ test("l'annullamento vale fino a 2 ore prima della proiezione e chiede lo storno
   assert.deepEqual(movimenti, ["addebito 9", "addebito 9", "storno 9"]);
 });
 
-test("l'elenco delle proiezioni richiede una sessione attiva", () => {
+test("VE-2026-11-26.3: l'elenco delle proiezioni richiede una sessione attiva", () => {
   const { auth, proiezioni } = preparaCinema();
   assert.throws(() => proiezioni.elenca("token-inventato", ORA(5)), /Sessione non attiva/);
   const { token } = auth.accedi("ada@esempio.it", "segreta");
@@ -81,7 +81,7 @@ test("l'elenco delle proiezioni richiede una sessione attiva", () => {
   assert.deepEqual(proiezioni.elenca(token, INIZIO), []);
 });
 
-test("una poltrona già occupata non si acquista e non si addebita", async () => {
+test("VE-2026-11-26.3: una poltrona già occupata non si acquista e non si addebita", async () => {
   const { auth, biglietteria, movimenti } = preparaCinema();
   const { token } = auth.accedi("ada@esempio.it", "segreta");
   await biglietteria.acquista(token, "p1", "A1");
@@ -89,7 +89,7 @@ test("una poltrona già occupata non si acquista e non si addebita", async () =>
   assert.deepEqual(movimenti, ["addebito 9"]);
 });
 
-test("due acquisti insieme della stessa poltrona: ne riesce uno solo, con un solo addebito", async () => {
+test("VE-2026-11-26.3: due acquisti insieme della stessa poltrona: ne riesce uno solo, con un solo addebito", async () => {
   const { auth, biglietteria, movimenti } = preparaCinema();
   const { token } = auth.accedi("ada@esempio.it", "segreta");
   const esiti = await Promise.allSettled([biglietteria.acquista(token, "p1", "A1"), biglietteria.acquista(token, "p1", "A1")]);
@@ -97,7 +97,7 @@ test("due acquisti insieme della stessa poltrona: ne riesce uno solo, con un sol
   assert.deepEqual(movimenti, ["addebito 9"]);
 });
 
-test("con il pagamento rifiutato la poltrona torna libera", async () => {
+test("VE-2026-11-26.3: con il pagamento rifiutato la poltrona torna libera", async () => {
   const gateway = { pagamentoRiuscito: false };
   const { auth, biglietteria } = preparaCinema(gateway);
   const { token } = auth.accedi("ada@esempio.it", "segreta");
@@ -106,7 +106,7 @@ test("con il pagamento rifiutato la poltrona torna libera", async () => {
   assert.equal((await biglietteria.acquista(token, "p1", "A1")).poltrona, "A1");
 });
 
-test("l'annullamento a esattamente 2 ore dalla proiezione è ammesso", async () => {
+test("VE-2026-11-26.3: l'annullamento a esattamente 2 ore dalla proiezione è ammesso", async () => {
   const { auth, biglietteria, proiezioni } = preparaCinema();
   const { token } = auth.accedi("ada@esempio.it", "segreta");
   const biglietto = await biglietteria.acquista(token, "p1", "A1");
