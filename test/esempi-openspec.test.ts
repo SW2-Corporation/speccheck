@@ -1,5 +1,5 @@
-// I progetti di prova di esempi/ devono restare validi per la CLI di OpenSpec fissata nelle Norme: il workflow lo
-// controlla solo su Linux, questo test lo fa su ogni sistema con «npm run verifica».
+// I progetti di prova di esempi/ devono restare validi per la CLI di OpenSpec fissata nelle Norme: è l'unico
+// controllo, e gira su ogni sistema con «npm run verifica».
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

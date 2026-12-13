@@ -78,17 +78,6 @@ jobs:
             console.log("plugin caricato:", plugin.id);
           '
 
-      - name: Progetti di prova di OpenSpec
-        env:
-          OPENSPEC_TELEMETRY: "0"
-        run: |
-          openspec="$GITHUB_WORKSPACE/node_modules/.bin/openspec"
-          for progetto in esempi/*/; do
-            [ -d "$progetto/openspec" ] || continue
-            echo "== $progetto"
-            (cd "$progetto" && "$openspec" validate --all --strict --no-interactive)
-          done
-
   # RV-6: lo script di installazione è bash eseguibile anche su macOS, dove la bash di sistema è la 3.2.
   # Job a parte: il controllo richiesto dalle regole di main resta «verifica».
   verifica-macos:
