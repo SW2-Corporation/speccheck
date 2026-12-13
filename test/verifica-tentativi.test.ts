@@ -55,6 +55,18 @@ function testo(conclusa: Awaited<ReturnType<VerificaChange["concludiVerifica"]>>
   return conclusa.stato === "registrata" ? "" : conclusa.testo;
 }
 
+test("RF-56, decisione 04: la risposta da completare non ha sezioni vuote", () =>
+  conCinema(async (cartella, verifica) => {
+    const conclusa = await verifica.concludiVerifica(cartella, CHANGE, [buono("UC1"), sbagliato("UC2"), buono("UC3")], DATA);
+    assert.equal(conclusa.stato, "da completare");
+    const risposta = testo(conclusa);
+    assert.match(risposta, /## Da correggere e rimandare, una volta sola\n/);
+    for (const sezione of ["## Ancora da giudicare", "## Voci ignorate", "## Giudizi non ottenuti"]) {
+      assert.ok(!risposta.includes(sezione), `${sezione} senza voci`);
+    }
+    await nienteRegistrato(cartella);
+  }));
+
 test("RF-56, decisione 04: i tentativi si contano per caso d'uso; si rimandano solo i casi d'uso non accettati", () =>
   conCinema(async (cartella, verifica) => {
     const prima = await verifica.concludiVerifica(cartella, CHANGE, [buono("UC1"), sbagliato("UC2")], DATA);
