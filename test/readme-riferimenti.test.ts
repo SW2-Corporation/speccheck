@@ -28,7 +28,7 @@ function problemiDeiRiferimenti(testo: string): string[] {
     .map((percorso) => `${percorso}: non esiste nel repository`);
   for (const [funzione, file] of funzioniCitate(testo)) {
     const url = new URL(file, radice);
-    const esportata = new RegExp(`^export (?:async )?(?:function|const) ${funzione}(?![A-Za-z0-9_$])`, "m");
+    const esportata = new RegExp(`^export (?:async )?(?:function|const|class) ${funzione}(?![A-Za-z0-9_$])`, "m");
     if (!existsSync(url) || !esportata.test(readFileSync(url, "utf8"))) problemi.push(`${funzione}: non esportata da ${file}`);
   }
   return problemi;
@@ -39,7 +39,7 @@ test("ogni percorso del repository citato nel README esiste", () => {
   assert.deepEqual(problemiDeiRiferimenti(readme).filter((p) => p.endsWith("non esiste nel repository")), []);
 });
 
-test("ogni funzione citata nel README con il suo file è esportata da quel file", () => {
+test("ogni funzione o classe citata nel README con il suo file è esportata da quel file", () => {
   assert.ok(funzioniCitate(readme).length > 0, "il README non cita funzioni con il loro file: l'estrazione non funziona");
   assert.deepEqual(problemiDeiRiferimenti(readme).filter((p) => p.includes("non esportata da")), []);
 });
@@ -54,4 +54,8 @@ test("un percorso inesistente e una funzione non esportata sono problemi, segnap
     "analizzaCasoDUso: non esportata da src/casi-d-uso.ts",
     "nonEsiste: non esportata da src/nessuno.ts",
   ]);
+});
+
+test("una classe esportata citata nel README con il suo file non è un problema", () => {
+  assert.deepEqual(problemiDeiRiferimenti("La memoria è `VerificaChange` di `src/verifica-confronto.ts`."), []);
 });
