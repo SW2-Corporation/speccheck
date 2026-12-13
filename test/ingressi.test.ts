@@ -337,7 +337,7 @@ test("RQ-1 gli stessi file danno lo stesso risultato", async () => {
   });
 });
 
-test("decisione 04: UC4.1 i lettori non usano il disco: solo la lettura degli ingressi lo legge", () => {
+test("decisione 04 (UC4.1): i lettori non usano il disco, solo la lettura degli ingressi lo legge", () => {
   for (const lettoreDiFile of ["specifiche.ts", "discrepanze.ts"]) {
     const sorgente = readFileSync(new URL(`../src/${lettoreDiFile}`, import.meta.url), "utf8");
     assert.doesNotMatch(sorgente, /from "node:fs/, `${lettoreDiFile} non importa node:fs`);
