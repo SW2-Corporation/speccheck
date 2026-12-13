@@ -29,14 +29,14 @@ function contestoDiProva(cartella: string, registrati: StrumentoRegistrato[]): P
   return contesto as unknown as Plugin.Context;
 }
 
-test("il plugin speccheck registra lo strumento speccheck_stato", async () => {
+test("RV-1: il plugin speccheck registra lo strumento speccheck_stato", async () => {
   const registrati: StrumentoRegistrato[] = [];
   await plugin.setup(contestoDiProva("/progetti/prova", registrati));
   assert.equal(plugin.id, "speccheck");
   assert.ok(registrati.some((strumento) => strumento.name === "speccheck_stato"));
 });
 
-test("speccheck_stato riporta la versione di SpecCheck e la cartella del progetto", async () => {
+test("RV-1: speccheck_stato riporta la versione di SpecCheck e la cartella del progetto", async () => {
   const registrati: StrumentoRegistrato[] = [];
   await plugin.setup(contestoDiProva("/progetti/prova", registrati));
   const stato = registrati.find((strumento) => strumento.name === "speccheck_stato");
@@ -45,7 +45,7 @@ test("speccheck_stato riporta la versione di SpecCheck e la cartella del progett
   assert.equal(esito.content, `SpecCheck ${VERSIONE} attivo in /progetti/prova`);
 });
 
-test("gli strumenti del confronto leggono il progetto cinema, restituiscono materiale e rapporto e registrano la verifica", async (t) => {
+test("RF-144, RF-146, RF-148, RF-76, RF-152, RV-28: gli strumenti del confronto leggono il progetto cinema, restituiscono materiale e rapporto e registrano la verifica", async (t) => {
   const registrati: StrumentoRegistrato[] = [];
   // copia del progetto cinema: il rapporto registra la verifica nella cartella dei risultati, non nel repository
   const radice = await mkdtemp(path.join(tmpdir(), "speccheck-plugin-"));
@@ -102,18 +102,18 @@ async function statoRegistrato(cartella: string): Promise<StrumentoCompleto> {
   return stato as StrumentoCompleto;
 }
 
-test("il punto d'ingresso di OpenCode esporta lo stesso plugin di src/plugin.ts", async () => {
+test("RV-1: il punto d'ingresso di OpenCode esporta lo stesso plugin di src/plugin.ts", async () => {
   const { default: ingresso } = await import("../.opencode/plugins/speccheck/index.ts");
   assert.equal(ingresso, plugin);
 });
 
-test("speccheck_stato ha una descrizione e non accetta parametri", async () => {
+test("RV-1: speccheck_stato ha una descrizione e non accetta parametri", async () => {
   const stato = await statoRegistrato("/progetti/prova");
   assert.ok(stato.description.trim().length > 0);
   assert.deepEqual(stato.input, { type: "object", properties: {}, additionalProperties: false });
 });
 
-test("speccheck_stato riporta la cartella così com'è, anche con spazi, accenti e percorsi di Windows", async () => {
+test("RV-1: speccheck_stato riporta la cartella così com'è, anche con spazi, accenti e percorsi di Windows", async () => {
   for (const cartella of ["C:\Progetti\lista della spesa", "/progetti/caffè e più", "/"]) {
     const stato = await statoRegistrato(cartella);
     const esito = await stato.execute({}, {});
@@ -121,7 +121,7 @@ test("speccheck_stato riporta la cartella così com'è, anche con spazi, accenti
   }
 });
 
-test("ogni caricamento del plugin usa la cartella del proprio progetto", async () => {
+test("RV-1: ogni caricamento del plugin usa la cartella del proprio progetto", async () => {
   const primo = await statoRegistrato("/progetti/uno");
   const secondo = await statoRegistrato("/progetti/due");
   assert.equal((await primo.execute({}, {})).content, `SpecCheck ${VERSIONE} attivo in /progetti/uno`);
