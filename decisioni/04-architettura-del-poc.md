@@ -14,7 +14,7 @@ Qui si decide come si divide il lavoro tra:
 - il modello linguistico;
 - il parser di Mermaid.
 
-In dettaglio si decide come si leggono gli ingressi (UC4.1), e con quali operazioni di OpenCode il plugin aggiunge il comando e il blocco delle scritture (RV-35 e RV-36).
+In dettaglio si decide come si leggono gli ingressi (UC4.1), come si contano i tentativi del giudizio (RF-56 e RF-57), e con quali operazioni di OpenCode il plugin aggiunge il comando e il blocco delle scritture (RV-35 e RV-36).
 
 Perimetro del PoC (Analisi dei Requisiti v0.1.0, tabella «Perimetro delle consegne» e sezione «Change e consegne»):
 
@@ -61,6 +61,11 @@ Criteri per il blocco delle scritture (RV-36):
 1. rifiuta la scrittura e dice all'agente perché;
 2. vale per ogni tool che scrive, senza un elenco di nomi di tool;
 3. si prova senza il modello.
+
+Criteri per i tentativi del giudizio:
+1. al più due risposte per ogni giudizio (RF-56, RF-57);
+2. un giudizio accettato si registra (UC7.2, passo 4);
+3. si ripete solo la richiesta del giudizio non accettato (RF-56).
 
 ## Decisione
 
@@ -127,7 +132,7 @@ classDiagram
   class ToolVerifica["Tool della verifica di un change"] {
     <<interface>>
     +preparaVerifica(change) richieste
-    +concludiVerifica(change, giudizi) riepilogo
+    +concludiVerifica(change, giudizi) riepilogo o problemi
   }
   class Modello["Modello linguistico"] {
     <<interface>>
@@ -246,8 +251,13 @@ sequenceDiagram
 
 Regole che il diagramma non mostra:
 - Il primo tool manda una richiesta per caso d'uso, con i soli testi di quel caso d'uso (RQ-14). Se i testi superano il limite di dimensione, la richiesta non parte e il giudizio risulta non ottenuto (RF-58).
-- Il secondo tool controlla ogni giudizio (RF-55). Se il controllo fallisce, l'agente lo ripete una volta (RF-56); se fallisce di nuovo, il giudizio non si registra (RF-57) e il caso d'uso è «non giudicato» (RF-42).
-- Tra le due chiamate il plugin tiene in memoria i testi mandati e i tentativi.
+- Verifica di un change ricorda, per ogni change, la preparazione: le richieste, anche quelle non partite, e le segnalazioni della lettura. Il Plugin ne tiene una sola istanza tra le chiamate dei tool. Una nuova preparazione dello stesso change sostituisce quella in corso.
+- Il secondo tool non rilegge gli ingressi: le citazioni si controllano sui testi mandati (RF-55). Se non trova la preparazione, risponde di richiamare il primo tool e non registra niente.
+- Il secondo tool controlla ogni giudizio (RF-55), e i tentativi si contano per caso d'uso:
+  - tiene i giudizi accettati e, per gli altri casi d'uso, dice che cosa non va. L'agente rimanda solo quelli, una volta (RF-56);
+  - se anche la seconda risposta non è accettata, il giudizio non si registra (RF-57) e il caso d'uso è «non giudicato» (RF-42);
+  - la voce di un caso d'uso che non è da giudicare, o non lo è più, non conta e non ferma le altre. Due giudizi dello stesso caso d'uso sono un problema di quel caso d'uso.
+- La verifica si registra quando ogni caso d'uso da giudicare ha un giudizio accettato o non ottenuto. Il motivo del giudizio non ottenuto (RF-57, RF-58) va nella motivazione dell'esito e nell'avviso.
 
 ### Comando e blocco
 
@@ -314,6 +324,16 @@ Per il blocco delle scritture:
 
 Le altre due opzioni sono scartate per tutti e tre i criteri. La skill resta comunque, per UC9.
 
+Per i tentativi del giudizio:
+
+| Criterio | Per caso d'uso (scelta) | Per chiamata |
+|---|---|---|
+| 1. Al più due risposte per giudizio | sì | sì |
+| 2. Il giudizio accettato si registra | sì | no: nella seconda chiamata si giudica di nuovo anche un caso d'uso già accettato, che può non passare |
+| 3. Si ripete solo il giudizio non accettato | sì | no: si rifanno tutti i giudizi |
+
+Il conto per chiamata è scartato per i criteri 2 e 3. Rileggere gli ingressi nel secondo tool è scartato per RF-55: se l'agente cambia un file tra le due chiamate, le citazioni si controllano su testi mai mandati.
+
 ## Conseguenze
 
 Vincoli:
@@ -323,7 +343,8 @@ Vincoli:
 
 Limiti:
 - Il contesto dell'agente conserva i testi di tutti i giudizi. RQ-14 vale per ogni richiesta, non per l'intero contesto.
-- Se OpenCode si riavvia tra i due tool, la verifica riparte.
+- Se OpenCode si riavvia tra i due tool, la verifica riparte. Riparte da zero anche con una nuova preparazione dello stesso change: il limite di RF-56 vale dentro una preparazione.
+- Le voci che non riguardano un caso d'uso da giudicare non contano, e un caso d'uso che l'agente non manda resta da giudicare. L'agente può ripetere le voci sbagliate senza limite, e la verifica si registra solo quando ha mandato tutti i casi d'uso.
 - Dipende dal modello se l'agente chiede la verifica e ne segue il riepilogo. Lo misurano RQ-15 e RQ-16; il blocco deterministico è RV-36.
 - Il limite di dimensione di RF-58 è fisso nel codice.
 - Il blocco guarda solo l'azione `edit`: le scritture fatte dalla shell non sono bloccate.
