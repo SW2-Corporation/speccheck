@@ -29,6 +29,6 @@ export function riepilogoVerificaChange(verifica: Verifica): string {
 }
 
 /** Una voce per riga: gli a capo (anche il solo CR e i separatori Unicode) diventano spazi. */
-function unaRiga(testo: string): string {
+export function unaRiga(testo: string): string {
   return testo.replace(/\s*[\r\n\u2028\u2029]\s*/g, " ").trim();
 }
