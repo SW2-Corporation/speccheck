@@ -44,8 +44,10 @@ export interface Richiesta {
  * Testi che la richiesta manda al modello, senza le istruzioni della skill: attori e relazioni, testo del caso d'uso ed
  * elementi collegati. Li contano il limite (docs#215, punto 12) e il controllo delle citazioni (punto 11).
  */
-function testiDellaRichiesta(richiesta: Pick<Richiesta, "attoriERelazioni" | "testo" | "elementi">): string[] {
-  return [richiesta.attoriERelazioni ?? "", richiesta.testo ? testoDelCasoDUso(richiesta.testo) : "", ...richiesta.elementi.map((e) => e.testo)];
+function testiDellaRichiesta(
+  richiesta: Pick<Richiesta, "attoriERelazioni" | "elementi"> & { readonly testo: TestoCasoDUso },
+): string[] {
+  return [richiesta.attoriERelazioni ?? "", testoDelCasoDUso(richiesta.testo), ...richiesta.elementi.map((e) => e.testo)];
 }
 
 /** Una richiesta va al modello se il caso d'uso ha un testo, i documenti del change si leggono e i testi stanno nel limite. */
@@ -330,7 +332,12 @@ function passiEScenari(testo: TestoCasoDUso): Set<string> {
 }
 
 /** Giudizi degli elementi di un caso d'uso, nell'ordine della richiesta; i problemi si aggiungono a `problemi`. */
-function validaElementi(id: string, richiesta: Richiesta, valore: unknown, problemi: string[]): GiudizioElemento[] {
+function validaElementi(
+  id: string,
+  richiesta: Richiesta & { readonly testo: TestoCasoDUso },
+  valore: unknown,
+  problemi: string[],
+): GiudizioElemento[] {
   if (!Array.isArray(valore)) {
     problemi.push(`${id}: «elementi» deve essere un elenco`);
     return [];
