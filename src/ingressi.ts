@@ -4,7 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { leggiCasiDUsoUniti, ordinaCasiDUso } from "./casi-d-uso.ts";
+import { confronta, confrontaPosizioni, leggiCasiDUsoUniti, ordinaCasiDUso } from "./casi-d-uso.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -14,7 +14,7 @@ import {
 } from "./configurazione.ts";
 import type { Attore, Relazione } from "./diagrammi-casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
-import { cercaIngressi, confronta, type IngressoMancante } from "./ricerca-ingressi.ts";
+import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
 import {
   leggiChange,
   leggiSpecifica,
@@ -196,7 +196,7 @@ export async function leggiIngressi(
       requisiti,
       change,
       mancanti: file.mancanti,
-      errori: errori.sort((a, b) => confronta(a.file, b.file) || a.riga - b.riga || confronta(a.motivo, b.motivo)),
+      errori: errori.sort((a, b) => confrontaPosizioni(a, b) || confronta(a.motivo, b.motivo)),
       discrepanze: calcolaDiscrepanzeIngressi({
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,

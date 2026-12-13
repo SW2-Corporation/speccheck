@@ -125,6 +125,14 @@ test("RF-151: nel rapporto, con soli avvisi della lettura la sezione delle segna
   assert.ok(!rapporto.includes("Nessuna."), "«Nessuna.» con un avviso presente");
 });
 
+test("RF-151: nel rapporto «Nessuna.» compare solo senza discrepanze né avvisi della lettura", () => {
+  assert.ok(componiRapporto(lettura([]), []).includes("## Segnalazioni della lettura\n\nNessuna.\n"));
+  const discrepanza = { tipo: "caso d'uso senza testo", gravita: "media" as const, descrizione: "UC7 (casi-d-uso/a.md:3)" };
+  const rapporto = componiRapporto(lettura([], { discrepanze: [discrepanza], avvisi: [] }), []);
+  assert.ok(rapporto.includes("## Segnalazioni della lettura\n\n- media: caso d'uso senza testo: UC7 (casi-d-uso/a.md:3)\n"), rapporto);
+  assert.ok(!rapporto.includes("Nessuna."), "«Nessuna.» con una discrepanza presente");
+});
+
 test("RF-52: nel rapporto una motivazione su più righe sta su una riga sola", () => {
   const richieste = [richiesta([elemento("proposal.md")])];
   const giudizi = [{ casoDUso: "UC1", elementi: [giudicato("proposal.md", "coerente", "Tratta l'acquisto.\n  Cita il pagamento.")], nonRiportati: [] }];
