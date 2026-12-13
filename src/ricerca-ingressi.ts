@@ -3,13 +3,9 @@
 
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { confronta } from "./casi-d-uso.ts";
 import { dentro, type Configurazione, type Ingresso, type TipoDiIngresso } from "./configurazione.ts";
 import type { ErroreLettura } from "./specifiche.ts";
-
-/** Ordine dei testi per codice dei caratteri, lo stesso di `sort()` senza argomenti: non dipende dalla lingua del sistema. */
-export function confronta(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
 
 /** File di un change non archiviato; `proposal` e `design` mancano se il change non li ha. */
 export interface ChangeDaLeggere {

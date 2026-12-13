@@ -62,7 +62,7 @@ export async function leggiCasiDUsoUniti(files: readonly FileCasiDUso[]): Promis
   return unisciCasiDUso(await leggiDiagrammi(files), leggiTesti(files));
 }
 
-/** Confronto per codice dei caratteri, come la lettura dei file, così il risultato è sempre lo stesso (RQ-1). */
+/** Confronto per codice dei caratteri, lo stesso di `sort()` senza argomenti: non dipende dalla lingua del sistema (RQ-1). */
 export function confronta(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
