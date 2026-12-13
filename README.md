@@ -219,6 +219,20 @@ npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill
 
 Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
 
+### Esiti dei casi d'uso
+
+Il secondo strumento dà a ogni caso d'uso cercato l'esito della prima regola dell'assunzione A9 che vale (RF-42), senza il modello:
+
+1. ci sono elementi collegati ma il giudizio di rispondenza non è stato ottenuto, per esempio perché la richiesta supera il limite di dimensione: `non giudicato`;
+2. nessun elemento collegato: `non coperto`;
+3. almeno un elemento `incoerente`: `incoerente`;
+4. tutti gli elementi `non pertinente`: `non coperto`;
+5. nessun elemento `coerente`: `non determinabile`;
+6. almeno un passo o uno scenario del caso d'uso non riportato da nessun elemento: `parzialmente coperto`;
+7. altrimenti: `coperto`.
+
+Il giudizio serve solo se ci sono elementi collegati: senza elementi collegati il caso d'uso è `non coperto` e al modello non si chiede niente. Gli esiti degli elementi sono quelli del passo 2 della skill.
+
 ### Prima dell'implementazione
 
 La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guidance di apply nel `openspec/config.yaml` del progetto:
