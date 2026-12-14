@@ -4,8 +4,8 @@ import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/prom
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { leggiPerConfronto } from "../src/confronto.ts";
-import { risolviCartellaProgetto } from "../src/richieste.ts";
+import { controllaGiudizi, leggiPerConfronto } from "../src/confronto.ts";
+import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "../src/richieste.ts";
 import { testoUltimaVerifica } from "../src/ultima-verifica.ts";
 import { VerificaChange } from "../src/verifica-confronto.ts";
 
@@ -111,6 +111,63 @@ test("decisione 04 RV-23 il messaggio della cartella fuori dal progetto ha la su
   });
   const generico = messaggio.replace("../altro", "<cartella>").replace(radice, "<radice>");
   assert.ok(citati.some((citato) => generico.startsWith(citato)), messaggio);
+});
+
+/** Messaggio dell'errore con cui `azione` rifiuta l'input. */
+function erroreDi(azione: () => unknown): string {
+  try {
+    azione();
+  } catch (errore) {
+    return (errore as Error).message;
+  }
+  return assert.fail("l'input doveva essere rifiutato");
+}
+
+/** Il messaggio, con il nome del campo al posto di `<campo>`, comincia con uno dei messaggi citati. */
+function haLaSuaRigaDiCampo(messaggio: string, campo: string): boolean {
+  const generico = messaggio.replace(`"${campo}"`, '"<campo>"');
+  return citati.some((citato) => messaggio.startsWith(citato) || generico.startsWith(citato));
+}
+
+test("RV-23 il messaggio dell'input che non è un oggetto ha la sua riga nel README", () => {
+  for (const input of ["gestione-biglietteria", null, ["gestione-biglietteria"]]) {
+    const messaggio = erroreDi(() => leggiRichiestaConfronto(input));
+    assert.ok(haLaSuaRigaDiCampo(messaggio, ""), messaggio);
+  }
+});
+
+test("RV-23 i messaggi dei campi mancanti hanno la loro riga nel README", () => {
+  const casi: [string, () => unknown][] = [
+    ["change", () => leggiRichiestaConfronto({})],
+    ["giudizi", () => leggiRichiestaRapporto({ change: "gestione-biglietteria" })],
+  ];
+  for (const [campo, azione] of casi) {
+    const messaggio = erroreDi(azione);
+    assert.ok(messaggio.startsWith(`Manca il campo "${campo}"`), messaggio);
+    assert.ok(haLaSuaRigaDiCampo(messaggio, campo), messaggio);
+  }
+});
+
+test("RV-23 i messaggi dei campi di testo vuoti hanno la loro riga nel README", () => {
+  const casi: [string, () => unknown][] = [
+    ["change", () => leggiRichiestaConfronto({ change: "  " })],
+    ["progetto", () => leggiRichiestaConfronto({ change: "gestione-biglietteria", progetto: "" })],
+  ];
+  for (const [campo, azione] of casi) {
+    const messaggio = erroreDi(azione);
+    assert.ok(messaggio.startsWith(`Il campo "${campo}"`), messaggio);
+    assert.ok(haLaSuaRigaDiCampo(messaggio, campo), messaggio);
+  }
+});
+
+test("RV-23 il messaggio dei giudizi in un testo che non è JSON ha la sua riga nel README", () => {
+  const messaggio = erroreDi(() => leggiRichiestaRapporto({ change: "gestione-biglietteria", giudizi: "UC1 coerente" }));
+  assert.ok(haLaSuaRigaDiCampo(messaggio, "giudizi"), messaggio);
+});
+
+test("RF-55 RV-23 il messaggio dei giudizi che non sono un elenco ha la sua riga nel README", () => {
+  const messaggio = erroreDi(() => controllaGiudizi([], { casoDUso: "UC1" }));
+  assert.ok(haLaSuaRigaDiCampo(messaggio, ""), messaggio);
 });
 
 test("RV-35 RV-23 le risposte del comando senza verifiche registrate sono quelle del README", () => {
