@@ -208,7 +208,7 @@ test("RF-1: lo script copia package.json e package-lock.json e installa le dipen
   }
 });
 
-test("RF-1: se npm ci non riesce, lo script si ferma con errore", () => {
+test("RF-1, RV-9: se npm ci non riesce, lo script si ferma con errore, pulisce la cartella temporanea e lascia intatta l'installazione precedente", () => {
   const sorgente = cartellaTemporanea();
   const progetto = cartellaTemporanea();
   try {
@@ -216,12 +216,36 @@ test("RF-1: se npm ci non riesce, lo script si ferma con errore", () => {
     scriviPacchetto(sorgente, "9.9.9");
     // una dipendenza dichiarata in package.json e assente da package-lock.json: npm ci rifiuta senza la rete
     scrivi(sorgente, "package.json", JSON.stringify({ name: "speccheck", version: "9.9.9", dependencies: { "pacchetto-assente": "1.0.0" } }));
-    scrivi(sorgente, "src/finto.ts", "export const finto = 1;\n");
+    scrivi(sorgente, "src/finto.ts", "export const finto = 2;\n");
 
+    const primaVolta = installaCon(path.join(sorgente, "installa.sh"), progetto);
+    assert.equal(primaVolta.codice, 1);
+    assert.match(primaVolta.errori, /Installazione delle dipendenze non riuscita/);
+    assert.doesNotMatch(primaVolta.uscita, /installato in/);
+    assert.ok(!existsSync(path.join(progetto, ".opencode")), "una prima installazione fallita non deve lasciare .opencode/");
+
+    // ora installiamo una versione 1.0.0 valida e poi tentiamo un aggiornamento rotto alla 9.9.9
+    scriviPacchetto(sorgente, "1.0.0");
+    scrivi(sorgente, "src/finto.ts", "export const finto = 1;\n");
+    scrivi(sorgente, ".opencode/skills/speccheck-prova/SKILL.md", "skill 1.0.0\n");
+    scrivi(sorgente, ".opencode/commands/speccheck-prova.md", "comando 1.0.0\n");
+    const valida = installaCon(path.join(sorgente, "installa.sh"), progetto);
+    assert.equal(valida.codice, 0, valida.errori);
+
+    scrivi(sorgente, "package.json", JSON.stringify({ name: "speccheck", version: "9.9.9", dependencies: { "pacchetto-assente": "1.0.0" } }));
+    scrivi(sorgente, "src/finto.ts", "export const finto = 999;\n");
+    scrivi(sorgente, ".opencode/skills/speccheck-prova/SKILL.md", "skill 9.9.9\n");
     const esito = installaCon(path.join(sorgente, "installa.sh"), progetto);
     assert.equal(esito.codice, 1);
     assert.match(esito.errori, /Installazione delle dipendenze non riuscita/);
     assert.doesNotMatch(esito.uscita, /installato in/);
+
+    assert.equal(readFileSync(path.join(progetto, ".opencode/speccheck/finto.ts"), "utf8"), "export const finto = 1;\n");
+    assert.ok(existsSync(path.join(progetto, ".opencode/plugins/speccheck/index.ts")));
+    assert.equal(readFileSync(path.join(progetto, ".opencode/skills/speccheck-prova/SKILL.md"), "utf8"), "skill 1.0.0\n");
+    assert.equal(readFileSync(path.join(progetto, ".opencode/commands/speccheck-prova.md"), "utf8"), "comando 1.0.0\n");
+    const vociOpencode = readdirSync(path.join(progetto, ".opencode"));
+    assert.deepEqual(vociOpencode.filter((nome) => nome.startsWith(".speccheck-nuovo.")), []);
   } finally {
     rmSync(sorgente, { recursive: true, force: true });
     rmSync(progetto, { recursive: true, force: true });

@@ -32,25 +32,42 @@ fi
 DESTINAZIONE="$PROGETTO/.opencode"
 VERSIONE="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$SORGENTE/package.json" | head -n 1)"
 
-# Toglie l'installazione precedente, solo nei file di SpecCheck.
+# Prepara logica e dipendenze in una cartella temporanea: se npm ci non riesce, l'installazione
+# precedente resta intatta e il progetto non cambia (RV-9).
+AVEVA_DESTINAZIONE=0
+if [ -d "$DESTINAZIONE" ]; then AVEVA_DESTINAZIONE=1; fi
+mkdir -p "$DESTINAZIONE"
+TEMPORANEA="$(mktemp -d "$DESTINAZIONE/.speccheck-nuovo.XXXXXX")"
+pulisci() {
+  if [ -n "$TEMPORANEA" ] && [ -e "$TEMPORANEA" ]; then
+    rm -rf "$TEMPORANEA"
+  fi
+  if [ "$AVEVA_DESTINAZIONE" -eq 0 ] && [ -d "$DESTINAZIONE" ]; then
+    rmdir "$DESTINAZIONE" 2>/dev/null || true
+  fi
+}
+trap pulisci EXIT
+
+cp "$SORGENTE"/src/*.ts "$SORGENTE/package.json" "$SORGENTE/package-lock.json" "$TEMPORANEA/"
+echo "node_modules/" >"$TEMPORANEA/.gitignore"
+if ! (cd -- "$TEMPORANEA" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error >&2); then
+  echo "Installazione delle dipendenze non riuscita (npm ci in $DESTINAZIONE/speccheck): SpecCheck non è installato." >&2
+  exit 1
+fi
+
+# Toglie l'installazione precedente, solo nei file di SpecCheck, e attiva quella nuova.
 rm -rf "$DESTINAZIONE/speccheck" "$DESTINAZIONE/plugins/speccheck"
 for vecchio in "$DESTINAZIONE"/skills/speccheck* "$DESTINAZIONE"/commands/speccheck*.md; do rm -rf "$vecchio"; done
+mv "$TEMPORANEA" "$DESTINAZIONE/speccheck"
+TEMPORANEA=""
+AVEVA_DESTINAZIONE=1
 
-# Logica e plugin: OpenCode carica .opencode/plugins/<id>/index.ts, che rimanda alla logica copiata.
-mkdir -p "$DESTINAZIONE/speccheck" "$DESTINAZIONE/plugins/speccheck"
-cp "$SORGENTE"/src/*.ts "$DESTINAZIONE/speccheck/"
+# Punto d'ingresso del plugin: OpenCode carica .opencode/plugins/<id>/index.ts, che rimanda alla logica copiata.
+mkdir -p "$DESTINAZIONE/plugins/speccheck"
 cat >"$DESTINAZIONE/plugins/speccheck/index.ts" <<'FINE'
 // Scritto dallo script di installazione di SpecCheck: rimanda alla logica in .opencode/speccheck/.
 export { default } from "../../speccheck/plugin.ts";
 FINE
-
-# Dipendenze a runtime, con le versioni esatte di package-lock.json; git del progetto non vede node_modules/.
-cp "$SORGENTE/package.json" "$SORGENTE/package-lock.json" "$DESTINAZIONE/speccheck/"
-echo "node_modules/" >"$DESTINAZIONE/speccheck/.gitignore"
-if ! (cd "$DESTINAZIONE/speccheck" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error >&2); then
-  echo "Installazione delle dipendenze non riuscita (npm ci in $DESTINAZIONE/speccheck): SpecCheck non è installato." >&2
-  exit 1
-fi
 
 SKILL=()
 for cartella in "$SORGENTE"/.opencode/skills/speccheck*/; do

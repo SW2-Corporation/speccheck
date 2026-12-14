@@ -197,13 +197,13 @@ Lo script bash `installa.sh` della radice (Linux e macOS; su Windows con il bash
 bash installa.sh <cartella-del-progetto>
 ```
 
-Lo script copia la logica di `src/` in `.opencode/speccheck/`, scrive il punto d'ingresso del plugin in `.opencode/plugins/speccheck/index.ts`, copia lì anche `package.json` e `package-lock.json` ed esegue `npm ci --omit=dev --ignore-scripts`, che installa le dipendenze a runtime con le versioni esatte (serve npm con la rete; se non riesce, lo script si ferma con errore), scrive `.opencode/speccheck/.gitignore` con `node_modules/` e copia le skill e i comandi di SpecCheck, cioè quelli di `.opencode/skills/` e `.opencode/commands/` il cui nome comincia con `speccheck`. Alla fine mostra la versione installata e l'elenco di comandi, skill e tool: i comandi sono quelli dei file copiati e quelli che registra il plugin, come `/speccheck-ultima-verifica`, ognuno una volta sola. Rieseguito, sostituisce solo questi file: gli altri file del progetto, compresi altri plugin e skill, restano come sono. Il pacchetto `@opencode/plugin` lo fornisce OpenCode.
+Lo script prepara la logica di `src/`, `package.json`, `package-lock.json` e `.gitignore` con `node_modules/` in una cartella temporanea dentro `.opencode/` ed esegue `npm ci --omit=dev --ignore-scripts`, che installa le dipendenze a runtime con le versioni esatte (serve npm con la rete; se non riesce, lo script rimuove la cartella temporanea e si ferma con errore senza toccare l'installazione precedente); solo dopo attiva `.opencode/speccheck/`, scrive il punto d'ingresso del plugin in `.opencode/plugins/speccheck/index.ts` e copia le skill e i comandi di SpecCheck, cioè quelli di `.opencode/skills/` e `.opencode/commands/` il cui nome comincia con `speccheck`. Alla fine mostra la versione installata e l'elenco di comandi, skill e tool: i comandi sono quelli dei file copiati e quelli che registra il plugin, come `/speccheck-ultima-verifica`, ognuno una volta sola. Rieseguito, sostituisce solo questi file: gli altri file del progetto, compresi altri plugin e skill, restano come sono. Il pacchetto `@opencode/plugin` lo fornisce OpenCode.
 
 Quando non riesce, lo script scrive il motivo sullo standard error e si ferma:
 
 - senza argomenti o con più di uno mostra l'uso ed esce con codice d'uscita 2;
 - esce con codice d'uscita 1 se il percorso indicato non esiste, se non è una cartella o se è il repository di SpecCheck: in questi casi non tocca il progetto;
-- esce con codice d'uscita 1 anche se `npm ci` non riesce: l'installazione precedente è già stata tolta e i file copiati restano senza dipendenze, quindi si riesegue lo script quando npm raggiunge la rete.
+- esce con codice d'uscita 1 anche se `npm ci` non riesce: la cartella temporanea viene rimossa e un'eventuale installazione precedente resta intatta, quindi si riesegue lo script quando npm raggiunge la rete.
 
 ## Controllo del plugin di prova
 
