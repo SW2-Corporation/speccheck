@@ -40,7 +40,7 @@ SpecCheck costruisce un lettore proprio in TypeScript, senza dipendenze. Segue i
   - I tipi sono `funzionale`, `qualità`, `prestazionale` e `vincolo`. Senza `Tipo:` vale `funzionale`.
   - Una dichiarazione non valida esclude il requisito, con un errore di lettura.
 - **Change:** le cartelle di `changes/`, tranne `archive/` e quelle che cominciano con «.». Come in OpenSpec 2.1.1, dove `validate --all` e `status` non le considerano change attivi.
-- **Specifiche delta:** si leggono ADDED e MODIFIED, con il nome del change. REMOVED e RENAMED no.
+- **Specifiche delta:** si leggono ADDED e MODIFIED, con il nome del change. REMOVED e RENAMED si leggono dall'incremento della decisione 05.
 - **`proposal.md` e `design.md`:** si leggono interi.
   - La sezione dei casi d'uso è `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo.
   - Se la sezione manca, c'è l'avviso «change senza casi d'uso».
