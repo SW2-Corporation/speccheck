@@ -65,6 +65,11 @@ for file in "$SORGENTE"/.opencode/commands/speccheck*.md; do
   nome="$(basename "$file")"
   COMANDI+=("/${nome%.md}")
 done
+# RF-5: anche i comandi che registra il plugin (RV-35), il cui nome sta in una costante COMANDO_* di src/;
+# un comando che ha anche il suo file compare una volta sola
+COMANDI=($({ printf '%s\n' ${COMANDI[@]+"${COMANDI[@]}"}
+  grep -ho 'COMANDO_[A-Z_]* = "speccheck[a-z0-9-]*"' "$SORGENTE"/src/*.ts | sed 's/.*"\(.*\)"/\/\1/' || true
+} | LC_ALL=C sort -u))
 TOOL=($(grep -ho 'name: "speccheck_[a-z_]*"' "$SORGENTE"/src/*.ts | sed 's/name: "\(.*\)"/\1/' | sort -u || true))
 
 elenco() {  # <parola per l'elenco vuoto> <voci...>

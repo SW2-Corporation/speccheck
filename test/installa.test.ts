@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { COMANDO_ULTIMA_VERIFICA } from "../src/ultima-verifica.ts";
 
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = path.join(RADICE, "installa.sh");
@@ -83,7 +84,8 @@ test("RF-5: a installazione riuscita lo script mostra la versione e i comandi di
       existsSync(path.join(RADICE, ".opencode", cartella))
         ? readdirSync(path.join(RADICE, ".opencode", cartella)).filter((nome) => filtro.test(nome)).sort()
         : [];
-    const comandi = nomi("commands", /^speccheck.*\.md$/).map((nome) => `/${nome.slice(0, -3)}`);
+    // con il comando che registra il plugin (RV-35), che non ha un file in .opencode/commands/
+    const comandi = [...new Set([...nomi("commands", /^speccheck.*\.md$/).map((nome) => `/${nome.slice(0, -3)}`), `/${COMANDO_ULTIMA_VERIFICA}`])].sort();
     const skill = nomi("skills", /^speccheck/);
     assert.equal(righe[1], `Comandi di SpecCheck in OpenCode: ${comandi.join(", ") || "nessuno"}`);
     assert.equal(righe[2], `Skill: ${skill.join(", ") || "nessuna"}`);
@@ -117,6 +119,31 @@ test("RF-1, RF-5: lo script installa ed elenca le skill e i comandi di SpecCheck
     assert.ok(existsSync(path.join(progetto, ".opencode/commands/speccheck-riepilogo.md")));
     assert.ok(!existsSync(path.join(progetto, ".opencode/skills/altra")));
     assert.ok(!existsSync(path.join(progetto, ".opencode/commands/altro.md")));
+  } finally {
+    rmSync(sorgente, { recursive: true, force: true });
+    rmSync(progetto, { recursive: true, force: true });
+  }
+});
+
+test("RF-5: l'elenco dei comandi comprende quelli registrati dal plugin, una volta sola e in ordine", () => {
+  const sorgente = cartellaTemporanea();
+  const progetto = cartellaTemporanea();
+  try {
+    cpSync(SCRIPT, path.join(sorgente, "installa.sh"));
+    scriviPacchetto(sorgente, "9.9.9");
+    scrivi(sorgente, "src/comandi.ts", [
+      'export const COMANDO_ZETA = "speccheck-zeta";',
+      'export const COMANDO_DOPPIO = "speccheck-doppio";',
+      'export const COMANDO_ALTRUI = "altro-comando";',
+      'export const ETICHETTA = "speccheck-non-comando";',
+      "",
+    ].join("\n"));
+    scrivi(sorgente, ".opencode/commands/speccheck-doppio.md", "comando con file e costante\n");
+    scrivi(sorgente, ".opencode/commands/speccheck-alfa.md", "comando con il solo file\n");
+
+    const esito = installaCon(path.join(sorgente, "installa.sh"), progetto);
+    assert.equal(esito.codice, 0, esito.errori);
+    assert.equal(esito.uscita.trim().split("\n")[1], "Comandi di SpecCheck in OpenCode: /speccheck-alfa, /speccheck-doppio, /speccheck-zeta");
   } finally {
     rmSync(sorgente, { recursive: true, force: true });
     rmSync(progetto, { recursive: true, force: true });
