@@ -1,6 +1,6 @@
 // Stato del plugin: serve a controllare che OpenCode carichi SpecCheck.
 
-export const VERSIONE = "0.1.0";
+export const VERSIONE = "0.1.1";
 
 export interface Stato {
   readonly versione: string;

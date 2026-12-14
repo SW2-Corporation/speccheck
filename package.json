@@ -1,6 +1,6 @@
 {
   "name": "speccheck",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "SpecCheck: estensione di OpenCode che controlla la coincidenza tra casi d'uso e documenti di OpenSpec",
   "license": "MIT",
