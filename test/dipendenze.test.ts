@@ -12,6 +12,8 @@ const STRUMENTI_RADICE: Readonly<Record<string, string>> = {
   typescript: "7.0.2",
   "@types/node": "26.6.6",
   mermaid: "12.3.0",
+  // prova di speccheck#231 (decisione 06): la tabella delle Norme la riporterà con SW2-Corporation/docs#458
+  yaml: "2.9.1",
 };
 const STRUMENTI_MODELLO: Readonly<Record<string, string>> = {
   mermaid: "12.3.0",

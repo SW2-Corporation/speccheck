@@ -19,6 +19,7 @@ Le versioni sono fissate in `package.json` e `package-lock.json`. `npm ci` insta
 | TypeScript (`typescript`) | Linguaggio del plugin, controllo dei tipi | 7.0.2 |
 | `@types/node` | Tipi di Node.js per TypeScript | 26.6.6 |
 | Mermaid (`mermaid`) | Lettura dei diagrammi dei casi d'uso | 12.3.0 |
+| YAML (`yaml`) | Scrittura delle regole di SpecCheck in `openspec/config.yaml`, in prova (speccheck#231) | 2.9.1 |
 
 ## Requisiti
 
