@@ -13,7 +13,8 @@ import {
   riepilogoIngressi,
 } from "../src/controllo-ingressi.ts";
 import type { IngressiLettiCompleti } from "../src/ingressi.ts";
-import type { Requisito } from "../src/specifiche.ts";
+import { calcolaRequisitiInVigore } from "../src/requisiti-in-vigore.ts";
+import type { Requisito, RequisitoRimossoORinominato } from "../src/specifiche.ts";
 import type { Marcatore } from "../src/codice-typescript.ts";
 
 // Controllo degli ingressi della decisione 05 (UC4): riepilogo senza modello e senza Registro delle verifiche.
@@ -33,6 +34,8 @@ function ingressi(parti: Partial<IngressiLettiCompleti>): IngressiLettiCompleti 
     discrepanze: [],
     avvisi: [],
     marcatori: [],
+    rimossiORinominati: [],
+    requisitiInVigore: { progetto: [], change: [] },
     ...parti,
   };
 }
@@ -53,18 +56,32 @@ test("RF-16 sul progetto di prova il riepilogo ha i numeri e gli elenchi vuoti",
 });
 
 test("RF-16 i numeri contano casi d'uso, requisiti e collegamenti una volta sola, e i change anche dai file mancanti", () => {
+  const requisiti = [requisito("RF-1", ["UC1", "UC2"]), requisito("RF-1", ["UC1"], "c1"), requisito("RF-2", [], "c2")];
   const n = numeriDegliIngressi(
     ingressi({
+      requisitiInVigore: calcolaRequisitiInVigore(requisiti, [], ["c1", "c2"]),
       casiDUso: {
         casiNeiDiagrammi: [{ id: "UC1", file: "a.md", riga: 1 }, { id: "UC2", file: "a.md", riga: 2 }],
         sezioniDiTesto: [{ id: "UC1", file: "a.md", riga: 5 }, { id: "UC3", file: "b.md", riga: 1 }],
         errori: [],
       },
-      requisiti: [requisito("RF-1", ["UC1", "UC2"]), requisito("RF-1", ["UC1"], "c1"), requisito("RF-2", [], "c2")],
+      requisiti,
       mancanti: [{ tipo: "openspec", file: "openspec/changes/c3/design.md" }, { tipo: "codice" }],
     }),
   );
   assert.deepEqual(n, { casiDUso: 3, requisiti: 2, change: 3, collegamenti: 2, marcatori: 0 });
+});
+
+test("RF-16 RF-169 il riepilogo conta i requisiti in vigore nel progetto, non quelli letti", () => {
+  const delta = (id: string, change: string): Requisito => ({ ...requisito(id, [], change), operazione: "aggiunto" });
+  const rimosso: RequisitoRimossoORinominato = { id: "RF-2", operazione: "rimosso", capacita: "c", change: "c1", file: "d.md", riga: 1 };
+  // principali RF-1 e RF-2; c1 aggiunge RF-3 e rimuove RF-2; RF-4 è aggiunto da c1 e da c2
+  const requisiti = [requisito("RF-1", []), requisito("RF-2", []), delta("RF-3", "c1"), delta("RF-4", "c1"), delta("RF-4", "c2")];
+  const letti = ingressi({ requisiti, rimossiORinominati: [rimosso], requisitiInVigore: calcolaRequisitiInVigore(requisiti, [rimosso], ["c1", "c2"]) });
+  assert.deepEqual(letti.requisitiInVigore.progetto.map((r) => r.id).sort(), ["RF-1", "RF-3"]);
+  assert.equal(numeriDegliIngressi(letti).requisiti, 2);
+  const riga = riepilogoIngressi({ stato: "letti", ingressi: letti }).split("\n")[0];
+  assert.equal(riga, "Controllo degli ingressi: 0 casi d'uso, 2 requisiti, 2 change, 0 collegamenti dichiarati, 0 marcatori.");
 });
 
 test("RF-16 il riepilogo conta i marcatori di tracciamento letti, nei commenti e nei nomi dei test", () => {
