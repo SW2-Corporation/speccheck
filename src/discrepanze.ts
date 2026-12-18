@@ -1,4 +1,4 @@
-// Discrepanze degli ingressi (RF-31–RF-34): le calcola la lettura degli ingressi dopo aver letto tutti i file.
+// Discrepanze degli ingressi (RF-31–RF-34, RF-131): le calcola la lettura degli ingressi dopo aver letto tutti i file.
 // Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
 
 import { confronta, confrontaPosizioni, normalizzaNome } from "./casi-d-uso.ts";
@@ -8,7 +8,8 @@ export type TipoDiscrepanza =
   | "identificativo duplicato"
   | "caso d'uso senza testo"
   | "testo di un caso d'uso assente dai diagrammi"
-  | "caso d'uso dichiarato inesistente";
+  | "caso d'uso dichiarato inesistente"
+  | "caso d'uso inesistente nella proposta";
 
 export interface Posizione {
   readonly file: string;
@@ -22,14 +23,22 @@ export interface Occorrenza extends Posizione {
   readonly nome?: string;
 }
 
+/** Un caso d'uso della sezione dei casi d'uso di un `proposal.md`, con il suo change (RF-131). */
+export interface CasoDellaProposta extends Posizione {
+  readonly change: string;
+  readonly id: string;
+}
+
 export interface IngressiLetti {
   /** Casi d'uso dei diagrammi: lo stesso identificativo può comparire in più diagrammi. */
   readonly casiNeiDiagrammi: readonly Occorrenza[];
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly requisiti: readonly Requisito[];
+  /** Casi d'uso delle sezioni dei casi d'uso dei `proposal.md` dei change (RF-131). */
+  readonly casiDelleProposte?: readonly CasoDellaProposta[];
   /**
-   * I casi d'uso sono un ingresso mancante (RF-29): RF-34 non si calcola, l'unica causa è già l'avviso dell'ingresso
+   * I casi d'uso sono un ingresso mancante (RF-29): RF-34 e RF-131 non si calcolano, l'unica causa è già l'avviso dell'ingresso
    * mancante e un problema tecnico non diventa una discrepanza di contenuto (A9; docs#215, punto 6).
    */
   readonly casiDUsoMancanti?: boolean;
@@ -37,7 +46,10 @@ export interface IngressiLetti {
 
 export interface DiscrepanzaIngressi {
   readonly tipo: TipoDiscrepanza;
-  /** Per RF-34 il requisito e poi il caso d'uso inesistente; per gli altri tipi un solo identificativo. */
+  /**
+   * Per RF-34 il requisito e poi il caso d'uso inesistente; per RF-131 il change e poi il caso d'uso inesistente; per
+   * gli altri tipi un solo identificativo.
+   */
   readonly identificativi: readonly string[];
   readonly posizioni: readonly Posizione[];
 }
@@ -47,6 +59,7 @@ const ORDINE_TIPI: readonly TipoDiscrepanza[] = [
   "caso d'uso senza testo",
   "testo di un caso d'uso assente dai diagrammi",
   "caso d'uso dichiarato inesistente",
+  "caso d'uso inesistente nella proposta",
 ];
 
 function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): Map<string, T[]> {
@@ -95,16 +108,22 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
       discrepanze.push({ tipo: "testo di un caso d'uso assente dai diagrammi", identificativi: [id], posizioni: posizioni(sezioni) });
     }
   }
-  // RF-34: un caso d'uso esiste se compare in un diagramma o ha una sezione di testo
+  // RF-34 e RF-131: un caso d'uso esiste se compare in un diagramma o ha una sezione di testo
+  const esiste = (caso: string) => diagrammi.has(caso) || testi.has(caso);
   for (const requisito of ingressi.casiDUsoMancanti ? [] : ingressi.requisiti) {
     for (const caso of new Set(requisito.casiUso)) {
-      if (diagrammi.has(caso) || testi.has(caso)) continue;
+      if (esiste(caso)) continue;
       discrepanze.push({
         tipo: "caso d'uso dichiarato inesistente",
         identificativi: [requisito.id, caso],
         posizioni: [{ file: requisito.file, riga: requisito.riga }],
       });
     }
+  }
+  // RF-131, decisione 05: la parte della pre-proposta registrata arriva con il change mvp-pre-proposta
+  for (const { change, id, file, riga } of ingressi.casiDUsoMancanti ? [] : (ingressi.casiDelleProposte ?? [])) {
+    if (esiste(id)) continue;
+    discrepanze.push({ tipo: "caso d'uso inesistente nella proposta", identificativi: [change, id], posizioni: [{ file, riga }] });
   }
 
   return discrepanze.sort(
