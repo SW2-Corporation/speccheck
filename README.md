@@ -238,23 +238,31 @@ Il secondo strumento controlla i giudizi caso d'uso per caso d'uso (RF-55) e tie
 
 ### Esecuzione
 
-Dalla radice del repository:
+Come in un progetto vero, SpecCheck si installa nel progetto di prova e OpenCode si apre nella sua cartella. Dalla
+radice del repository:
 
 ```sh
-npm run opencode
+bash installa.sh esempi/progetto-cinema
+cd esempi/progetto-cinema
+../../node_modules/.bin/opencode --standalone
 ```
 
 e nella sessione:
 
 ```
-Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria.
+Usa la skill speccheck-confronto sul change gestione-biglietteria.
 ```
 
-Senza interfaccia, con un modello gratuito di OpenCode:
+Senza interfaccia, con un modello gratuito di OpenCode, sempre da `esempi/progetto-cinema`:
 
 ```sh
-npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria."
+../../node_modules/.bin/opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul change gestione-biglietteria."
 ```
+
+La skill usa come progetto la cartella aperta in OpenCode, e lì registra le verifiche (`.speccheck/verifiche/`): è
+la stessa cartella che leggono `/speccheck-ultima-verifica` e il blocco delle scritture. Aprendo OpenCode dalla radice
+del repository e indicando il progetto alla skill, il comando e il blocco non vedrebbero le verifiche del progetto
+cinema. L'installazione (`.opencode/`) e le verifiche (`.speccheck/`) in `esempi/` sono ignorate da git.
 
 Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
 
@@ -280,10 +288,11 @@ La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guid
 operations:
   apply:
     guidance:
-      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto <cartella> e su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
+      - "Prima di implementare, esegui la skill speccheck-confronto su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
 ```
 
-OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
+La skill lavora sulla cartella aperta in OpenCode, che deve essere quella del progetto: per questo la guidance non
+nomina un percorso. OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
 
 ```sh
 cd esempi/progetto-cinema
