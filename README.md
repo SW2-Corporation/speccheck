@@ -203,7 +203,7 @@ Quando non riesce, lo script scrive il motivo sullo standard error e si ferma:
 
 - senza argomenti o con più di uno mostra l'uso ed esce con codice d'uscita 2;
 - esce con codice d'uscita 1 se il percorso indicato non esiste, se non è una cartella o se è il repository di SpecCheck: in questi casi non tocca il progetto;
-- esce con codice d'uscita 1 anche se `npm ci` non riesce: l'installazione precedente è già stata tolta e i file copiati restano senza dipendenze, quindi si riesegue lo script quando npm raggiunge la rete.
+- esce con codice d'uscita 1 anche se `npm ci` non riesce: lo script prepara la nuova installazione ed esegue `npm ci` in una cartella temporanea `.opencode/.speccheck-nuovo.*`, che toglie sempre all'uscita, e solo dopo il successo di `npm ci` toglie l'installazione precedente; quindi un'installazione precedente resta com'era e funzionante, e si riesegue lo script quando npm raggiunge la rete.
 
 ## Controllo del plugin di prova
 
