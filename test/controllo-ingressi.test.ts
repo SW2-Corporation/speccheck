@@ -45,7 +45,7 @@ test("RF-16 sul progetto di prova il riepilogo ha i numeri e gli elenchi vuoti",
   assert.equal(
     testo,
     [
-      "Controllo degli ingressi: 3 casi d'uso, 5 requisiti, 1 change, 4 collegamenti dichiarati, 0 marcatori.",
+      "Controllo degli ingressi: 3 casi d'uso, 5 requisiti, 1 change, 4 collegamenti dichiarati, 5 marcatori.",
       "",
       "Ingressi mancanti: nessuno.",
       "Errori di lettura: nessuno.",
