@@ -27,6 +27,7 @@
     "@opencode/cli@2.3.2": true
   },
   "dependencies": {
-    "mermaid": "12.3.0"
+    "mermaid": "12.3.0",
+    "yaml": "2.9.1"
   }
 }
