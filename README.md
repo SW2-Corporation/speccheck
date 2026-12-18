@@ -104,7 +104,7 @@ Un tipo di ingresso senza file, e un change senza `proposal.md` o senza `design.
 
 Perché un requisito di OpenSpec si legga:
 - il nome comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero: `REQ-12 Prestito di un libro`. Senza identificativo c'è un errore di lettura;
-- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`; REMOVED e RENAMED no;
+- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`. Di `## REMOVED Requirements` si leggono i titoli `### Requirement:` dei requisiti rimossi, di `## RENAMED Requirements` le coppie di righe `FROM:` e `TO:` dei requisiti rinominati, con lo stesso identificativo (decisione 05). Dopo la lettura si calcolano i requisiti in vigore (RF-130, RF-169): in ogni change non archiviato le specifiche principali con le sole modifiche del change; nel progetto le specifiche principali con le modifiche dei change, dove un requisito toccato da più change vale come nelle specifiche principali, e non vale se queste non lo contengono. Un rinominato vale come modificato, con il nome di `TO:`;
 - la descrizione può dichiarare i casi d'uso e il tipo, in italiano, con le righe `Casi d'uso: UC1, UC1.2` e `Tipo: qualità` (tipi: `funzionale`, `qualità`, `prestazionale`, `vincolo`; senza `Tipo:` il requisito è funzionale). Una dichiarazione non valida esclude il requisito, con un errore di lettura.
 
 In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
@@ -137,7 +137,8 @@ README.md                  questa guida
 
 ### File per componente
 
-I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`). Il commento in
+I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`), più quelli della
+decisione 05 (`decisioni/05-lettura-completa-degli-ingressi.md`) già realizzati. Il commento in
 testa a ogni file di `src/` dice che cosa realizza.
 
 | Componente | File |
@@ -146,10 +147,12 @@ testa a ogni file di `src/` dice che cosa realizza.
 | Skill della verifica di un change | `.opencode/skills/speccheck-confronto/SKILL.md` |
 | Plugin | `.opencode/plugins/speccheck/index.ts`, `src/plugin.ts`, `src/stato.ts`, `src/richieste.ts` |
 | Verifica di un change | `src/confronto.ts`, `src/verifica-confronto.ts`, `src/memoria-verifiche.ts`, `src/elementi-change.ts`, `src/limite-richiesta.ts`, `src/citazioni.ts`, `src/tentativi-giudizio.ts`, `src/esito-caso-d-uso.ts`, `src/change-inesistente.ts`, `src/segnalazioni-lettura.ts`, `src/riepilogo-change.ts`, `src/ultima-verifica.ts`, `src/blocco-scritture.ts` |
-| Lettura degli ingressi | `src/ingressi.ts`, `src/ricerca-ingressi.ts`, `src/configurazione.ts`, `src/discrepanze.ts` |
+| Lettura degli ingressi | `src/ingressi.ts`, `src/ricerca-ingressi.ts`, `src/configurazione.ts`, `src/discrepanze.ts`, `src/requisiti-in-vigore.ts` |
 | Lettura dei casi d'uso | `src/casi-d-uso.ts`, `src/diagrammi-casi-d-uso.ts`, `src/testo-casi-d-uso.ts` |
 | Lettura delle specifiche | `src/specifiche.ts` |
 | Registro delle verifiche | `src/verifiche.ts` |
+| Lettura del codice TypeScript | `src/codice-typescript.ts` |
+| Controllo degli ingressi | `src/controllo-ingressi.ts` |
 
 ## Comandi
 
@@ -315,6 +318,25 @@ Senza argomenti mostra l'ultima verifica registrata, di qualsiasi tipo. Con il n
 Il riepilogo dice il tipo di verifica, che cosa è stato verificato e la data, poi gli elementi per esito, le discrepanze per gravità e gli avvisi. Il testo entra nella sessione come messaggio, senza avviare il modello.
 
 Le verifiche si leggono da `.speccheck/verifiche/` della cartella aperta in OpenCode, un file JSON per verifica (decisione 02). I file illeggibili o non validi si saltano. Se non c'è nessuna verifica, il comando risponde «Nessuna verifica registrata.»; con il nome di un change, «Nessuna verifica registrata del change <nome>.».
+
+## Comando speccheck-controllo-ingressi
+
+Il comando legge gli ingressi del progetto e ne mostra il riepilogo, senza avviare una verifica e senza passare dal
+modello (RF-15, RF-16, UC4, decisione 05). Non scrive in `.speccheck/`. In una sessione di OpenCode:
+
+```
+/speccheck-controllo-ingressi
+```
+
+La prima riga dà i numeri di casi d'uso, requisiti in vigore nel progetto, change non archiviati, collegamenti dichiarati (le coppie di
+requisito e caso d'uso delle righe `Casi d'uso:`) e marcatori. Seguono gli ingressi mancanti, gli errori di lettura,
+le discrepanze degli ingressi e gli avvisi, una voce per riga con file e riga, in ordine di percorso. Se la
+configurazione manca o non è valida, il comando dice solo il motivo e rimanda alla sezione «Configurazione della
+verifica».
+
+I marcatori sono quelli letti nei file `.ts` del codice, nei commenti e nei nomi dei test (sezione «Marcatori» della
+decisione 05). I requisiti sono quelli in vigore nel progetto: le specifiche principali con le modifiche dei change
+non archiviati, come nella sezione «Che cosa legge SpecCheck» (RF-130, RF-169).
 
 ## Blocco delle scritture
 
