@@ -211,6 +211,7 @@ export async function leggiIngressi(
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
+        rimossiORinominati,
         casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
       }),
       avvisi,

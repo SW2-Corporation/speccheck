@@ -2,7 +2,7 @@
 // Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
 
 import { confronta, confrontaPosizioni, normalizzaNome } from "./casi-d-uso.ts";
-import type { Requisito } from "./specifiche.ts";
+import type { Requisito, RequisitoRimossoORinominato } from "./specifiche.ts";
 
 export type TipoDiscrepanza =
   | "identificativo duplicato"
@@ -29,6 +29,8 @@ export interface IngressiLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly requisiti: readonly Requisito[];
+  /** Requisiti delle sezioni REMOVED e RENAMED delle specifiche delta: anche loro toccano un requisito (RF-158). */
+  readonly rimossiORinominati?: readonly RequisitoRimossoORinominato[];
   /**
    * I casi d'uso sono un ingresso mancante (RF-29): RF-34 non si calcola, l'unica causa è già l'avviso dell'ingresso
    * mancante e un problema tecnico non diventa una discrepanza di contenuto (A9; docs#215, punto 6).
@@ -114,7 +116,10 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
 
   // RF-158 (decisione 05): un change tocca un requisito che le sue specifiche delta aggiungono, modificano, rimuovono
   // o rinominano; i requisiti senza change sono quelli delle specifiche principali
-  const delta = ingressi.requisiti.filter((r) => r.change !== undefined);
+  const delta = [
+    ...ingressi.requisiti.filter((r) => r.change !== undefined),
+    ...(ingressi.rimossiORinominati ?? []),
+  ];
   for (const [id, toccati] of raggruppa(delta, (r) => r.id)) {
     const change = [...new Set(toccati.map((r) => r.change!))].sort(confronta);
     if (change.length > 1) {

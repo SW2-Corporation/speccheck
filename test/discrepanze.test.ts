@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calcolaDiscrepanzeIngressi, type IngressiLetti } from "../src/discrepanze.ts";
-import type { Requisito } from "../src/specifiche.ts";
+import type { Requisito, RequisitoRimossoORinominato } from "../src/specifiche.ts";
 
 function requisito(id: string, file: string, riga: number, casiUso: string[] = [], change?: string): Requisito {
   return {
@@ -322,4 +322,51 @@ test("RQ-1 RF-158 non dipende dall'ordine dei requisiti e segue gli altri tipi",
       ["requisito in più change", "REQ-2 a b"],
     ],
   );
+});
+
+function toccato(
+  id: string,
+  operazione: RequisitoRimossoORinominato["operazione"],
+  change: string,
+  riga: number,
+): RequisitoRimossoORinominato {
+  return { id, operazione, capacita: "prestiti", change, file: `changes/${change}/specs/prestiti/spec.md`, riga };
+}
+
+test("RF-158 conta anche i requisiti rimossi e rinominati dalle specifiche delta (decisione 05)", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    requisiti: [requisito("REQ-1", "changes/b/specs/prestiti/spec.md", 4, [], "b")],
+    rimossiORinominati: [toccato("REQ-1", "rimosso", "a", 9), toccato("REQ-2", "rinominato", "c", 2), toccato("REQ-2", "rimosso", "a", 12)],
+  });
+  assert.deepEqual(discrepanze, [
+    {
+      tipo: "requisito in più change",
+      identificativi: ["REQ-1", "a", "b"],
+      posizioni: [
+        { file: "changes/a/specs/prestiti/spec.md", riga: 9 },
+        { file: "changes/b/specs/prestiti/spec.md", riga: 4 },
+      ],
+    },
+    {
+      tipo: "requisito in più change",
+      identificativi: ["REQ-2", "a", "c"],
+      posizioni: [
+        { file: "changes/a/specs/prestiti/spec.md", riga: 12 },
+        { file: "changes/c/specs/prestiti/spec.md", riga: 2 },
+      ],
+    },
+  ]);
+});
+
+test("RF-158 non segnala un requisito che un solo change rimuove o rinomina e modifica", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    requisiti: [
+      requisito("REQ-1", "specs/prestiti/spec.md", 3),
+      requisito("REQ-1", "changes/a/specs/prestiti/spec.md", 4, [], "a"),
+    ],
+    rimossiORinominati: [toccato("REQ-1", "rinominato", "a", 20), toccato("REQ-2", "rimosso", "b", 6)],
+  });
+  assert.deepEqual(discrepanze, []);
 });
