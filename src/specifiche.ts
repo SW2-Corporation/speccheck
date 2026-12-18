@@ -242,6 +242,11 @@ export interface ChangeLetto {
   /** Identificativi dei casi d'uso della sezione `## Casi d'uso` di `proposal.md`, nell'ordine e senza ripetizioni. */
   readonly casiUso: readonly string[];
   /**
+   * Riga del primo titolo `###` di ogni caso d'uso di `casiUso`, nello stesso ordine: è la posizione della discrepanza
+   * RF-131. C'è se il change ha `proposal.md`.
+   */
+  readonly righeCasiUso?: readonly number[];
+  /**
    * `proposal.md` senza la sezione `## Casi d'uso`, dal suo titolo al titolo successivo di livello 1 o 2, con le righe
    * unite da a capo: è l'elemento collegato di RF-145. Senza la sezione è il testo intero; manca senza `proposal.md`.
    */
@@ -269,6 +274,7 @@ export function leggiChange(change: string, proposal: Documento | undefined, des
   const tutti = titoli(righe);
   const errori: ErroreLettura[] = [];
   const casiUso: string[] = [];
+  const righeCasiUso: number[] = [];
   const inizio = tutti.findIndex((t) => t.livello === 2 && SEZIONE_CASI.test(t.testo));
   let fine = righe.length;
   if (inizio >= 0) {
@@ -283,12 +289,20 @@ export function leggiChange(change: string, proposal: Documento | undefined, des
         errori.push({ file: proposal.file, riga: titolo.indice + 1, motivo: `il titolo non comincia con l'identificativo di un caso d'uso: «${titolo.testo}»` });
       } else if (!casiUso.includes(id)) {
         casiUso.push(id);
+        righeCasiUso.push(titolo.indice + 1);
       }
     }
   }
   const senzaCasi = inizio >= 0 ? [...righe.slice(0, tutti[inizio]!.indice), ...righe.slice(fine)] : righe;
   return {
-    change: { change, proposal, ...conDesign, casiUso, proposalSenzaCasiUso: { file: proposal.file, testo: senzaCasi.join("\n") } },
+    change: {
+      change,
+      proposal,
+      ...conDesign,
+      casiUso,
+      righeCasiUso,
+      proposalSenzaCasiUso: { file: proposal.file, testo: senzaCasi.join("\n") },
+    },
     errori,
     avvisi: inizio >= 0 ? [] : [{ change, motivo: "change senza casi d'uso" }],
   };
