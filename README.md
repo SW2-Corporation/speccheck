@@ -109,6 +109,39 @@ Perché un requisito di OpenSpec si legga:
 
 In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
 
+### Marcatori di tracciamento
+
+Nel codice e nei test del progetto verificato un marcatore collega una parte di codice a un requisito (RF-27, RF-28, RV-14). È la parola chiave `@req`, uno o più spazi e l'identificativo del requisito nella forma di OpenSpec (`REQ-12`). La parola chiave è quella di esempio dell'assunzione A12 e non è ancora concordata con Zucchetti. Un commento o un nome di test con più marcatori li dà tutti (`@req REQ-1 @req REQ-2`).
+
+| Dove sta il marcatore | Parte collegata |
+|---|---|
+| in un commento preceduto solo da commenti e righe vuote | il file intero |
+| in un altro commento | dalla prima riga di codice dopo il commento fino alla riga che chiude le parentesi `( [ {` aperte da lì: una funzione, un metodo, una classe con i suoi decoratori, oppure un'istruzione se il commento sta nel corpo di una funzione |
+| nel nome di un test (primo argomento di `test`, `it` o `describe`, anche con `.skip`, `.only` e `.todo`), scritto per intero | il test, dalla chiamata alla parentesi che la chiude; per `describe` il gruppo intero |
+
+Un esempio, con le parti collegate:
+
+```ts
+// @req REQ-1
+// Prestiti della biblioteca.
+import { registro } from "./registro.ts";
+
+// @req REQ-2 @req REQ-3
+export function presta(libro: string): void {
+  registro.push(libro);
+}
+
+test("@req REQ-2 il prestito entra nel registro", () => {
+  presta("Il nome della rosa");
+});
+```
+
+- `REQ-1` collega il file intero: prima del commento non c'è codice.
+- `REQ-2` e `REQ-3` collegano la funzione `presta`, righe 6-8.
+- `REQ-2` collega anche il test, righe 10-12.
+
+Si leggono solo i file `.ts`. `@req` dentro una stringa, un template o un'espressione regolare non è un marcatore, e un marcatore nel corpo di una funzione non collega la funzione: va scritto prima della funzione. Un'espressione su più righe senza parentesi è collegata solo nella sua prima riga. Sono errori di lettura un marcatore senza codice dopo, nel suo blocco o nel file (gli altri marcatori del file restano), e una stringa, un commento o una parentesi non chiusi alla fine del file, che escludono il file (RF-30, UC4.1). Le regole complete sono nella decisione 05 (`decisioni/05-lettura-completa-degli-ingressi.md`).
+
 ## Struttura
 
 ```
