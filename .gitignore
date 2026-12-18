@@ -1,3 +1,6 @@
 node_modules/
 *.log
 .DS_Store
+# installazione di SpecCheck e verifiche registrate nei progetti di prova (README, «Esecuzione»)
+esempi/*/.opencode/
+esempi/*/.speccheck/
