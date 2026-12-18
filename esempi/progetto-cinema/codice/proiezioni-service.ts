@@ -32,6 +32,7 @@ export class ProiezioniService {
     );
   }
 
+  // @req RF-2
   /** Proiezioni non ancora iniziate, con il numero di poltrone libere. Solo per lo Spettatore autenticato (spec.md). */
   elenca(token: string, ora: Date): ProiezioneDisponibile[] {
     this.#auth.sessioneAttiva(token);
