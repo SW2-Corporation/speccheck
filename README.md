@@ -104,7 +104,7 @@ Un tipo di ingresso senza file, e un change senza `proposal.md` o senza `design.
 
 Perché un requisito di OpenSpec si legga:
 - il nome comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero: `REQ-12 Prestito di un libro`. Senza identificativo c'è un errore di lettura;
-- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`; REMOVED e RENAMED no;
+- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`. Di `## REMOVED Requirements` si leggono i titoli `### Requirement:` dei requisiti rimossi, di `## RENAMED Requirements` le coppie di righe `FROM:` e `TO:` dei requisiti rinominati, con lo stesso identificativo (decisione 05). Dopo la lettura si calcolano i requisiti in vigore (RF-130, RF-169): in ogni change non archiviato le specifiche principali con le sole modifiche del change; nel progetto le specifiche principali con le modifiche dei change, dove un requisito toccato da più change vale come nelle specifiche principali, e non vale se queste non lo contengono. Un rinominato vale come modificato, con il nome di `TO:`;
 - la descrizione può dichiarare i casi d'uso e il tipo, in italiano, con le righe `Casi d'uso: UC1, UC1.2` e `Tipo: qualità` (tipi: `funzionale`, `qualità`, `prestazionale`, `vincolo`; senza `Tipo:` il requisito è funzionale). Una dichiarazione non valida esclude il requisito, con un errore di lettura.
 
 In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
@@ -147,7 +147,7 @@ testa a ogni file di `src/` dice che cosa realizza.
 | Skill della verifica di un change | `.opencode/skills/speccheck-confronto/SKILL.md` |
 | Plugin | `.opencode/plugins/speccheck/index.ts`, `src/plugin.ts`, `src/stato.ts`, `src/richieste.ts` |
 | Verifica di un change | `src/confronto.ts`, `src/verifica-confronto.ts`, `src/memoria-verifiche.ts`, `src/elementi-change.ts`, `src/limite-richiesta.ts`, `src/citazioni.ts`, `src/tentativi-giudizio.ts`, `src/esito-caso-d-uso.ts`, `src/change-inesistente.ts`, `src/segnalazioni-lettura.ts`, `src/riepilogo-change.ts`, `src/ultima-verifica.ts`, `src/blocco-scritture.ts` |
-| Lettura degli ingressi | `src/ingressi.ts`, `src/ricerca-ingressi.ts`, `src/configurazione.ts`, `src/discrepanze.ts` |
+| Lettura degli ingressi | `src/ingressi.ts`, `src/ricerca-ingressi.ts`, `src/configurazione.ts`, `src/discrepanze.ts`, `src/requisiti-in-vigore.ts` |
 | Lettura dei casi d'uso | `src/casi-d-uso.ts`, `src/diagrammi-casi-d-uso.ts`, `src/testo-casi-d-uso.ts` |
 | Lettura delle specifiche | `src/specifiche.ts` |
 | Registro delle verifiche | `src/verifiche.ts` |
