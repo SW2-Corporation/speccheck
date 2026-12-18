@@ -27,6 +27,7 @@ export class BiglietteriaService {
     this.#biglietti = biglietti;
   }
 
+  // @req RF-3
   /** Prezzo base del biglietto per una poltrona libera e non bloccata da un altro acquisto. */
   prezzoBase(proiezioneId: string, poltrona: string): number {
     if (this.#bloccate.has(`${proiezioneId}/${poltrona}`) || !this.#dipendenze.proiezioni.poltronaLibera(proiezioneId, poltrona)) {
@@ -35,6 +36,7 @@ export class BiglietteriaService {
     return this.#dipendenze.proiezioni.proiezione(proiezioneId).prezzoBase;
   }
 
+  // @req RF-4
   /**
    * Blocca la poltrona, addebita il prezzo base, registra il biglietto e invia il codice via SMS.
    * Il blocco precede l'addebito: due acquisti insieme della stessa poltrona non riescono entrambi.
@@ -67,6 +69,7 @@ export class BiglietteriaService {
     return biglietto;
   }
 
+  // @req RF-5
   /** Annulla un biglietto fino a ORE_ANNULLAMENTO ore prima della proiezione e chiede lo storno. */
   async annulla(token: string, codice: string, ora: Date): Promise<void> {
     const sessione = this.#dipendenze.auth.sessioneAttiva(token);
