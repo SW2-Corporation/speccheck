@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { confronta, confrontaPosizioni, leggiCasiDUsoUniti, ordinaCasiDUso } from "./casi-d-uso.ts";
+import { leggiCodiceTypeScript, type Marcatore } from "./codice-typescript.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -73,6 +74,8 @@ export interface IngressiLettiCompleti {
   readonly requisiti: readonly Requisito[];
   readonly change: readonly ChangeLetto[];
   readonly mancanti: readonly IngressoMancante[];
+  /** Marcatori del codice TypeScript con la parte collegata, in ordine di file e riga (decisione 05; RF-27, RF-28). */
+  readonly marcatori: readonly Marcatore[];
   /** Errori dei lettori e file che non si leggono, in ordine di file e riga (RF-30, RQ-1). */
   readonly errori: readonly ErroreLettura[];
   readonly discrepanze: readonly DiscrepanzaIngressi[];
@@ -188,6 +191,16 @@ export async function leggiIngressi(
     avvisi.push(...letto.avvisi);
   }
 
+  // ogni `.ts` va al lettore del codice TypeScript (decisione 05): un file con un errore di sintassi si esclude, quindi
+  // senza marcatori, e un marcatore senza codice dopo è un errore che lascia gli altri (RF-30)
+  const marcatori: Marcatore[] = [];
+  for (const d of await documenti(file.codice)) {
+    const letto = leggiCodiceTypeScript(d.testo, d.file);
+    marcatori.push(...letto.marcatori);
+    errori.push(...letto.errori);
+  }
+  marcatori.sort(confrontaPosizioni);
+
   return {
     stato: "letti",
     ingressi: {
@@ -196,12 +209,15 @@ export async function leggiIngressi(
       requisiti,
       change,
       mancanti: file.mancanti,
+      marcatori,
       errori: errori.sort((a, b) => confrontaPosizioni(a, b) || confronta(a.motivo, b.motivo)),
       discrepanze: calcolaDiscrepanzeIngressi({
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
         casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
+        marcatori,
+        openspecMancante: file.mancanti.some((m) => m.tipo === "openspec" && m.file === undefined),
       }),
       avvisi,
     },
