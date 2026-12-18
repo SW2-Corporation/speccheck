@@ -137,7 +137,8 @@ README.md                  questa guida
 
 ### File per componente
 
-I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`). Il commento in
+I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`), più quelli della
+decisione 05 (`decisioni/05-lettura-completa-degli-ingressi.md`) già realizzati. Il commento in
 testa a ogni file di `src/` dice che cosa realizza.
 
 | Componente | File |
@@ -150,6 +151,8 @@ testa a ogni file di `src/` dice che cosa realizza.
 | Lettura dei casi d'uso | `src/casi-d-uso.ts`, `src/diagrammi-casi-d-uso.ts`, `src/testo-casi-d-uso.ts` |
 | Lettura delle specifiche | `src/specifiche.ts` |
 | Registro delle verifiche | `src/verifiche.ts` |
+| Lettura del codice TypeScript | `src/codice-typescript.ts` |
+| Controllo degli ingressi | `src/controllo-ingressi.ts` |
 
 ## Comandi
 
@@ -315,6 +318,25 @@ Senza argomenti mostra l'ultima verifica registrata, di qualsiasi tipo. Con il n
 Il riepilogo dice il tipo di verifica, che cosa è stato verificato e la data, poi gli elementi per esito, le discrepanze per gravità e gli avvisi. Il testo entra nella sessione come messaggio, senza avviare il modello.
 
 Le verifiche si leggono da `.speccheck/verifiche/` della cartella aperta in OpenCode, un file JSON per verifica (decisione 02). I file illeggibili o non validi si saltano. Se non c'è nessuna verifica, il comando risponde «Nessuna verifica registrata.»; con il nome di un change, «Nessuna verifica registrata del change <nome>.».
+
+## Comando speccheck-controllo-ingressi
+
+Il comando legge gli ingressi del progetto e ne mostra il riepilogo, senza avviare una verifica e senza passare dal
+modello (RF-15, RF-16, UC4, decisione 05). Non scrive in `.speccheck/`. In una sessione di OpenCode:
+
+```
+/speccheck-controllo-ingressi
+```
+
+La prima riga dà i numeri di casi d'uso, requisiti, change non archiviati, collegamenti dichiarati (le coppie di
+requisito e caso d'uso delle righe `Casi d'uso:`) e marcatori. Seguono gli ingressi mancanti, gli errori di lettura,
+le discrepanze degli ingressi e gli avvisi, una voce per riga con file e riga, in ordine di percorso. Se la
+configurazione manca o non è valida, il comando dice solo il motivo e rimanda alla sezione «Configurazione della
+verifica».
+
+I marcatori sono quelli letti nei file `.ts` del codice, nei commenti e nei nomi dei test (sezione «Marcatori» della
+decisione 05). Limite di questa versione: i requisiti sono quelli distinti tra quelli letti, finché non arrivano i
+requisiti in vigore della decisione 05.
 
 ## Blocco delle scritture
 
