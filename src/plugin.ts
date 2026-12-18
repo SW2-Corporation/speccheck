@@ -1,6 +1,7 @@
 // Plugin di SpecCheck per OpenCode 2.
 // Registra gli strumenti usati dalla skill speccheck-confronto, lo strumento speccheck_stato, che conferma
-// il caricamento, il comando /speccheck-ultima-verifica (RV-35) e il gancio che blocca le scritture del codice (RV-36).
+// il caricamento, i comandi /speccheck-ultima-verifica (RV-35) e /speccheck-controllo-ingressi (RF-15, decisione 05) e
+// il gancio che blocca le scritture del codice (RV-36).
 // È l'unico file che usa l'interfaccia dei plugin di OpenCode.
 
 import { Plugin } from "@opencode/plugin";
@@ -9,6 +10,7 @@ import { relative } from "node:path";
 import { controllaScrittura } from "./blocco-scritture.ts";
 import { ESITI_ELEMENTO } from "./esito-caso-d-uso.ts";
 import { leggiRichiestaConfronto, leggiRichiestaRapporto, risolviCartellaProgetto } from "./richieste.ts";
+import { COMANDO_CONTROLLO_INGRESSI, controllaIngressi } from "./controllo-ingressi.ts";
 import { COMANDO_ULTIMA_VERIFICA, changeDelComando, testoUltimaVerifica } from "./ultima-verifica.ts";
 import { VerificaChange } from "./verifica-confronto.ts";
 import { leggiVerifiche } from "./verifiche.ts";
@@ -129,6 +131,15 @@ export default Plugin.define({
         description: "Mostra il riepilogo dell'ultima verifica registrata, o dell'ultima verifica del change indicato, senza passare dal modello.",
         async execute({ sessionID, prompt }) {
           const testo = testoUltimaVerifica(await leggiVerifiche(ctx.location.directory), changeDelComando(prompt.text));
+          await ctx.session.synthetic({ sessionID, text: testo, resume: false });
+        },
+      });
+      // decisione 05: il controllo degli ingressi a richiesta, con lo stesso meccanismo e senza il Registro (RF-15)
+      editor.add({
+        name: COMANDO_CONTROLLO_INGRESSI,
+        description: "Legge gli ingressi del progetto e mostra il riepilogo, senza avviare una verifica e senza passare dal modello.",
+        async execute({ sessionID }) {
+          const testo = await controllaIngressi(ctx.location.directory);
           await ctx.session.synthetic({ sessionID, text: testo, resume: false });
         },
       });

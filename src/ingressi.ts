@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { confronta, confrontaPosizioni, leggiCasiDUsoUniti, ordinaCasiDUso } from "./casi-d-uso.ts";
+import { leggiCodiceTypeScript, type Marcatore } from "./codice-typescript.ts";
 import {
   FILE_CONFIGURAZIONE,
   MESSAGGIO_CONFIGURAZIONE_MANCANTE,
@@ -15,6 +16,7 @@ import {
 import type { Attore, Relazione } from "./diagrammi-casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
 import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
+import { calcolaRequisitiInVigore, type RequisitiInVigore } from "./requisiti-in-vigore.ts";
 import {
   leggiChange,
   leggiSpecifica,
@@ -23,6 +25,7 @@ import {
   type Documento,
   type ErroreLettura,
   type Requisito,
+  type RequisitoRimossoORinominato,
 } from "./specifiche.ts";
 import type { TestoCasoDUso } from "./testo-casi-d-uso.ts";
 
@@ -71,8 +74,14 @@ export interface IngressiLettiCompleti {
   readonly configurazione: Configurazione;
   readonly casiDUso: CasiDUsoLetti;
   readonly requisiti: readonly Requisito[];
+  /** Requisiti delle sezioni REMOVED e RENAMED delle specifiche delta (decisione 05). */
+  readonly rimossiORinominati: readonly RequisitoRimossoORinominato[];
+  /** Requisiti in vigore nel progetto e in ogni change non archiviato (RF-130, RF-169; decisione 05). */
+  readonly requisitiInVigore: RequisitiInVigore;
   readonly change: readonly ChangeLetto[];
   readonly mancanti: readonly IngressoMancante[];
+  /** Marcatori del codice TypeScript con la parte collegata, in ordine di file e riga (decisione 05; RF-27, RF-28). */
+  readonly marcatori: readonly Marcatore[];
   /** Errori dei lettori e file che non si leggono, in ordine di file e riga (RF-30, RQ-1). */
   readonly errori: readonly ErroreLettura[];
   readonly discrepanze: readonly DiscrepanzaIngressi[];
@@ -159,11 +168,13 @@ export async function leggiIngressi(
 
   // specifiche principali, poi le delta di ogni change in ordine di nome, come in OpenSpec
   const requisiti: Requisito[] = [];
+  const rimossiORinominati: RequisitoRimossoORinominato[] = [];
   const leggiSpecifiche = async (elenco: readonly string[], change?: string): Promise<void> => {
     for (const d of await documenti(elenco)) {
       const capacita = CAPACITA.exec(d.file)?.[1] ?? "";
       const letto = leggiSpecifica(d.testo, { file: d.file, capacita, ...(change === undefined ? {} : { change }) });
       requisiti.push(...letto.requisiti);
+      rimossiORinominati.push(...letto.rimossiORinominati);
       errori.push(...letto.errori);
     }
   };
@@ -188,20 +199,35 @@ export async function leggiIngressi(
     avvisi.push(...letto.avvisi);
   }
 
+  // ogni `.ts` va al lettore del codice TypeScript (decisione 05): un file con un errore di sintassi si esclude, quindi
+  // senza marcatori, e un marcatore senza codice dopo è un errore che lascia gli altri (RF-30)
+  const marcatori: Marcatore[] = [];
+  for (const d of await documenti(file.codice)) {
+    const letto = leggiCodiceTypeScript(d.testo, d.file);
+    marcatori.push(...letto.marcatori);
+    errori.push(...letto.errori);
+  }
+  marcatori.sort(confrontaPosizioni);
+
   return {
     stato: "letti",
     ingressi: {
       configurazione,
       casiDUso,
       requisiti,
+      rimossiORinominati,
+      requisitiInVigore: calcolaRequisitiInVigore(requisiti, rimossiORinominati, file.change.map((c) => c.nome)),
       change,
       mancanti: file.mancanti,
+      marcatori,
       errori: errori.sort((a, b) => confrontaPosizioni(a, b) || confronta(a.motivo, b.motivo)),
       discrepanze: calcolaDiscrepanzeIngressi({
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
         casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
+        marcatori,
+        openspecMancante: file.mancanti.some((m) => m.tipo === "openspec" && m.file === undefined),
       }),
       avvisi,
     },

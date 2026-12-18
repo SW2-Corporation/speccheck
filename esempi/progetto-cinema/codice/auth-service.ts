@@ -15,6 +15,7 @@ export class AuthService {
     this.#spettatori = spettatori;
   }
 
+  // @req RF-1
   /** Avvia una sessione solo se le credenziali corrispondono a un account registrato. */
   accedi(email: string, password: string): Sessione {
     const spettatore = this.#spettatori.find((s) => s.email === email && s.hashPassword === hashPassword(password));
