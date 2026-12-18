@@ -137,7 +137,8 @@ README.md                  questa guida
 
 ### File per componente
 
-I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`). Il commento in
+I componenti sono quelli della tabella della decisione 04 (`decisioni/04-architettura-del-poc.md`), più quelli della
+decisione 05 (`decisioni/05-lettura-completa-degli-ingressi.md`) già realizzati. Il commento in
 testa a ogni file di `src/` dice che cosa realizza.
 
 | Componente | File |
@@ -150,6 +151,7 @@ testa a ogni file di `src/` dice che cosa realizza.
 | Lettura dei casi d'uso | `src/casi-d-uso.ts`, `src/diagrammi-casi-d-uso.ts`, `src/testo-casi-d-uso.ts` |
 | Lettura delle specifiche | `src/specifiche.ts` |
 | Registro delle verifiche | `src/verifiche.ts` |
+| Lettura del codice TypeScript | `src/codice-typescript.ts` |
 
 ## Comandi
 
