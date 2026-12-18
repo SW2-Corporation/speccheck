@@ -1,6 +1,7 @@
 // Titoli dei requisiti come in OpenSpec 2.1.1 (decisione 01, aggiornata in speccheck#139; RF-26, RF-30): nelle
 // specifiche principali ogni titolo `###` della prima sezione `## Requirements`, con o senza `Requirement:`; nelle
-// sezioni ADDED e MODIFIED delle delta solo `### Requirement:`, e un altro titolo `###` è un errore di lettura.
+// sezioni ADDED, MODIFIED e REMOVED delle delta solo `### Requirement:` (REMOVED dalla decisione 05), e un altro
+// titolo `###` è un errore di lettura.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -114,12 +115,14 @@ const DELTA_MISTA = [
   "",
 ].join("\n");
 
-test("RF-30 nelle sezioni ADDED e MODIFIED delle delta un titolo ### senza «Requirement:» è un errore di lettura", () => {
+test("RF-30 nelle sezioni ADDED, MODIFIED e REMOVED delle delta un titolo ### senza «Requirement:» è un errore di lettura", () => {
   const letta = leggiSpecifica(DELTA_MISTA, DELTA);
   assert.deepEqual(letta.requisiti.map((r) => [r.id, r.change]), [["REQ-4", "restituzione"]]);
+  assert.deepEqual(letta.rimossiORinominati, []);
   assert.deepEqual(letta.errori, [
     { file: "f.md", riga: 3, motivo: "titolo senza «Requirement:» nella sezione ADDED: OpenSpec 2.1.1 lo ignora: «REQ-3 Sollecito»" },
     { file: "f.md", riga: 19, motivo: "titolo senza «Requirement:» nella sezione MODIFIED: OpenSpec 2.1.1 lo ignora: «REQ-1 Prestito»" },
+    { file: "f.md", riga: 28, motivo: "titolo senza «Requirement:» nella sezione REMOVED: OpenSpec 2.1.1 lo ignora: «REQ-2 Restituzione»" },
   ]);
 });
 

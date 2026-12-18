@@ -1,14 +1,15 @@
-// Discrepanze degli ingressi (RF-31–RF-34): le calcola la lettura degli ingressi dopo aver letto tutti i file.
+// Discrepanze degli ingressi (RF-31–RF-34, RF-158): le calcola la lettura degli ingressi dopo aver letto tutti i file.
 // Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
 
 import { confronta, confrontaPosizioni, normalizzaNome } from "./casi-d-uso.ts";
-import type { Requisito } from "./specifiche.ts";
+import type { Requisito, RequisitoRimossoORinominato } from "./specifiche.ts";
 
 export type TipoDiscrepanza =
   | "identificativo duplicato"
   | "caso d'uso senza testo"
   | "testo di un caso d'uso assente dai diagrammi"
-  | "caso d'uso dichiarato inesistente";
+  | "caso d'uso dichiarato inesistente"
+  | "requisito in più change";
 
 export interface Posizione {
   readonly file: string;
@@ -28,6 +29,8 @@ export interface IngressiLetti {
   /** Sezioni di testo dei casi d'uso, una per sezione. */
   readonly sezioniDiTesto: readonly Occorrenza[];
   readonly requisiti: readonly Requisito[];
+  /** Requisiti delle sezioni REMOVED e RENAMED delle specifiche delta: anche loro toccano un requisito (RF-158). */
+  readonly rimossiORinominati?: readonly RequisitoRimossoORinominato[];
   /**
    * I casi d'uso sono un ingresso mancante (RF-29): RF-34 non si calcola, l'unica causa è già l'avviso dell'ingresso
    * mancante e un problema tecnico non diventa una discrepanza di contenuto (A9; docs#215, punto 6).
@@ -37,7 +40,10 @@ export interface IngressiLetti {
 
 export interface DiscrepanzaIngressi {
   readonly tipo: TipoDiscrepanza;
-  /** Per RF-34 il requisito e poi il caso d'uso inesistente; per gli altri tipi un solo identificativo. */
+  /**
+   * Per RF-34 il requisito e poi il caso d'uso inesistente; per RF-158 il requisito e poi i change, in ordine di nome;
+   * per gli altri tipi un solo identificativo.
+   */
   readonly identificativi: readonly string[];
   readonly posizioni: readonly Posizione[];
 }
@@ -47,6 +53,7 @@ const ORDINE_TIPI: readonly TipoDiscrepanza[] = [
   "caso d'uso senza testo",
   "testo di un caso d'uso assente dai diagrammi",
   "caso d'uso dichiarato inesistente",
+  "requisito in più change",
 ];
 
 function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): Map<string, T[]> {
@@ -104,6 +111,19 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
         identificativi: [requisito.id, caso],
         posizioni: [{ file: requisito.file, riga: requisito.riga }],
       });
+    }
+  }
+
+  // RF-158 (decisione 05): un change tocca un requisito che le sue specifiche delta aggiungono, modificano, rimuovono
+  // o rinominano; i requisiti senza change sono quelli delle specifiche principali
+  const delta = [
+    ...ingressi.requisiti.filter((r) => r.change !== undefined),
+    ...(ingressi.rimossiORinominati ?? []),
+  ];
+  for (const [id, toccati] of raggruppa(delta, (r) => r.id)) {
+    const change = [...new Set(toccati.map((r) => r.change!))].sort(confronta);
+    if (change.length > 1) {
+      discrepanze.push({ tipo: "requisito in più change", identificativi: [id, ...change], posizioni: posizioni(toccati) });
     }
   }
 
