@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { COMANDO_CONTROLLO_INGRESSI, controllaIngressi } from "../src/controllo-ingressi.ts";
 import { COMANDO_ULTIMA_VERIFICA, testoUltimaVerifica } from "../src/ultima-verifica.ts";
 import { leggiVerifiche, registraVerifica } from "../src/verifiche.ts";
 
@@ -159,6 +160,27 @@ async function dati<T>(risposta: Promise<Response>): Promise<T> {
   return ((await r.json()) as { readonly data: T }).data;
 }
 
+/** Voci della inbox della sessione, chieste finché sono almeno `quante` o finisce l'attesa. */
+async function attendiInbox(accesso: Accesso, sessione: string, quante: number): Promise<readonly VoceInbox[]> {
+  const fine = Date.now() + ATTESA_MS;
+  let inbox: readonly VoceInbox[] = [];
+  while (inbox.length < quante && Date.now() < fine) {
+    inbox = await dati<VoceInbox[]>(chiedi(accesso, "GET", `/api/session/${sessione}/inbox`));
+    if (inbox.length < quante) await new Promise((attendi) => setTimeout(attendi, 250));
+  }
+  return inbox;
+}
+
+/** Con resume true OpenCode avvierebbe il modello: la sessione diventerebbe attiva, con messaggi e token. */
+async function controllaModelloNonAvviato(accesso: Accesso, sessione: string): Promise<void> {
+  await new Promise((attendi) => setTimeout(attendi, 2_000));
+  const attive = await dati<Record<string, unknown>>(chiedi(accesso, "GET", "/api/session/active"));
+  assert.equal(sessione in attive, false, "la sessione ha avviato il modello");
+  assert.deepEqual(await dati<unknown[]>(chiedi(accesso, "GET", `/api/session/${sessione}/message`)), []);
+  const dopo = await dati<Sessione>(chiedi(accesso, "GET", `/api/session/${sessione}`));
+  assert.deepEqual([dopo.tokens.input, dopo.tokens.output], [0, 0]);
+}
+
 /** Progetto con un change aperto con una discrepanza alta nell'ultima verifica e, dopo, la verifica di un altro change. */
 async function preparaProgetto(progetto: string): Promise<void> {
   const configurazione = { casiDUso: { percorsi: ["casi-d-uso"] }, openspec: { percorsi: ["openspec"] }, codice: { percorsi: ["src"] } };
@@ -211,12 +233,7 @@ test("RV-35, RV-36: in OpenCode 2.3.2 il blocco rifiuta la scrittura del codice 
       const comando = await chiedi(accesso, "POST", `/api/session/${sessione.id}/command`, { name: COMANDO_ULTIMA_VERIFICA, text: testo });
       assert.equal(comando.status, 204, await comando.text());
     }
-    const fine = Date.now() + ATTESA_MS;
-    let inbox: readonly VoceInbox[] = [];
-    while (inbox.length < 2 && Date.now() < fine) {
-      inbox = await dati<VoceInbox[]>(chiedi(accesso, "GET", `/api/session/${sessione.id}/inbox`));
-      if (inbox.length < 2) await new Promise((attendi) => setTimeout(attendi, 250));
-    }
+    const inbox = await attendiInbox(accesso, sessione.id, 2);
     const verifiche = await leggiVerifiche(progetto);
     assert.deepEqual(
       inbox.map((voce) => [voce.type, voce.payload.text]),
@@ -226,13 +243,35 @@ test("RV-35, RV-36: in OpenCode 2.3.2 il blocco rifiuta la scrittura del codice 
       ],
     );
 
-    // con resume true OpenCode avvierebbe il modello: la sessione diventerebbe attiva, con messaggi e token
-    await new Promise((attendi) => setTimeout(attendi, 2_000));
-    const attive = await dati<Record<string, unknown>>(chiedi(accesso, "GET", "/api/session/active"));
-    assert.equal(sessione.id in attive, false, "la sessione ha avviato il modello");
-    assert.deepEqual(await dati<unknown[]>(chiedi(accesso, "GET", `/api/session/${sessione.id}/message`)), []);
-    const dopo = await dati<Sessione>(chiedi(accesso, "GET", `/api/session/${sessione.id}`));
-    assert.deepEqual([dopo.tokens.input, dopo.tokens.output], [0, 0]);
+    await controllaModelloNonAvviato(accesso, sessione.id);
+  } finally {
+    // su Windows la cartella si cancella solo dopo l'uscita del server, che ci gira dentro
+    if (server && server.exitCode === null && server.kill()) await once(server, "exit");
+    rmSync(progetto, { recursive: true, force: true });
+  }
+});
+
+// Decisione 05, «Conseguenze»: il comando del Controllo degli ingressi provato con OpenCode avviato come server senza
+// modello, come /speccheck-ultima-verifica, sul progetto di prova cinema installato con installa.sh.
+test("RF-15, RF-16, RV-3: in OpenCode 2.3.2 il comando /speccheck-controllo-ingressi mostra il riepilogo e non avvia il modello", { timeout: INSTALLAZIONE_MS + 3 * ATTESA_MS }, async () => {
+  const progetto = realpathSync(mkdtempSync(join(tmpdir(), ".prova-controllo-ingressi-")));
+  let server: ChildProcess | undefined;
+  try {
+    await installa(progetto);
+    cpSync(join(RADICE, "esempi", "progetto-cinema"), progetto, { recursive: true });
+    server = spawn(BINARIO, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: progetto, stdio: ["ignore", "pipe", "pipe"] });
+    const accesso = await avvio(server);
+    assert.ok(await attendiPlugin(accesso, "speccheck"), "OpenCode non ha caricato il plugin speccheck installato");
+    const sessione = await dati<Sessione>(chiedi(accesso, "POST", "/api/session", {}));
+
+    const comando = await chiedi(accesso, "POST", `/api/session/${sessione.id}/command`, { name: COMANDO_CONTROLLO_INGRESSI, text: "" });
+    assert.equal(comando.status, 204, await comando.text());
+    const inbox = await attendiInbox(accesso, sessione.id, 1);
+    const riepilogo = await controllaIngressi(progetto);
+    assert.match(riepilogo, /^Controllo degli ingressi: [1-9]\d* casi d'uso, [1-9]\d* requisiti, [1-9]\d* change/);
+    assert.deepEqual(inbox.map((voce) => [voce.type, voce.payload.text]), [["synthetic", riepilogo]]);
+
+    await controllaModelloNonAvviato(accesso, sessione.id);
   } finally {
     // su Windows la cartella si cancella solo dopo l'uscita del server, che ci gira dentro
     if (server && server.exitCode === null && server.kill()) await once(server, "exit");
