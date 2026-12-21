@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { COMANDO_ULTIMA_VERIFICA } from "../src/ultima-verifica.ts";
+import { COMANDO_CONTROLLO_INGRESSI } from "../src/controllo-ingressi.ts";
 
 const RADICE = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = path.join(RADICE, "installa.sh");
@@ -84,8 +85,8 @@ test("RF-5: a installazione riuscita lo script mostra la versione e i comandi di
       existsSync(path.join(RADICE, ".opencode", cartella))
         ? readdirSync(path.join(RADICE, ".opencode", cartella)).filter((nome) => filtro.test(nome)).sort()
         : [];
-    // con il comando che registra il plugin (RV-35), che non ha un file in .opencode/commands/
-    const comandi = [...new Set([...nomi("commands", /^speccheck.*\.md$/).map((nome) => `/${nome.slice(0, -3)}`), `/${COMANDO_ULTIMA_VERIFICA}`])].sort();
+    // con i comandi che registra il plugin (RV-35, decisione 05), che non hanno un file in .opencode/commands/
+    const comandi = [...new Set([...nomi("commands", /^speccheck.*\.md$/).map((nome) => `/${nome.slice(0, -3)}`), `/${COMANDO_ULTIMA_VERIFICA}`, `/${COMANDO_CONTROLLO_INGRESSI}`])].sort();
     const skill = nomi("skills", /^speccheck/);
     assert.equal(righe[1], `Comandi di SpecCheck in OpenCode: ${comandi.join(", ") || "nessuno"}`);
     assert.equal(righe[2], `Skill: ${skill.join(", ") || "nessuna"}`);
