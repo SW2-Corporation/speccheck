@@ -304,6 +304,28 @@ test("RF-34 le discrepanze si calcolano dopo aver letto casi d'uso e specifiche"
   });
 });
 
+test("RF-158 la lettura segnala un requisito modificato da due change non archiviati", async () => {
+  const modifica = SPECIFICA.replace("## Requirements", "## MODIFIED Requirements");
+  const progetto = {
+    ...PROGETTO,
+    "openspec/changes/restituzione/specs/prestiti/spec.md": [DELTA, modifica].join("\n"),
+    "openspec/changes/prenotazione/proposal.md": PROGETTO["openspec/changes/restituzione/proposal.md"]!,
+    "openspec/changes/prenotazione/design.md": PROGETTO["openspec/changes/restituzione/design.md"]!,
+    "openspec/changes/prenotazione/specs/prestiti/spec.md": modifica,
+  };
+  await conProgetto(progetto, async (radice) => {
+    const ingressi = await letti(radice);
+    assert.deepEqual(ingressi.errori, []);
+    const [discrepanza, ...altre] = ingressi.discrepanze.filter((d) => d.tipo === "requisito in più change");
+    assert.deepEqual(altre, []);
+    assert.deepEqual(discrepanza!.identificativi, ["REQ-1", "prenotazione", "restituzione"]);
+    assert.deepEqual(
+      discrepanza!.posizioni.map((p) => p.file),
+      ["openspec/changes/prenotazione/specs/prestiti/spec.md", "openspec/changes/restituzione/specs/prestiti/spec.md"],
+    );
+  });
+});
+
 test("RF-34 non si calcola se i casi d'uso sono un ingresso mancante: resta solo l'avviso", async () => {
   const progetto = { ...PROGETTO };
   delete progetto["casi-d-uso/UC1-prestito.md"];
