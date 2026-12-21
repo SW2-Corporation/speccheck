@@ -53,6 +53,12 @@ test("decisione 04: il disco lo usano solo Lettura degli ingressi e Registro del
   assert.deepEqual(altri, []);
 });
 
+test("decisione 05: Lettura del codice TypeScript è una funzione pura che non usa altri componenti", () => {
+  const modulo = moduli.find((m) => m.nome === "codice-typescript.ts");
+  assert.ok(modulo, "codice-typescript.ts non trovato in src/");
+  assert.deepEqual(importati(modulo.testo), []);
+});
+
 test("decisione 04: Lettura delle specifiche e Registro delle verifiche non usano altri componenti", () => {
   for (const nome of ["specifiche.ts", "verifiche.ts"]) {
     const modulo = moduli.find((m) => m.nome === nome);
@@ -66,6 +72,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "plugin.ts": "Plugin",
   "richieste.ts": "Plugin",
   "casi-d-uso.ts": "Lettura dei casi d'uso",
+  "codice-typescript.ts": "Lettura del codice TypeScript",
   "confronto.ts": "Verifica di un change",
   "change-inesistente.ts": "Verifica di un change",
   "citazioni.ts": "Verifica di un change",
@@ -91,13 +98,15 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "blocco-scritture.ts": "Verifica di un change",
 };
 
-// Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04.
+// Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04, con la Lettura del codice TypeScript
+// della decisione 05.
 const USA: Record<string, string[]> = {
   "Plugin": ["Verifica di un change", "Registro delle verifiche"],
   "Verifica di un change": ["Lettura degli ingressi", "Registro delle verifiche"],
-  "Lettura degli ingressi": ["Lettura dei casi d'uso", "Lettura delle specifiche"],
+  "Lettura degli ingressi": ["Lettura dei casi d'uso", "Lettura delle specifiche", "Lettura del codice TypeScript"],
   "Lettura dei casi d'uso": [],
   "Lettura delle specifiche": [],
+  "Lettura del codice TypeScript": [],
   "Registro delle verifiche": [],
 };
 
