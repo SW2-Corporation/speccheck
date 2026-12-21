@@ -104,7 +104,7 @@ Un tipo di ingresso senza file, e un change senza `proposal.md` o senza `design.
 
 Perché un requisito di OpenSpec si legga:
 - il nome comincia con l'identificativo, fatto di lettere maiuscole, trattino e numero: `REQ-12 Prestito di un libro`. Senza identificativo c'è un errore di lettura;
-- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`; REMOVED e RENAMED no;
+- nelle specifiche delta dei change si leggono le sezioni `## ADDED Requirements` e `## MODIFIED Requirements`. Di `## REMOVED Requirements` si leggono i titoli `### Requirement:` dei requisiti rimossi, di `## RENAMED Requirements` le coppie di righe `FROM:` e `TO:` dei requisiti rinominati, con lo stesso identificativo (decisione 05). I requisiti in vigore, che li usano, non si calcolano ancora;
 - la descrizione può dichiarare i casi d'uso e il tipo, in italiano, con le righe `Casi d'uso: UC1, UC1.2` e `Tipo: qualità` (tipi: `funzionale`, `qualità`, `prestazionale`, `vincolo`; senza `Tipo:` il requisito è funzionale). Una dichiarazione non valida esclude il requisito, con un errore di lettura.
 
 In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
@@ -238,7 +238,7 @@ Quando non riesce, lo script scrive il motivo sullo standard error e si ferma:
 
 - senza argomenti o con più di uno mostra l'uso ed esce con codice d'uscita 2;
 - esce con codice d'uscita 1 se il percorso indicato non esiste, se non è una cartella o se è il repository di SpecCheck: in questi casi non tocca il progetto;
-- esce con codice d'uscita 1 anche se `npm ci` non riesce: l'installazione precedente è già stata tolta e i file copiati restano senza dipendenze, quindi si riesegue lo script quando npm raggiunge la rete.
+- esce con codice d'uscita 1 anche se `npm ci` non riesce: lo script prepara la nuova installazione ed esegue `npm ci` in una cartella temporanea `.opencode/.speccheck-nuovo.*`, che toglie sempre all'uscita, e solo dopo il successo di `npm ci` toglie l'installazione precedente; quindi un'installazione precedente resta com'era e funzionante, e si riesegue lo script quando npm raggiunge la rete.
 
 ## Controllo del plugin di prova
 
@@ -273,23 +273,31 @@ Il secondo strumento controlla i giudizi caso d'uso per caso d'uso (RF-55) e tie
 
 ### Esecuzione
 
-Dalla radice del repository:
+Come in un progetto vero, SpecCheck si installa nel progetto di prova e OpenCode si apre nella sua cartella. Dalla
+radice del repository:
 
 ```sh
-npm run opencode
+bash installa.sh esempi/progetto-cinema
+cd esempi/progetto-cinema
+../../node_modules/.bin/opencode --standalone
 ```
 
 e nella sessione:
 
 ```
-Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria.
+Usa la skill speccheck-confronto sul change gestione-biglietteria.
 ```
 
-Senza interfaccia, con un modello gratuito di OpenCode:
+Senza interfaccia, con un modello gratuito di OpenCode, sempre da `esempi/progetto-cinema`:
 
 ```sh
-npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria."
+../../node_modules/.bin/opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul change gestione-biglietteria."
 ```
+
+La skill usa come progetto la cartella aperta in OpenCode, e lì registra le verifiche (`.speccheck/verifiche/`): è
+la stessa cartella che leggono `/speccheck-ultima-verifica` e il blocco delle scritture. Aprendo OpenCode dalla radice
+del repository e indicando il progetto alla skill, il comando e il blocco non vedrebbero le verifiche del progetto
+cinema. L'installazione (`.opencode/`) e le verifiche (`.speccheck/`) in `esempi/` sono ignorate da git.
 
 Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
 
@@ -315,10 +323,11 @@ La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guid
 operations:
   apply:
     guidance:
-      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto <cartella> e su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
+      - "Prima di implementare, esegui la skill speccheck-confronto su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
 ```
 
-OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
+La skill lavora sulla cartella aperta in OpenCode, che deve essere quella del progetto: per questo la guidance non
+nomina un percorso. OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
 
 ```sh
 cd esempi/progetto-cinema
