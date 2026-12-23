@@ -109,6 +109,39 @@ Perché un requisito di OpenSpec si legga:
 
 In `proposal.md` i casi d'uso del change stanno nella sezione `## Casi d'uso`, con una sottosezione `###` per caso d'uso il cui titolo comincia con l'identificativo (`### UC1 Prestito di un libro`). I dettagli, con gli esempi, sono nella decisione 01 (`decisioni/01-lettura-delle-specifiche-di-openspec.md`).
 
+### Marcatori di tracciamento
+
+Nel codice e nei test del progetto verificato un marcatore collega una parte di codice a un requisito (RF-27, RF-28, RV-14). È la parola chiave `@req`, uno o più spazi e l'identificativo del requisito nella forma di OpenSpec (`REQ-12`). La parola chiave è quella di esempio dell'assunzione A12 e non è ancora concordata con Zucchetti. Un commento o un nome di test con più marcatori li dà tutti (`@req REQ-1 @req REQ-2`).
+
+| Dove sta il marcatore | Parte collegata |
+|---|---|
+| in un commento preceduto solo da commenti e righe vuote | il file intero |
+| in un altro commento | dalla prima riga di codice dopo il commento fino alla riga che chiude le parentesi `( [ {` aperte da lì: una funzione, un metodo, una classe con i suoi decoratori, oppure un'istruzione se il commento sta nel corpo di una funzione |
+| nel nome di un test (primo argomento di `test`, `it` o `describe`, anche con `.skip`, `.only` e `.todo`), scritto per intero | il test, dalla chiamata alla parentesi che la chiude; per `describe` il gruppo intero |
+
+Un esempio, con le parti collegate:
+
+```ts
+// @req REQ-1
+// Prestiti della biblioteca.
+import { registro } from "./registro.ts";
+
+// @req REQ-2 @req REQ-3
+export function presta(libro: string): void {
+  registro.push(libro);
+}
+
+test("@req REQ-2 il prestito entra nel registro", () => {
+  presta("Il nome della rosa");
+});
+```
+
+- `REQ-1` collega il file intero: prima del commento non c'è codice.
+- `REQ-2` e `REQ-3` collegano la funzione `presta`, righe 6-8.
+- `REQ-2` collega anche il test, righe 10-12.
+
+Si leggono solo i file `.ts`. `@req` dentro una stringa, un template o un'espressione regolare non è un marcatore, e un marcatore nel corpo di una funzione non collega la funzione: va scritto prima della funzione. Un'espressione su più righe senza parentesi è collegata solo nella sua prima riga. Sono errori di lettura un marcatore senza codice dopo, nel suo blocco o nel file (gli altri marcatori del file restano), e una stringa, un commento o una parentesi non chiusi alla fine del file, che escludono il file (RF-30, UC4.1). Le regole complete sono nella decisione 05 (`decisioni/05-lettura-completa-degli-ingressi.md`).
+
 ## Struttura
 
 ```
@@ -206,7 +239,7 @@ Quando non riesce, lo script scrive il motivo sullo standard error e si ferma:
 
 - senza argomenti o con più di uno mostra l'uso ed esce con codice d'uscita 2;
 - esce con codice d'uscita 1 se il percorso indicato non esiste, se non è una cartella o se è il repository di SpecCheck: in questi casi non tocca il progetto;
-- esce con codice d'uscita 1 anche se `npm ci` non riesce: l'installazione precedente è già stata tolta e i file copiati restano senza dipendenze, quindi si riesegue lo script quando npm raggiunge la rete.
+- esce con codice d'uscita 1 anche se `npm ci` non riesce: lo script prepara la nuova installazione ed esegue `npm ci` in una cartella temporanea `.opencode/.speccheck-nuovo.*`, che toglie sempre all'uscita, e solo dopo il successo di `npm ci` toglie l'installazione precedente; quindi un'installazione precedente resta com'era e funzionante, e si riesegue lo script quando npm raggiunge la rete.
 
 ## Controllo del plugin di prova
 
@@ -241,23 +274,31 @@ Il secondo strumento controlla i giudizi caso d'uso per caso d'uso (RF-55) e tie
 
 ### Esecuzione
 
-Dalla radice del repository:
+Come in un progetto vero, SpecCheck si installa nel progetto di prova e OpenCode si apre nella sua cartella. Dalla
+radice del repository:
 
 ```sh
-npm run opencode
+bash installa.sh esempi/progetto-cinema
+cd esempi/progetto-cinema
+../../node_modules/.bin/opencode --standalone
 ```
 
 e nella sessione:
 
 ```
-Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria.
+Usa la skill speccheck-confronto sul change gestione-biglietteria.
 ```
 
-Senza interfaccia, con un modello gratuito di OpenCode:
+Senza interfaccia, con un modello gratuito di OpenCode, sempre da `esempi/progetto-cinema`:
 
 ```sh
-npx opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul progetto esempi/progetto-cinema, change gestione-biglietteria."
+../../node_modules/.bin/opencode run --standalone -m opencode/deepseek-v4.1-flash-free "Usa la skill speccheck-confronto sul change gestione-biglietteria."
 ```
+
+La skill usa come progetto la cartella aperta in OpenCode, e lì registra le verifiche (`.speccheck/verifiche/`): è
+la stessa cartella che leggono `/speccheck-ultima-verifica` e il blocco delle scritture. Aprendo OpenCode dalla radice
+del repository e indicando il progetto alla skill, il comando e il blocco non vedrebbero le verifiche del progetto
+cinema. L'installazione (`.opencode/`) e le verifiche (`.speccheck/`) in `esempi/` sono ignorate da git.
 
 Sul progetto cinema il rapporto deve elencare **UC3 Applicare un codice sconto** tra i casi d'uso non trovati nella proposta, che è la discrepanza nota 2 di `esempi/progetto-cinema/discrepanze.md`, e UC1 non deve risultare `coperto`, per la discrepanza 1.
 
@@ -283,10 +324,11 @@ La skill si esegue prima che OpenSpec passi all'implementazione grazie alla guid
 operations:
   apply:
     guidance:
-      - "Prima di implementare, esegui la skill speccheck-confronto sul progetto <cartella> e su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
+      - "Prima di implementare, esegui la skill speccheck-confronto su questo change. Se lo strumento risponde con un messaggio invece del rapporto, o se il rapporto finisce con «Non procedere con l'implementazione», non implementare: mostra il messaggio o il rapporto all'utente e fermati."
 ```
 
-OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
+La skill lavora sulla cartella aperta in OpenCode, che deve essere quella del progetto: per questo la guidance non
+nomina un percorso. OpenSpec stampa questa guidance in `openspec instructions apply`, che l'agente legge prima di implementare un change. Per controllarla:
 
 ```sh
 cd esempi/progetto-cinema
