@@ -211,6 +211,9 @@ export async function leggiIngressi(
         casiNeiDiagrammi: casiDUso.casiNeiDiagrammi,
         sezioniDiTesto: casiDUso.sezioniDiTesto,
         requisiti,
+        casiDelleProposte: change.flatMap(({ change: nome, proposal, casiUso, righeCasiUso = [] }) =>
+          proposal === undefined ? [] : casiUso.map((id, i) => ({ change: nome, id, file: proposal.file, riga: righeCasiUso[i]! })),
+        ),
         casiDUsoMancanti: file.mancanti.some((m) => m.tipo === "casiDUso"),
       }),
       avvisi,

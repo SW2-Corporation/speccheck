@@ -279,6 +279,7 @@ test("RF-129 legge proposal.md e design.md interi e i casi d'uso della sezione d
     proposal,
     design,
     casiUso: ["UC2", "UC2.1"],
+    righeCasiUso: [8, 11],
     proposalSenzaCasiUso: letto.change.proposalSenzaCasiUso,
   });
   assert.deepEqual(letto.avvisi, []);
