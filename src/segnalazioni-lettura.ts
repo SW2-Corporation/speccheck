@@ -20,7 +20,7 @@ const NOME_INGRESSO: Readonly<Record<TipoDiIngresso, string>> = {
 };
 
 /**
- * Discrepanze (RF-31–RF-35, gravità media) e avvisi (RF-29, RF-30, RF-132) della lettura, nell'ordine in cui la
+ * Discrepanze (RF-31–RF-35, RF-158, gravità media) e avvisi (RF-29, RF-30, RF-132) della lettura, nell'ordine in cui la
  * lettura li restituisce, quindi uguali a ogni verifica (RQ-1).
  */
 export function segnalazioniLettura(

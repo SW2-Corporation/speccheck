@@ -33,6 +33,8 @@ function ingressi(parti: Partial<IngressiLettiCompleti>): IngressiLettiCompleti 
     discrepanze: [],
     avvisi: [],
     marcatori: [],
+    rimossiORinominati: [],
+    requisitiInVigore: { progetto: [], change: [] },
     ...parti,
   };
 }

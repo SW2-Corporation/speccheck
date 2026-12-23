@@ -51,3 +51,17 @@ test("RV-20 un requisito senza SHALL né MUST in una copia del progetto fa falli
     rmSync(copia, { recursive: true, force: true });
   }
 });
+
+// La skill lavora sulla cartella aperta in OpenCode, la stessa che leggono /speccheck-ultima-verifica e il blocco delle
+// scritture: la guidance di apply la nomina senza un percorso di progetto (README, «Prima dell'implementazione»).
+for (const progetto of progetti) {
+  test(`RV-36 la guidance di apply di esempi/${progetto} nomina la skill senza un percorso di progetto`, () => {
+    const righe = readFileSync(path.join(ESEMPI, progetto, "openspec", "config.yaml"), "utf8")
+      .split("\n")
+      .filter((riga) => riga.includes("speccheck-confronto"));
+    assert.equal(righe.length, 1, "la guidance di apply deve nominare la skill speccheck-confronto una volta");
+    assert.doesNotMatch(righe[0]!, /sul progetto|esempi\/|<cartella>/);
+    const readme = readFileSync(path.join(RADICE, "README.md"), "utf8");
+    assert.ok(readme.includes(righe[0]!.trim()), "il README non riporta la stessa guidance del progetto di prova");
+  });
+}

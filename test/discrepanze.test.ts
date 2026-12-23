@@ -83,7 +83,7 @@ test("RF-31 segnala due requisiti delle specifiche principali o dello stesso cha
   ]);
 });
 
-test("RF-31 non segnala lo stesso requisito in change diversi o in un change e nelle specifiche principali", () => {
+test("RF-31 non segnala lo stesso requisito in change diversi o in un change e nelle specifiche principali (con due change è RF-158)", () => {
   const discrepanze = calcolaDiscrepanzeIngressi({
     ...VUOTI,
     requisiti: [
@@ -92,7 +92,7 @@ test("RF-31 non segnala lo stesso requisito in change diversi o in un change e n
       requisito("REQ-1", "changes/b/specs/prestiti/spec.md", 6, [], "b"),
     ],
   });
-  assert.deepEqual(discrepanze, []);
+  assert.deepEqual(discrepanze.map((d) => [d.tipo, d.identificativi]), [["requisito in più change", ["REQ-1", "a", "b"]]]);
 });
 
 test("RF-32 segnala un caso d'uso dei diagrammi senza testo, con tutti i punti in cui compare", () => {
@@ -258,4 +258,68 @@ test("RF-31 un change chiamato «null» non si confonde con le specifiche princi
     ],
   });
   assert.deepEqual(discrepanze, []);
+});
+
+test("RF-158 segnala un requisito toccato da più change, con i change in ordine di nome e la posizione di ogni requisito", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    requisiti: [
+      requisito("REQ-1", "specs/prestiti/spec.md", 3),
+      requisito("REQ-1", "changes/restituzione/specs/prestiti/spec.md", 5, [], "restituzione"),
+      requisito("REQ-1", "changes/prenotazione/specs/prestiti/spec.md", 7, [], "prenotazione"),
+      requisito("REQ-3", "changes/b/specs/prestiti/spec.md", 3, [], "b"),
+      requisito("REQ-3", "changes/a/specs/prestiti/spec.md", 3, [], "a"),
+    ],
+  });
+  assert.deepEqual(discrepanze, [
+    {
+      tipo: "requisito in più change",
+      identificativi: ["REQ-3", "a", "b"],
+      posizioni: [
+        { file: "changes/a/specs/prestiti/spec.md", riga: 3 },
+        { file: "changes/b/specs/prestiti/spec.md", riga: 3 },
+      ],
+    },
+    {
+      tipo: "requisito in più change",
+      identificativi: ["REQ-1", "prenotazione", "restituzione"],
+      posizioni: [
+        { file: "changes/prenotazione/specs/prestiti/spec.md", riga: 7 },
+        { file: "changes/restituzione/specs/prestiti/spec.md", riga: 5 },
+      ],
+    },
+  ]);
+});
+
+test("RF-158 non segnala un requisito toccato da un solo change, anche se è nelle specifiche principali o compare due volte nel change", () => {
+  const discrepanze = calcolaDiscrepanzeIngressi({
+    ...VUOTI,
+    requisiti: [
+      requisito("REQ-1", "specs/prestiti/spec.md", 3),
+      requisito("REQ-1", "changes/restituzione/specs/prestiti/spec.md", 5, [], "restituzione"),
+      requisito("REQ-2", "changes/restituzione/specs/prestiti/spec.md", 15, [], "restituzione"),
+      requisito("REQ-2", "changes/restituzione/specs/prestiti/spec.md", 25, [], "restituzione"),
+    ],
+  });
+  assert.deepEqual(discrepanze.map((d) => [d.tipo, d.identificativi]), [["identificativo duplicato", ["REQ-2"]]]);
+});
+
+test("RQ-1 RF-158 non dipende dall'ordine dei requisiti e segue gli altri tipi", () => {
+  const requisiti = [
+    requisito("REQ-2", "changes/b/specs/prestiti/spec.md", 3, ["UC9"], "b"),
+    requisito("REQ-2", "changes/a/specs/prestiti/spec.md", 9, ["UC9"], "a"),
+    requisito("REQ-1", "changes/c/specs/prestiti/spec.md", 3, [], "c"),
+    requisito("REQ-1", "changes/a/specs/prestiti/spec.md", 3, [], "a"),
+  ];
+  const atteso = calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti });
+  assert.deepEqual(calcolaDiscrepanzeIngressi({ ...VUOTI, requisiti: [...requisiti].reverse() }), atteso);
+  assert.deepEqual(
+    atteso.map((d) => [d.tipo, d.identificativi.join(" ")]),
+    [
+      ["caso d'uso dichiarato inesistente", "REQ-2 UC9"],
+      ["caso d'uso dichiarato inesistente", "REQ-2 UC9"],
+      ["requisito in più change", "REQ-1 a c"],
+      ["requisito in più change", "REQ-2 a b"],
+    ],
+  );
 });
