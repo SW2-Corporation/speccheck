@@ -342,10 +342,10 @@ test("RF-129 un titolo di livello 4 nella sezione dei casi d'uso non è un caso 
   assert.deepEqual(letto.errori, []);
 });
 
-test("RF-26 una sezione RENAMED non porta requisiti da leggere, come REMOVED", () => {
+test("RF-26 nella sezione RENAMED un titolo ### e una riga FROM: senza «### Requirement:» non sono requisiti", () => {
   const testo = ["## RENAMED Requirements", "", "### Requirement: REQ-2 Tempo di risposta del catalogo", "- FROM: REQ-2 Tempo di risposta", ""].join("\n");
   const letto = leggiSpecifica(testo, { file: "d.md", capacita: "prestiti", change: "c1" });
-  assert.deepEqual(letto, { requisiti: [], errori: [] });
+  assert.deepEqual(letto, { requisiti: [], rimossiORinominati: [], errori: [] });
 });
 
 test("RF-26 le sezioni delta si riconoscono senza distinguere maiuscole e minuscole", () => {

@@ -1,4 +1,4 @@
-// Discrepanze degli ingressi (RF-31–RF-34, RF-131): le calcola la lettura degli ingressi dopo aver letto tutti i file.
+// Discrepanze degli ingressi (RF-31–RF-34, RF-131, RF-158): le calcola la lettura degli ingressi dopo aver letto tutti i file.
 // Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
 
 import { confronta, confrontaPosizioni, normalizzaNome } from "./casi-d-uso.ts";
@@ -9,7 +9,8 @@ export type TipoDiscrepanza =
   | "caso d'uso senza testo"
   | "testo di un caso d'uso assente dai diagrammi"
   | "caso d'uso dichiarato inesistente"
-  | "caso d'uso inesistente nella proposta";
+  | "caso d'uso inesistente nella proposta"
+  | "requisito in più change";
 
 export interface Posizione {
   readonly file: string;
@@ -48,7 +49,7 @@ export interface DiscrepanzaIngressi {
   readonly tipo: TipoDiscrepanza;
   /**
    * Per RF-34 il requisito e poi il caso d'uso inesistente; per RF-131 il change e poi il caso d'uso inesistente; per
-   * gli altri tipi un solo identificativo.
+   * RF-158 il requisito e poi i change, in ordine di nome; per gli altri tipi un solo identificativo.
    */
   readonly identificativi: readonly string[];
   readonly posizioni: readonly Posizione[];
@@ -60,6 +61,7 @@ const ORDINE_TIPI: readonly TipoDiscrepanza[] = [
   "testo di un caso d'uso assente dai diagrammi",
   "caso d'uso dichiarato inesistente",
   "caso d'uso inesistente nella proposta",
+  "requisito in più change",
 ];
 
 function raggruppa<T>(elementi: readonly T[], chiave: (elemento: T) => string): Map<string, T[]> {
@@ -124,6 +126,16 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
   for (const { change, id, file, riga } of ingressi.casiDUsoMancanti ? [] : (ingressi.casiDelleProposte ?? [])) {
     if (esiste(id)) continue;
     discrepanze.push({ tipo: "caso d'uso inesistente nella proposta", identificativi: [change, id], posizioni: [{ file, riga }] });
+  }
+
+  // RF-158 (decisione 05): un change tocca un requisito che le sue specifiche delta aggiungono, modificano, rimuovono
+  // o rinominano; i requisiti senza change sono quelli delle specifiche principali
+  const delta = ingressi.requisiti.filter((r) => r.change !== undefined);
+  for (const [id, toccati] of raggruppa(delta, (r) => r.id)) {
+    const change = [...new Set(toccati.map((r) => r.change!))].sort(confronta);
+    if (change.length > 1) {
+      discrepanze.push({ tipo: "requisito in più change", identificativi: [id, ...change], posizioni: posizioni(toccati) });
+    }
   }
 
   return discrepanze.sort(

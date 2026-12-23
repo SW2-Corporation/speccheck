@@ -4,6 +4,9 @@
 
 export type TipoRequisito = "funzionale" | "qualità" | "prestazionale" | "vincolo";
 
+/** Operazione di un requisito in una specifica delta (decisione 05): sezioni ADDED, MODIFIED, REMOVED e RENAMED. */
+export type Operazione = "aggiunto" | "modificato" | "rimosso" | "rinominato";
+
 /**
  * Requisito letto da un titolo `###`, come in OpenSpec 2.1.1 (decisione 01): nelle specifiche principali ogni titolo
  * della sezione `## Requirements`, con o senza `Requirement:`; nelle sezioni ADDED e MODIFIED delle delta solo
@@ -25,8 +28,28 @@ export interface Requisito {
   readonly capacita: string;
   /** Nome del change, solo per le specifiche delta. */
   readonly change?: string;
+  /** Solo per le specifiche delta: sezione ADDED o MODIFIED (decisione 05). */
+  readonly operazione?: Extract<Operazione, "aggiunto" | "modificato">;
   /** Percorso relativo alla radice del progetto verificato, con la barra in avanti. */
   readonly file: string;
+  readonly riga: number;
+}
+
+/**
+ * Requisito rimosso o rinominato da una specifica delta (decisione 05). Un requisito rimosso ha solo identificativo,
+ * change, file e riga; uno rinominato ha anche il nome di `TO:`. Il testo resta quello delle specifiche principali, o
+ * quello del MODIFIED dello stesso change: lo ricava chi calcola i requisiti in vigore.
+ */
+export interface RequisitoRimossoORinominato {
+  readonly id: string;
+  readonly operazione: Extract<Operazione, "rimosso" | "rinominato">;
+  /** Solo per un requisito rinominato: il nome di `TO:` senza l'identificativo. */
+  readonly nome?: string;
+  readonly capacita: string;
+  readonly change: string;
+  /** Percorso relativo alla radice del progetto verificato, con la barra in avanti. */
+  readonly file: string;
+  /** Riga del titolo `### Requirement:` in REMOVED, della riga `FROM:` in RENAMED. */
   readonly riga: number;
 }
 
@@ -38,6 +61,8 @@ export interface ErroreLettura {
 
 export interface SpecificheLette {
   readonly requisiti: readonly Requisito[];
+  /** Requisiti delle sezioni REMOVED e RENAMED delle specifiche delta; vuoto per le specifiche principali. */
+  readonly rimossiORinominati: readonly RequisitoRimossoORinominato[];
   readonly errori: readonly ErroreLettura[];
 }
 
@@ -58,6 +83,8 @@ const RIGA_CASI = /^casi d['’]uso\s*:\s*(.*)$/i;
 const RIGA_TIPO = /^tipo\s*:\s*(.*)$/i;
 const SEZIONE_DELTA = /^(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements$/i;
 const SEZIONE_REQUISITI = /^Requirements$/i;
+// righe `FROM:` e `TO:` della sezione RENAMED come in OpenSpec 2.1.1: elenco facoltativo, apici inversi facoltativi
+const RIGA_RINOMINA = /^\s*[-*+]?\s*(FROM|TO):\s*`?###\s*Requirement:\s*(.+?)`?\s*$/;
 const APERTURA = /^\s*(`{3,}|~{3,})(.*)/;
 const CHIUSURA = /^\s*(`{3,}|~{3,})\s*$/;
 const METADATO = /^\*\*[^*]+\*\*:/;
@@ -115,13 +142,17 @@ function nomeScenario(titolo: string): string {
   return senzaChiusura(titolo).replace(/^Scenario:\s*/i, "").trim();
 }
 
-/** Legge i requisiti di un file `spec.md`, principale o delta. */
+/**
+ * Legge i requisiti di un file `spec.md`, principale o delta. In una delta legge anche i requisiti rimossi (titoli
+ * `### Requirement:` della sezione REMOVED) e rinominati (coppie di righe `FROM:` e `TO:` della sezione RENAMED).
+ */
 export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLette {
   // Come OpenSpec 2.1.1: «\r\n» e il solo «\r» valgono come «\n».
   const righe = testo.replace(/\r\n?/g, "\n").split("\n");
   const codice = righeDiCodice(righe);
   const tutti = titoli(righe, codice);
   const requisiti: Requisito[] = [];
+  const rimossiORinominati: RequisitoRimossoORinominato[] = [];
   const errori: ErroreLettura[] = [];
   const errore = (indice: number, motivo: string) => errori.push({ file: contesto.file, riga: indice + 1, motivo });
 
@@ -139,6 +170,7 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
     const testoTitolo = senzaChiusura(titolo.testo);
     const intestazione = REQUISITO.exec(testoTitolo);
     let nomeRequisito: string;
+    let operazione: string | undefined;
     if (contesto.change === undefined) {
       if (SEZIONE_REQUISITI.test(sezione) && sezioniRequisiti === 1) {
         nomeRequisito = intestazione ? intestazione[1]! : testoTitolo;
@@ -147,9 +179,9 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
         return;
       }
     } else {
-      const operazione = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase();
-      // limite noto: REMOVED e RENAMED non portano requisiti da leggere; servono quando si calcolano i requisiti in vigore
-      if (operazione === "REMOVED" || operazione === "RENAMED") return;
+      operazione = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase();
+      // nella sezione RENAMED i requisiti stanno nelle righe FROM: e TO:, lette dopo i titoli
+      if (operazione === "RENAMED") return;
       if (operazione === undefined) {
         if (intestazione) errore(titolo.indice, "requisito fuori dalle sezioni ADDED, MODIFIED, REMOVED o RENAMED");
         return;
@@ -163,6 +195,11 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
     const identificato = ID_REQUISITO.exec(nomeRequisito);
     if (!identificato) {
       errore(titolo.indice, `il nome del requisito non comincia con un identificativo: «${nomeRequisito}»`);
+      return;
+    }
+    if (operazione === "REMOVED") {
+      rimossiORinominati.push({ id: identificato[1]!, operazione: "rimosso", capacita: contesto.capacita,
+        change: contesto.change!, file: contesto.file, riga: titolo.indice + 1 });
       return;
     }
     const successivo = tutti.slice(posizione + 1).find((t) => t.livello <= 3);
@@ -213,12 +250,69 @@ export function leggiSpecifica(testo: string, contesto: Contesto): SpecificheLet
       tipo,
       casiUso,
       capacita: contesto.capacita,
-      ...(contesto.change === undefined ? {} : { change: contesto.change }),
+      ...(contesto.change === undefined
+        ? {}
+        : { change: contesto.change, operazione: operazione === "ADDED" ? ("aggiunto" as const) : ("modificato" as const) }),
       file: contesto.file,
       riga: titolo.indice + 1,
     });
   });
-  return { requisiti, errori };
+  if (contesto.change !== undefined) rimossiORinominati.push(...leggiRinominati(righe, codice, tutti, contesto, errore));
+  return { requisiti, rimossiORinominati, errori };
+}
+
+/**
+ * Requisiti rinominati di una specifica delta: in una sezione RENAMED ogni riga `FROM:` va seguita dalla sua riga `TO:`,
+ * come in OpenSpec 2.1.1. Una riga senza la sua coppia, un nome senza identificativo o un `TO:` con un identificativo
+ * diverso da quello di `FROM:` danno un errore di lettura (decisione 05). Un titolo di livello 1 non chiude la sezione.
+ */
+function leggiRinominati(
+  righe: readonly string[],
+  codice: readonly boolean[],
+  tutti: readonly Titolo[],
+  contesto: Contesto,
+  errore: (indice: number, motivo: string) => void,
+): RequisitoRimossoORinominato[] {
+  const rinominati: RequisitoRimossoORinominato[] = [];
+  const sezioni = new Map(tutti.filter((t) => t.livello === 2).map((t) => [t.indice, senzaChiusura(t.testo)]));
+  let inRenamed = false;
+  // riga FROM: in attesa della sua TO:; senza id se il nome di FROM: non ha un identificativo (errore già dato)
+  let daRinominare: { readonly id?: string; readonly indice: number } | undefined;
+  const fromSenzaTo = () => {
+    if (daRinominare?.id !== undefined) errore(daRinominare.indice, "riga FROM: senza la sua riga TO: nella sezione RENAMED");
+    daRinominare = undefined;
+  };
+  righe.forEach((riga, indice) => {
+    const sezione = sezioni.get(indice);
+    if (sezione !== undefined) {
+      fromSenzaTo();
+      inRenamed = SEZIONE_DELTA.exec(sezione)?.[1]?.toUpperCase() === "RENAMED";
+      return;
+    }
+    const rinomina = inRenamed && !codice[indice] ? RIGA_RINOMINA.exec(riga) : null;
+    if (!rinomina) return;
+    const nome = senzaChiusura(rinomina[2]!);
+    const identificato = ID_REQUISITO.exec(nome);
+    if (!identificato) errore(indice, `il nome del requisito non comincia con un identificativo: «${nome}»`);
+    if (rinomina[1] === "FROM") {
+      fromSenzaTo();
+      daRinominare = identificato ? { id: identificato[1]!, indice } : { indice };
+      return;
+    }
+    if (daRinominare === undefined) {
+      errore(indice, "riga TO: senza una riga FROM: prima, nella sezione RENAMED");
+    } else if (identificato && daRinominare.id !== undefined) {
+      if (identificato[1] !== daRinominare.id) {
+        errore(indice, `il requisito rinominato cambia identificativo: da ${daRinominare.id} a ${identificato[1]}`);
+      } else {
+        rinominati.push({ id: daRinominare.id, operazione: "rinominato", nome: (identificato[2] ?? "").trim(),
+          capacita: contesto.capacita, change: contesto.change!, file: contesto.file, riga: daRinominare.indice + 1 });
+      }
+    }
+    daRinominare = undefined;
+  });
+  fromSenzaTo();
+  return rinominati;
 }
 
 /** Testo e percorso di un file, relativo alla radice del progetto verificato e con la barra in avanti. */
