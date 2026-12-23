@@ -209,22 +209,68 @@ test("RF-1: lo script copia package.json e package-lock.json e installa le dipen
   }
 });
 
-test("RF-1: se npm ci non riesce, lo script si ferma con errore", () => {
+// Sorgente di SpecCheck in cui npm ci non riesce: una dipendenza dichiarata in package.json e assente da
+// package-lock.json, che npm ci rifiuta senza la rete.
+function sorgenteConNpmCiCheFallisce(): string {
   const sorgente = cartellaTemporanea();
+  cpSync(SCRIPT, path.join(sorgente, "installa.sh"));
+  scriviPacchetto(sorgente, "9.9.9");
+  scrivi(sorgente, "package.json", JSON.stringify({ name: "speccheck", version: "9.9.9", dependencies: { "pacchetto-assente": "1.0.0" } }));
+  scrivi(sorgente, "src/finto.ts", "export const finto = 1;\n");
+  return sorgente;
+}
+
+// Nomi in .opencode/ delle cartelle temporanee dello script, che non devono restare dopo l'esecuzione.
+function temporaneeRimaste(progetto: string): string[] {
+  const opencode = path.join(progetto, ".opencode");
+  return existsSync(opencode) ? readdirSync(opencode).filter((nome) => nome.startsWith(".speccheck-nuovo.")) : [];
+}
+
+test("RF-1: se npm ci non riesce, lo script si ferma con errore e non crea .opencode/", () => {
+  const sorgente = sorgenteConNpmCiCheFallisce();
   const progetto = cartellaTemporanea();
   try {
-    cpSync(SCRIPT, path.join(sorgente, "installa.sh"));
-    scriviPacchetto(sorgente, "9.9.9");
-    // una dipendenza dichiarata in package.json e assente da package-lock.json: npm ci rifiuta senza la rete
-    scrivi(sorgente, "package.json", JSON.stringify({ name: "speccheck", version: "9.9.9", dependencies: { "pacchetto-assente": "1.0.0" } }));
-    scrivi(sorgente, "src/finto.ts", "export const finto = 1;\n");
-
     const esito = installaCon(path.join(sorgente, "installa.sh"), progetto);
     assert.equal(esito.codice, 1);
     assert.match(esito.errori, /Installazione delle dipendenze non riuscita/);
     assert.doesNotMatch(esito.uscita, /installato in/);
+    assert.ok(!existsSync(path.join(progetto, ".opencode")), ".opencode/ creata dallo script e lasciata");
   } finally {
     rmSync(sorgente, { recursive: true, force: true });
+    rmSync(progetto, { recursive: true, force: true });
+  }
+});
+
+test("RF-1, RV-9: se npm ci non riesce, l'installazione precedente resta intatta e non restano cartelle temporanee", () => {
+  const sorgente = sorgenteConNpmCiCheFallisce();
+  const progetto = cartellaTemporanea();
+  try {
+    scrivi(progetto, ".opencode/speccheck/plugin.ts", "// installazione precedente\n");
+    scrivi(progetto, ".opencode/plugins/speccheck/index.ts", "// punto d'ingresso precedente\n");
+    scrivi(progetto, ".opencode/skills/speccheck-confronto/SKILL.md", "skill precedente\n");
+    scrivi(progetto, ".opencode/commands/speccheck-prova.md", "comando precedente\n");
+    const prima = readdirSync(progetto, { recursive: true }).map(String).sort();
+
+    const esito = installaCon(path.join(sorgente, "installa.sh"), progetto);
+    assert.equal(esito.codice, 1);
+    assert.match(esito.errori, /resta com'era/);
+    assert.deepEqual(readdirSync(progetto, { recursive: true }).map(String).sort(), prima);
+    assert.equal(readFileSync(path.join(progetto, ".opencode/speccheck/plugin.ts"), "utf8"), "// installazione precedente\n");
+    assert.equal(readFileSync(path.join(progetto, ".opencode/plugins/speccheck/index.ts"), "utf8"), "// punto d'ingresso precedente\n");
+    assert.deepEqual(temporaneeRimaste(progetto), []);
+  } finally {
+    rmSync(sorgente, { recursive: true, force: true });
+    rmSync(progetto, { recursive: true, force: true });
+  }
+});
+
+test("RF-1: a installazione riuscita non restano cartelle temporanee in .opencode/", () => {
+  const progetto = cartellaTemporanea();
+  try {
+    const esito = installa(progetto);
+    assert.equal(esito.codice, 0, esito.errori);
+    assert.deepEqual(temporaneeRimaste(progetto), []);
+  } finally {
     rmSync(progetto, { recursive: true, force: true });
   }
 });
