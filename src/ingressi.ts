@@ -16,6 +16,7 @@ import {
 import type { Attore, Relazione } from "./diagrammi-casi-d-uso.ts";
 import { calcolaDiscrepanzeIngressi, type DiscrepanzaIngressi, type Occorrenza } from "./discrepanze.ts";
 import { cercaIngressi, type IngressoMancante } from "./ricerca-ingressi.ts";
+import { calcolaRequisitiInVigore, type RequisitiInVigore } from "./requisiti-in-vigore.ts";
 import {
   leggiChange,
   leggiSpecifica,
@@ -24,6 +25,7 @@ import {
   type Documento,
   type ErroreLettura,
   type Requisito,
+  type RequisitoRimossoORinominato,
 } from "./specifiche.ts";
 import type { TestoCasoDUso } from "./testo-casi-d-uso.ts";
 
@@ -72,6 +74,10 @@ export interface IngressiLettiCompleti {
   readonly configurazione: Configurazione;
   readonly casiDUso: CasiDUsoLetti;
   readonly requisiti: readonly Requisito[];
+  /** Requisiti delle sezioni REMOVED e RENAMED delle specifiche delta (decisione 05). */
+  readonly rimossiORinominati: readonly RequisitoRimossoORinominato[];
+  /** Requisiti in vigore nel progetto e in ogni change non archiviato (RF-130, RF-169; decisione 05). */
+  readonly requisitiInVigore: RequisitiInVigore;
   readonly change: readonly ChangeLetto[];
   readonly mancanti: readonly IngressoMancante[];
   /** Marcatori del codice TypeScript con la parte collegata, in ordine di file e riga (decisione 05; RF-27, RF-28). */
@@ -162,11 +168,13 @@ export async function leggiIngressi(
 
   // specifiche principali, poi le delta di ogni change in ordine di nome, come in OpenSpec
   const requisiti: Requisito[] = [];
+  const rimossiORinominati: RequisitoRimossoORinominato[] = [];
   const leggiSpecifiche = async (elenco: readonly string[], change?: string): Promise<void> => {
     for (const d of await documenti(elenco)) {
       const capacita = CAPACITA.exec(d.file)?.[1] ?? "";
       const letto = leggiSpecifica(d.testo, { file: d.file, capacita, ...(change === undefined ? {} : { change }) });
       requisiti.push(...letto.requisiti);
+      rimossiORinominati.push(...letto.rimossiORinominati);
       errori.push(...letto.errori);
     }
   };
@@ -207,6 +215,8 @@ export async function leggiIngressi(
       configurazione,
       casiDUso,
       requisiti,
+      rimossiORinominati,
+      requisitiInVigore: calcolaRequisitiInVigore(requisiti, rimossiORinominati, file.change.map((c) => c.nome)),
       change,
       mancanti: file.mancanti,
       marcatori,
