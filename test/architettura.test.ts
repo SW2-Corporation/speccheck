@@ -73,6 +73,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "richieste.ts": "Plugin",
   "casi-d-uso.ts": "Lettura dei casi d'uso",
   "codice-typescript.ts": "Lettura del codice TypeScript",
+  "controllo-ingressi.ts": "Controllo degli ingressi",
   "confronto.ts": "Verifica di un change",
   "change-inesistente.ts": "Verifica di un change",
   "citazioni.ts": "Verifica di un change",
@@ -86,6 +87,7 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
   "ingressi.ts": "Lettura degli ingressi",
   "esito-caso-d-uso.ts": "Verifica di un change",
   "ricerca-ingressi.ts": "Lettura degli ingressi",
+  "requisiti-in-vigore.ts": "Lettura degli ingressi",
   // decisione 04 (SW2-Corporation/docs#354): la memoria tra i due tool la tiene Verifica di un change
   "memoria-verifiche.ts": "Verifica di un change",
   "specifiche.ts": "Lettura delle specifiche",
@@ -98,9 +100,10 @@ const COMPONENTE_DEL_MODULO: Record<string, string> = {
 };
 
 // Dipendenze «use» tra componenti del diagramma «Struttura» della decisione 04, con la Lettura del codice TypeScript
-// della decisione 05.
+// e il Controllo degli ingressi della decisione 05 (il Controllo non usa il Registro delle verifiche).
 const USA: Record<string, string[]> = {
-  "Plugin": ["Verifica di un change", "Registro delle verifiche"],
+  "Plugin": ["Verifica di un change", "Registro delle verifiche", "Controllo degli ingressi"],
+  "Controllo degli ingressi": ["Lettura degli ingressi"],
   "Verifica di un change": ["Lettura degli ingressi", "Registro delle verifiche"],
   "Lettura degli ingressi": ["Lettura dei casi d'uso", "Lettura delle specifiche", "Lettura del codice TypeScript"],
   "Lettura dei casi d'uso": [],
