@@ -14,6 +14,7 @@ import {
 } from "../src/controllo-ingressi.ts";
 import type { IngressiLettiCompleti } from "../src/ingressi.ts";
 import type { Requisito } from "../src/specifiche.ts";
+import type { Marcatore } from "../src/codice-typescript.ts";
 
 // Controllo degli ingressi della decisione 05 (UC4): riepilogo senza modello e senza Registro delle verifiche.
 const CINEMA = join(import.meta.dirname, "..", "esempi", "progetto-cinema");
@@ -43,7 +44,7 @@ test("RF-16 sul progetto di prova il riepilogo ha i numeri e gli elenchi vuoti",
   assert.equal(
     testo,
     [
-      "Controllo degli ingressi: 3 casi d'uso, 5 requisiti, 1 change, 4 collegamenti dichiarati, marcatori non ancora letti.",
+      "Controllo degli ingressi: 3 casi d'uso, 5 requisiti, 1 change, 4 collegamenti dichiarati, 0 marcatori.",
       "",
       "Ingressi mancanti: nessuno.",
       "Errori di lettura: nessuno.",
@@ -65,7 +66,18 @@ test("RF-16 i numeri contano casi d'uso, requisiti e collegamenti una volta sola
       mancanti: [{ tipo: "openspec", file: "openspec/changes/c3/design.md" }, { tipo: "codice" }],
     }),
   );
-  assert.deepEqual(n, { casiDUso: 3, requisiti: 2, change: 3, collegamenti: 2 });
+  assert.deepEqual(n, { casiDUso: 3, requisiti: 2, change: 3, collegamenti: 2, marcatori: 0 });
+});
+
+test("RF-16 il riepilogo conta i marcatori di tracciamento letti, nei commenti e nei nomi dei test", () => {
+  const marcatore = (requisito: string, file: string, tipo: Marcatore["tipo"]): Marcatore =>
+    ({ requisito, file, riga: 1, tipo, primaRiga: 1, ultimaRiga: 3 }) as Marcatore;
+  const letti = ingressi({
+    marcatori: [marcatore("RF-1", "src/a.ts", "commento"), marcatore("RF-1", "test/a.test.ts", "test"), marcatore("RF-2", "src/b.ts", "commento")],
+  });
+  assert.equal(numeriDegliIngressi(letti).marcatori, 3);
+  const riga = riepilogoIngressi({ stato: "letti", ingressi: letti }).split("\n")[0];
+  assert.equal(riga, "Controllo degli ingressi: 0 casi d'uso, 0 requisiti, 0 change, 0 collegamenti dichiarati, 3 marcatori.");
 });
 
 test("RF-16 ogni voce sta su una riga con file e riga, in ordine di percorso", () => {

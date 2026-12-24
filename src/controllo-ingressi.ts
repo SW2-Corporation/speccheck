@@ -27,16 +27,13 @@ function nomiDeiChange(ingressi: IngressiLettiCompleti): string[] {
   return [...nomi];
 }
 
-/**
- * Numeri della prima riga del riepilogo (RF-16). `marcatori` manca finché la Lettura degli ingressi non legge il
- * codice: il riepilogo lo dice invece di mostrare un numero.
- */
+/** Numeri della prima riga del riepilogo (RF-16). */
 export interface NumeriDegliIngressi {
   readonly casiDUso: number;
   readonly requisiti: number;
   readonly change: number;
   readonly collegamenti: number;
-  readonly marcatori?: number;
+  readonly marcatori: number;
 }
 
 export function numeriDegliIngressi(ingressi: IngressiLettiCompleti): NumeriDegliIngressi {
@@ -50,6 +47,8 @@ export function numeriDegliIngressi(ingressi: IngressiLettiCompleti): NumeriDegl
     requisiti: requisiti.size,
     change: nomiDeiChange(ingressi).length,
     collegamenti: collegamenti.size,
+    // marcatori di tracciamento letti nei file .ts del codice (RF-27), anche nei nomi dei test
+    marcatori: ingressi.marcatori.length,
   };
 }
 
@@ -64,7 +63,6 @@ export function riepilogoIngressi(esito: EsitoLettura): string {
   }
   const { ingressi } = esito;
   const n = numeriDegliIngressi(ingressi);
-  const marcatori = n.marcatori === undefined ? "marcatori non ancora letti" : `${n.marcatori} marcatori`;
   const mancanti = ingressi.mancanti
     .map((m) => m.file ?? NOME_INGRESSO[m.tipo])
     .sort(confronta);
@@ -77,7 +75,7 @@ export function riepilogoIngressi(esito: EsitoLettura): string {
     .map((a) => `${a.change}: ${a.motivo}`);
   return [
     `Controllo degli ingressi: ${n.casiDUso} casi d'uso, ${n.requisiti} requisiti, ${n.change} change, ` +
-      `${n.collegamenti} collegamenti dichiarati, ${marcatori}.`,
+      `${n.collegamenti} collegamenti dichiarati, ${n.marcatori} marcatori.`,
     "",
     ...elenco("Ingressi mancanti", mancanti),
     ...elenco("Errori di lettura", ingressi.errori.map((e) => `${e.file}:${e.riga}: ${e.motivo}`)),

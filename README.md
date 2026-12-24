@@ -376,8 +376,9 @@ le discrepanze degli ingressi e gli avvisi, una voce per riga con file e riga, i
 configurazione manca o non è valida, il comando dice solo il motivo e rimanda alla sezione «Configurazione della
 verifica».
 
-Limiti di questa versione: i requisiti sono quelli distinti tra quelli letti, finché non arrivano i requisiti in vigore
-della decisione 05; i marcatori risultano «non ancora letti» finché la lettura degli ingressi non legge il codice.
+I marcatori sono quelli letti nei file `.ts` del codice, nei commenti e nei nomi dei test (sezione «Marcatori» della
+decisione 05). Limite di questa versione: i requisiti sono quelli distinti tra quelli letti, finché non arrivano i
+requisiti in vigore della decisione 05.
 
 ## Blocco delle scritture
 
