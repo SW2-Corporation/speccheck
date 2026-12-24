@@ -1,7 +1,8 @@
-// Discrepanze degli ingressi (RF-31–RF-34, RF-158): le calcola la lettura degli ingressi dopo aver letto tutti i file.
+// Discrepanze degli ingressi (RF-31–RF-35, RF-158): le calcola la lettura degli ingressi dopo aver letto tutti i file.
 // Funzione pura: riceve quello che i lettori hanno trovato e non legge il disco.
 
 import { confronta, confrontaPosizioni, normalizzaNome } from "./casi-d-uso.ts";
+import type { Marcatore } from "./codice-typescript.ts";
 import type { Requisito } from "./specifiche.ts";
 
 export type TipoDiscrepanza =
@@ -9,6 +10,7 @@ export type TipoDiscrepanza =
   | "caso d'uso senza testo"
   | "testo di un caso d'uso assente dai diagrammi"
   | "caso d'uso dichiarato inesistente"
+  | "requisito di un marcatore inesistente"
   | "requisito in più change";
 
 export interface Posizione {
@@ -34,6 +36,10 @@ export interface IngressiLetti {
    * mancante e un problema tecnico non diventa una discrepanza di contenuto (A9; docs#215, punto 6).
    */
   readonly casiDUsoMancanti?: boolean;
+  /** Marcatori del codice TypeScript (RF-27, RF-28), per RF-35. */
+  readonly marcatori?: readonly Marcatore[];
+  /** OpenSpec è un ingresso mancante (RF-29): RF-35 non si calcola, come RF-34 con i casi d'uso. */
+  readonly openspecMancante?: boolean;
 }
 
 export interface DiscrepanzaIngressi {
@@ -51,6 +57,7 @@ const ORDINE_TIPI: readonly TipoDiscrepanza[] = [
   "caso d'uso senza testo",
   "testo di un caso d'uso assente dai diagrammi",
   "caso d'uso dichiarato inesistente",
+  "requisito di un marcatore inesistente",
   "requisito in più change",
 ];
 
@@ -110,6 +117,14 @@ export function calcolaDiscrepanzeIngressi(ingressi: IngressiLetti): Discrepanza
         posizioni: [{ file: requisito.file, riga: requisito.riga }],
       });
     }
+  }
+
+  // RF-35: un requisito esiste se è nelle specifiche principali o in un change non archiviato (decisione 05); i
+  // marcatori dello stesso requisito danno una discrepanza sola, con tutte le loro posizioni, come RF-31
+  const requisiti = new Set(ingressi.requisiti.map((r) => r.id));
+  const marcatori = ingressi.openspecMancante ? [] : (ingressi.marcatori ?? []);
+  for (const [id, citati] of raggruppa(marcatori.filter((m) => !requisiti.has(m.requisito)), (m) => m.requisito)) {
+    discrepanze.push({ tipo: "requisito di un marcatore inesistente", identificativi: [id], posizioni: posizioni(citati) });
   }
 
   // RF-158 (decisione 05): un change tocca un requisito che le sue specifiche delta aggiungono, modificano, rimuovono
