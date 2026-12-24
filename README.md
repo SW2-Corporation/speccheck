@@ -370,15 +370,15 @@ modello (RF-15, RF-16, UC4, decisione 05). Non scrive in `.speccheck/`. In una s
 /speccheck-controllo-ingressi
 ```
 
-La prima riga dà i numeri di casi d'uso, requisiti, change non archiviati, collegamenti dichiarati (le coppie di
+La prima riga dà i numeri di casi d'uso, requisiti in vigore nel progetto, change non archiviati, collegamenti dichiarati (le coppie di
 requisito e caso d'uso delle righe `Casi d'uso:`) e marcatori. Seguono gli ingressi mancanti, gli errori di lettura,
 le discrepanze degli ingressi e gli avvisi, una voce per riga con file e riga, in ordine di percorso. Se la
 configurazione manca o non è valida, il comando dice solo il motivo e rimanda alla sezione «Configurazione della
 verifica».
 
 I marcatori sono quelli letti nei file `.ts` del codice, nei commenti e nei nomi dei test (sezione «Marcatori» della
-decisione 05). Limite di questa versione: i requisiti sono quelli distinti tra quelli letti, finché non arrivano i
-requisiti in vigore della decisione 05.
+decisione 05). I requisiti sono quelli in vigore nel progetto: le specifiche principali con le modifiche dei change
+non archiviati, come nella sezione «Che cosa legge SpecCheck» (RF-130, RF-169).
 
 ## Blocco delle scritture
 

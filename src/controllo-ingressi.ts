@@ -37,14 +37,13 @@ export interface NumeriDegliIngressi {
 }
 
 export function numeriDegliIngressi(ingressi: IngressiLettiCompleti): NumeriDegliIngressi {
-  // shortcut: requisiti distinti tra quelli letti; con RF-130 (requisiti in vigore, decisione 05) si contano quelli
-  const requisiti = new Set(ingressi.requisiti.map((r) => r.id));
   // collegamenti dichiarati: coppie di requisito e caso d'uso delle righe `Casi d'uso:`, senza ripetizioni
   const collegamenti = new Set(ingressi.requisiti.flatMap((r) => r.casiUso.map((c) => `${r.id}\n${c}`)));
   return {
     // casi d'uso dei diagrammi e del testo, uniti per identificativo come nella lettura (decisione 04)
     casiDUso: new Set([...ingressi.casiDUso.casiNeiDiagrammi, ...ingressi.casiDUso.sezioniDiTesto].map((c) => c.id)).size,
-    requisiti: requisiti.size,
+    // requisiti in vigore nel progetto, con le modifiche dei change non archiviati (decisione 05; RF-130, RF-169)
+    requisiti: ingressi.requisitiInVigore.progetto.length,
     change: nomiDeiChange(ingressi).length,
     collegamenti: collegamenti.size,
     // marcatori di tracciamento letti nei file .ts del codice (RF-27), anche nei nomi dei test
