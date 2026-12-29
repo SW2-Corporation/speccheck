@@ -60,6 +60,7 @@ Il pacchetto npm è scartato per i criteri 1 e 6. Il file compilato è scartato 
   - l'installazione richiede npm e la rete;
   - le dipendenze occupano 200 MB nel progetto;
   - lo script non è provato su macOS.
+- Prerequisiti, regole di OpenSpec, aggiornamento, rimozione e ripristino: decisione 06.
 
 ## Fonti
 
