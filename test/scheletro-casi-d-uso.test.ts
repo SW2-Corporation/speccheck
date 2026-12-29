@@ -16,6 +16,8 @@ const compilato = scheletro
   .replaceAll("UCm", "UC2")
   .replaceAll("UCk", "UC3")
   .replaceAll("**na.**", "**2b.**")
+  .replaceAll("**nb.**", "**2c.**")
+  .replaceAll("dal passo n.", "dal passo 2.")
   .replaceAll("(passo na)", "(passo 2b)");
 
 test("RV-10 RF-19 lo scheletro compilato dà il caso d'uso e l'attore principale senza errori di lettura", async () => {
@@ -35,7 +37,7 @@ test("RV-10 RF-19 lo scheletro compilato dà il caso d'uso e l'attore principale
   );
 });
 
-test("RV-11 RF-24 RF-25 lo scheletro compilato dà voci, passi e scenari alternativi senza errori di lettura", () => {
+test("RV-11 RF-24 RF-25 lo scheletro compilato dà voci, passi, scenari alternativi e di errore senza errori di lettura", () => {
   const letti = leggiTesto({ file: FILE, testo: compilato });
   assert.deepEqual(letti.errori, []);
   assert.equal(letti.testi.length, 1);
@@ -53,6 +55,10 @@ test("RV-11 RF-24 RF-25 lo scheletro compilato dà voci, passi e scenari alterna
   assert.deepEqual(
     testo?.scenariAlternativi.map(({ id }) => id),
     ["2a", "2b"],
+  );
+  assert.deepEqual(
+    testo?.scenariDiErrore.map(({ id }) => id),
+    ["2c"],
   );
 });
 

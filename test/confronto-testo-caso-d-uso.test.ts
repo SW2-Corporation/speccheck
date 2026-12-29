@@ -48,6 +48,7 @@ test("@req RF-25 @req RF-51 @req RF-53 decisione 04: il testo inviato non ha le 
           voci: [{ nome: "Attore principale", testo: "Utente." }],
           passi: [{ numero: 1, testo: "L'utente restituisce il libro." }],
           scenariAlternativi: [],
+          scenariDiErrore: [],
           relazioni: "",
           termini: "- **Libro**: volume del catalogo.",
         },
@@ -78,4 +79,35 @@ test("@req RF-25 @req RF-51 @req RF-53 decisione 04: il testo inviato non ha le 
       "",
     ].join("\n"),
   );
+});
+
+test("@req RF-53 @req RV-11 la richiesta manda gli scenari di errore in una sezione propria, dopo gli alternativi", () => {
+  const lettura: LetturaPronta = {
+    stato: "pronta",
+    change: "prova",
+    richieste: [
+      {
+        casoDUso: "UC9",
+        testo: {
+          id: "UC9",
+          nome: "Restituire un libro",
+          file: "casi-d-uso/UC9.md",
+          riga: 1,
+          voci: [],
+          passi: [{ numero: 1, testo: "L'utente restituisce il libro." }],
+          scenariAlternativi: [{ id: "1a", testo: "Se il libro è in ritardo, il sistema registra la mora. Il caso d'uso riprende dal passo 1." }],
+          scenariDiErrore: [{ id: "1b", testo: "Se il libro non è del catalogo, il caso d'uso termina senza restituzione." }],
+          relazioni: "",
+          termini: "",
+        },
+        elementi: [{ nome: "proposal.md", testo: "Restituzione dei libri." }],
+      },
+    ],
+    segnalazioni: { discrepanze: [], avvisi: [] },
+  };
+  const materiale = preparaConfronto(lettura);
+  const alternativi = materiale.indexOf("##### Scenari alternativi\n\n- 1a. Se il libro è in ritardo");
+  const errore = materiale.indexOf("##### Scenari di errore\n\n- 1b. Se il libro non è del catalogo");
+  assert.ok(alternativi >= 0 && errore > alternativi, materiale);
+  assert.match(materiale, /gli scenari di errore \(per esempio "3b"\)/);
 });

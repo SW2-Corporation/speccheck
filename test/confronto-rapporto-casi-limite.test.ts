@@ -35,6 +35,7 @@ const richiesta = (elementi: Richiesta["elementi"], testo = "Lo Spettatore acqui
     voci: [],
     passi: [{ numero: 1, testo }],
     scenariAlternativi: [],
+    scenariDiErrore: [],
     relazioni: "",
     termini: "",
   },

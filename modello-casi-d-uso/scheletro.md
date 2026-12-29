@@ -27,7 +27,11 @@ AttorePrincipale -- UCn
 ## Scenari alternativi
 
 - **2a.** Se …, il sistema … Il caso d'uso riprende dal passo 2.
-- **na.** Se …, il sistema … Punto di estensione «nome». Il caso d'uso termina …
+- **na.** Se …, il sistema … Punto di estensione «nome». Il caso d'uso riprende dal passo n.
+
+## Scenari di errore
+
+- **nb.** Se …, il sistema comunica all'Attore principale che … Il caso d'uso termina senza …
 
 ## Relazioni
 

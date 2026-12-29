@@ -3,7 +3,8 @@
 Prima versione per il PoC, del 2026-11-21. È aggiornata:
 - il 2026-11-25 con il formato dei diagrammi;
 - il 2026-11-30 con le decisioni dell'incontro del 2026-11-26;
-- il 2026-12-09 con le cartelle dei casi d'uso della configurazione.
+- il 2026-12-09 con le cartelle dei casi d'uso della configurazione;
+- il 2026-12-29 con la sezione degli scenari di errore (speccheck#255).
 
 Nasce dalla decisione VE-2026-11-17.3 (issue SW2-Corporation/docs#141).
 
@@ -37,7 +38,8 @@ Le sezioni hanno titoli fissi e compaiono in quest'ordine: SpecCheck trova ogni 
 | `## Diagramma` | Sì | Un solo blocco di codice `mermaid`, con il contenuto e le scritture descritti nella sezione Diagramma |
 | `## Descrizione` | Sì | Voci fisse: attore principale, attori secondari, precondizioni, postcondizioni |
 | `## Scenario principale` | Sì | I passi numerati dello scenario in cui l'attore principale raggiunge il suo obiettivo |
-| `## Scenari alternativi` | Se ce ne sono | Le alternative, ognuna numerata a partire dal passo da cui parte |
+| `## Scenari alternativi` | Se ce ne sono | Le alternative che arrivano alle postcondizioni, ognuna numerata a partire dal passo da cui parte |
+| `## Scenari di errore` | Se ce ne sono | Gli scenari che terminano senza le postcondizioni, con la stessa numerazione degli scenari alternativi |
 | `## Relazioni` | Se ce ne sono | Inclusioni, estensioni e generalizzazioni tra attori |
 | `## Termini` | Sì | La definizione di ogni termine del dominio usato nel file, attori compresi |
 
@@ -76,7 +78,7 @@ Ogni regola si verifica con un sì o con un no.
 5. **Niente parole vaghe né pronomi ambigui.** Non si usano «adeguato», «opportuno», «velocemente», «facilmente», «eventualmente», «ecc.» ed «e/o». Un pronome si usa solo se può riferirsi a un solo nome; altrimenti si ripete il nome. Sì: «Il sistema comunica allo Studente che la fascia oraria non ha posti liberi.» No: «Il sistema lo comunica in modo adeguato.»
 6. **Cosa, non come.** Il testo descrive gli scambi tra gli attori e il sistema, non l'interfaccia né la tecnologia. I requisiti non funzionali, come prestazioni e sicurezza, vanno nei requisiti. Sì: «Lo Studente sceglie un'aula studio.» No: «Lo Studente sceglie un'aula studio dal menu a tendina.»
 7. **Condizioni verificabili.** Precondizioni e postcondizioni sono stati veri o falsi, non azioni. Le precondizioni sono vere prima dell'inizio e il caso d'uso non le controlla. Le postcondizioni sono vere alla fine dello scenario principale. Sì: «Esiste una prenotazione dello Studente.» No: «Lo Studente prenota.»
-8. **Ogni alternativa dice da dove parte e come finisce.** Il suo numero è quello del passo da cui parte, seguito da una lettera: `5a`. La condizione comincia con «Se». L'ultima frase dice se il caso d'uso riprende da un passo o termina, e con quale esito.
+8. **Ogni alternativa dice da dove parte e come finisce.** Il suo numero è quello del passo da cui parte, seguito da una lettera: `5a`. La lettera è unica nel caso d'uso, tra scenari alternativi e di errore. La condizione comincia con «Se». L'ultima frase dice se il caso d'uso riprende da un passo o termina, e con quale esito. Uno scenario che arriva alle postcondizioni dello scenario principale è uno scenario alternativo; uno che termina senza raggiungerle, per un errore o una rinuncia, è uno scenario di errore. Un'estensione segue la regola degli scenari alternativi, quindi il suo punto di estensione non sta in uno scenario di errore.
 9. **Le relazioni stanno anche nel testo.** Un'inclusione si cita nel passo in cui avviene, con identificativo e titolo del caso d'uso incluso. Un'estensione si cita nella sezione Relazioni, con il punto di estensione, il passo e la condizione. Il punto di estensione si segna anche nel passo o nell'alternativa in cui si trova, con la frase fissa `Punto di estensione «nome».`, nel punto esatto in cui si inserisce il caso d'uso che estende. Anche una generalizzazione tra attori si cita nella sezione Relazioni.
 10. **Diagramma e testo dicono le stesse cose.** Ogni attore, caso d'uso e relazione del diagramma compare nel testo. Ogni attore del testo e ogni caso d'uso che il testo cita compare nel diagramma.
 

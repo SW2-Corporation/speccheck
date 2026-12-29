@@ -102,7 +102,7 @@ test("RF-52: il rapporto riporta esito e motivazione di ogni elemento collegato"
 
 test("RF-53: la skill chiede i passi e gli scenari non riportati da nessun elemento collegato", async () => {
   const materiale = preparaConfronto(await lettura());
-  assert.match(materiale, /In `nonRiportati` elenca i passi dello scenario principale .* e gli scenari alternativi/);
+  assert.match(materiale, /In `nonRiportati` elenca i passi dello scenario principale .*, gli scenari alternativi .* e gli scenari di errore/);
   assert.match(materiale, /"nonRiportati":\[\]/);
 });
 

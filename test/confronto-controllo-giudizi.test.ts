@@ -18,6 +18,7 @@ const richiesta = (casoDUso: string, altro: Partial<Richiesta> = {}): Richiesta 
     voci: [],
     passi: [{ numero: 1, testo: `Lo Spettatore conferma la prenotazione di ${casoDUso}.` }],
     scenariAlternativi: [{ id: "1a", testo: "Il posto è già occupato." }],
+    scenariDiErrore: [],
     relazioni: "",
     termini: "",
   },
@@ -42,6 +43,16 @@ test("RF-56 controllaGiudizi accetta i casi d'uso con un giudizio valido e tiene
   assert.deepEqual([...controllo.problemi.keys()], ["UC1"]);
   assert.match(controllo.problemi.get("UC1")![0]!, /«nonRiportati» cita «9», che non è un passo né uno scenario alternativo/);
   assert.deepEqual(controllo.nonAttribuibili, []);
+});
+
+test("@req RF-53 «nonRiportati» accetta uno scenario di errore del testo inviato e rifiuta quello di un altro caso d'uso", () => {
+  const conErrore = richiesta("UC3", {
+    testo: { ...(UC1.testo as NonNullable<Richiesta["testo"]>), id: "UC3", scenariDiErrore: [{ id: "1b", testo: "Il pagamento è rifiutato." }] },
+  });
+  const accettato = controllaGiudizi([conErrore], [giudizio("UC3", { nonRiportati: ["1a", "1b"] })]);
+  assert.deepEqual(accettato.accettati[0]?.nonRiportati, ["1a", "1b"]);
+  const rifiutato = controllaGiudizi([UC1], [giudizio("UC1", { nonRiportati: ["1b"] })]);
+  assert.match(rifiutato.problemi.get("UC1")![0]!, /cita «1b», che non è un passo né uno scenario alternativo o di errore del caso d'uso/);
 });
 
 test("RF-56 i giudizi accettati seguono l'ordine delle richieste, non quello della risposta", () => {
