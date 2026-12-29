@@ -43,9 +43,12 @@ note for UC1 "Punto di estensione: nessun posto libero (passo 5a)"
 
 ## Scenari alternativi
 
-- **2a.** Se lo Studente non si autentica, il caso d'uso termina senza prenotazione.
 - **4a.** Se lo Studente ha già una prenotazione nella stessa data e fascia oraria, il sistema comunica allo Studente che la prenotazione esiste già. Il caso d'uso riprende dal passo 4.
-- **5a.** Se la fascia oraria scelta non ha posti liberi, il sistema comunica allo Studente che la fascia oraria non ha posti liberi. Punto di estensione «nessun posto libero». Il caso d'uso termina senza prenotazione.
+- **5a.** Se la fascia oraria scelta non ha posti liberi, il sistema comunica allo Studente che la fascia oraria non ha posti liberi. Punto di estensione «nessun posto libero». Il caso d'uso riprende dal passo 4.
+
+## Scenari di errore
+
+- **2a.** Se lo Studente non si autentica, il caso d'uso termina senza prenotazione.
 
 ## Relazioni
 

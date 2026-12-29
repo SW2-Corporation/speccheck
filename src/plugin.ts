@@ -99,7 +99,7 @@ export default Plugin.define({
                   nonRiportati: {
                     type: "array",
                     items: { type: "string" },
-                    description: "Passi (\"9\") e scenari alternativi (\"4a\") del caso d'uso che nessun elemento riporta.",
+                    description: "Passi (\"9\"), scenari alternativi (\"4a\") e scenari di errore (\"3b\") del caso d'uso che nessun elemento riporta.",
                   },
                 },
                 required: ["casoDUso", "elementi", "nonRiportati"],

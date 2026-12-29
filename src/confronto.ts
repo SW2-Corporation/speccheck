@@ -166,7 +166,7 @@ export function testoAttoriERelazioni(casoDUso: string, attori: readonly Attore[
 
 /**
  * Testo di un caso d'uso come lo riceve il modello: le parti lette una volta sola dal lettore del testo (docs#215,
- * «Lettore predefinito», punto 2), con i passi numerati e gli scenari alternativi che servono a RF-53 e alle
+ * «Lettore predefinito», punto 2), con i passi numerati e gli scenari alternativi e di errore che servono a RF-53 e alle
  * citazioni (RF-55). Il diagramma resta fuori: attori e relazioni arrivano a parte (RF-51). Le sezioni vuote non ci sono.
  */
 function testoDelCasoDUso(testo: TestoCasoDUso): string {
@@ -174,6 +174,7 @@ function testoDelCasoDUso(testo: TestoCasoDUso): string {
     ["Descrizione", testo.voci.map((v) => `- ${v.nome}: ${v.testo}`)],
     ["Scenario principale", testo.passi.map((p) => `${p.numero}. ${p.testo}`)],
     ["Scenari alternativi", testo.scenariAlternativi.map((s) => `- ${s.id}. ${s.testo}`)],
+    ["Scenari di errore", testo.scenariDiErrore.map((s) => `- ${s.id}. ${s.testo}`)],
     ["Relazioni", testo.relazioni === "" ? [] : [testo.relazioni]],
     ["Termini", testo.termini === "" ? [] : [testo.termini]],
   ];
@@ -198,7 +199,7 @@ export function preparaConfronto(lettura: LetturaPronta): string {
     ...ESITI_ELEMENTO.map((esito) => `- \`${esito}\`: ${DEFINIZIONI[esito]}`),
     "",
     `Per ogni elemento scrivi la motivazione e almeno una citazione: una frase di almeno ${PAROLE_MINIME_CITAZIONE} parole copiata parola per parola dal testo dell'elemento o del caso d'uso.`,
-    "In `nonRiportati` elenca i passi dello scenario principale (per esempio \"9\") e gli scenari alternativi (per esempio \"4a\") del caso d'uso che nessun elemento riporta; se non ce ne sono, un elenco vuoto.",
+    "In `nonRiportati` elenca i passi dello scenario principale (per esempio \"9\"), gli scenari alternativi (per esempio \"4a\") e gli scenari di errore (per esempio \"3b\") del caso d'uso che nessun elemento riporta; se non ce ne sono, un elenco vuoto.",
     "",
     "Poi chiama lo strumento `speccheck_rapporto_confronto` con un giudizio per ogni caso d'uso da giudicare, in questa forma:",
     "",
@@ -331,7 +332,7 @@ export function controllaGiudizi(
       const ammessi = passiEScenari(richiesta.testo);
       for (const n of nonRiportati as string[]) {
         if (!ammessi.has(n.trim())) {
-          delCaso.push(`${id}: «nonRiportati» cita «${n.trim()}», che non è un passo né uno scenario alternativo del caso d'uso`);
+          delCaso.push(`${id}: «nonRiportati» cita «${n.trim()}», che non è un passo né uno scenario alternativo o di errore del caso d'uso`);
         }
       }
     }
@@ -361,9 +362,13 @@ export function validaGiudizi(richieste: readonly Richiesta[], risposta: unknown
   return accettati;
 }
 
-/** Numeri dei passi dello scenario principale e identificativi degli scenari alternativi del testo inviato (RF-53). */
+/** Numeri dei passi dello scenario principale e identificativi degli scenari alternativi e di errore del testo inviato (RF-53). */
 function passiEScenari(testo: TestoCasoDUso): Set<string> {
-  return new Set([...testo.passi.map((p) => String(p.numero)), ...testo.scenariAlternativi.map((s) => s.id)]);
+  return new Set([
+    ...testo.passi.map((p) => String(p.numero)),
+    ...testo.scenariAlternativi.map((s) => s.id),
+    ...testo.scenariDiErrore.map((s) => s.id),
+  ]);
 }
 
 /** Giudizi degli elementi di un caso d'uso, nell'ordine della richiesta; i problemi si aggiungono a `problemi`. */

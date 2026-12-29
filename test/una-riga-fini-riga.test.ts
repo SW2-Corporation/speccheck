@@ -23,6 +23,7 @@ const richiesta: Richiesta = {
     voci: [],
     passi: [{ numero: 1, testo: "Lo Spettatore acquista un biglietto." }],
     scenariAlternativi: [],
+    scenariDiErrore: [],
     relazioni: "",
     termini: "",
   },

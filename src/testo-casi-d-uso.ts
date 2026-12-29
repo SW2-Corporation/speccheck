@@ -1,7 +1,9 @@
 // Lettura dei casi d'uso, parte del testo (decisione 04, modello dei casi d'uso di speccheck#1, punto 1 della risposta
-// del Progettista in docs#215): legge titolo, Descrizione, Scenario principale, Scenari alternativi, Relazioni e
-// Termini di un file dei casi d'uso (RF-24, RF-25). Funzione pura: riceve testo e percorso del file e non legge il
-// disco. Il diagramma lo legge diagrammi-casi-d-uso.ts; l'unione per identificativo (RF-23) è fuori da questo modulo.
+// del Progettista in docs#215): legge titolo, Descrizione, Scenario principale, Scenari alternativi, Scenari di errore,
+// Relazioni e Termini di un file dei casi d'uso (RF-24, RF-25, RV-11). Gli scenari di errore, facoltativi, sono quelli
+// che terminano senza le postcondizioni dello scenario principale (annuncio del prof. Cardin del 2026-12-12, speccheck#255).
+// Funzione pura: riceve testo e percorso del file e non legge il disco. Il diagramma lo legge diagrammi-casi-d-uso.ts;
+// l'unione per identificativo (RF-23) è fuori da questo modulo.
 
 import type { ErroreLettura, FileCasiDUso } from "./diagrammi-casi-d-uso.ts";
 
@@ -23,6 +25,12 @@ export interface ScenarioAlternativo {
   readonly testo: string;
 }
 
+/**
+ * Scenario di errore: termina senza le postcondizioni dello scenario principale. Ha la stessa numerazione degli scenari
+ * alternativi, per esempio `3b`, e la lettera è unica nel caso d'uso tra le due sezioni (RF-25, RF-53, RV-11).
+ */
+export type ScenarioDiErrore = ScenarioAlternativo;
+
 /** Testo di un caso d'uso: uno per file, con identificativo e nome dal titolo `# UCn Titolo` (RF-24). */
 export interface TestoCasoDUso {
   readonly id: string;
@@ -33,6 +41,8 @@ export interface TestoCasoDUso {
   readonly voci: readonly Voce[];
   readonly passi: readonly Passo[];
   readonly scenariAlternativi: readonly ScenarioAlternativo[];
+  /** Sezione Scenari di errore, vuota se manca: un testo senza la sezione resta valido (RF-25). */
+  readonly scenariDiErrore: readonly ScenarioDiErrore[];
   /** Sezione Relazioni come testo, vuota se manca. */
   readonly relazioni: string;
   /** Sezione Termini come testo. */
@@ -122,10 +132,28 @@ export function leggiTesto({ file, testo }: FileCasiDUso): TestiLetti {
     numero: Number(m[1]),
     testo: m[2] as string,
   }));
-  const scenariAlternativi = elenco("Scenari alternativi", SCENARIO, "- **na.** Scenario", (m) => ({
-    id: m[1] as string,
-    testo: m[2] as string,
-  }));
+  // la lettera di uno scenario è unica nel caso d'uso, tra alternativi e di errore: il secondo con la stessa non si legge
+  const visti = new Set<string>();
+  const scenari = (sezione: string) => {
+    const letti: ScenarioAlternativo[] = [];
+    for (const { indice, testo: riga } of sezioni.get(sezione)?.righe ?? []) {
+      const m = SCENARIO.exec(riga);
+      if (!m) {
+        errore(indice + 1, `la riga della sezione «## ${sezione}» non è nella forma «- **na.** Scenario» del modello`);
+        continue;
+      }
+      const id = m[1] as string;
+      if (visti.has(id)) {
+        errore(indice + 1, `lo scenario «${id}» compare più volte tra scenari alternativi e di errore: si legge solo il primo`);
+        continue;
+      }
+      visti.add(id);
+      letti.push({ id, testo: m[2] as string });
+    }
+    return letti;
+  };
+  const scenariAlternativi = scenari("Scenari alternativi");
+  const scenariDiErrore = scenari("Scenari di errore");
   return {
     testi: [
       {
@@ -136,6 +164,7 @@ export function leggiTesto({ file, testo }: FileCasiDUso): TestiLetti {
         voci,
         passi,
         scenariAlternativi,
+        scenariDiErrore,
         relazioni: testoDi("Relazioni"),
         termini: testoDi("Termini"),
       },

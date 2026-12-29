@@ -168,7 +168,7 @@ test("@req RF-53 @req RF-55 «nonRiportati» rifiuta passi e scenari che il test
     return "";
   })();
   for (const n of ["6", "2a", "UC2", "4A"]) {
-    assert.ok(errore.includes(`UC2: «nonRiportati» cita «${n}», che non è un passo né uno scenario alternativo del caso d'uso`), errore);
+    assert.ok(errore.includes(`UC2: «nonRiportati» cita «${n}», che non è un passo né uno scenario alternativo o di errore del caso d'uso`), errore);
   }
   assert.ok(!errore.includes("cita «2»"), errore);
 });
@@ -363,6 +363,7 @@ test("una richiesta esattamente al limite di dimensione parte (RF-58)", () => {
           voci: [],
           passi: [{ numero: 1, testo: testoCaso }],
           scenariAlternativi: [],
+          scenariDiErrore: [],
           relazioni: "",
           termini: "",
         },

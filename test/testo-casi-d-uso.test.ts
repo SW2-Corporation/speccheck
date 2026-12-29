@@ -13,7 +13,7 @@ const DESCRIZIONE = "## Descrizione\n\n- Attore principale: Utente.\n- Attori se
 const SCENARIO = "## Scenario principale\n\n1. L'Utente chiede di autenticarsi.\n2. Il sistema autentica l'Utente.";
 const TERMINI = "## Termini\n\n- **Utente**: persona registrata nel sistema.";
 
-test("@req RF-24 @req RF-25 legge titolo, voci, passi, scenari alternativi, relazioni e termini dell'esempio del modello", () => {
+test("@req RF-24 @req RF-25 @req RV-11 legge titolo, voci, passi, scenari alternativi e di errore, relazioni e termini dell'esempio del modello", () => {
   const { testi, errori } = leggiTesto({ file: ESEMPIO, testo: esempio });
   assert.deepEqual(errori, []);
   assert.equal(testi.length, 1);
@@ -32,9 +32,12 @@ test("@req RF-24 @req RF-25 legge titolo, voci, passi, scenari alternativi, rela
   assert.deepEqual(uc1.passi[1], { numero: 2, testo: "Lo Studente si autentica con UC2 Autenticarsi." });
   assert.deepEqual(
     uc1.scenariAlternativi.map((s) => s.id),
-    ["2a", "4a", "5a"],
+    ["4a", "5a"],
   );
-  assert.equal(uc1.scenariAlternativi[0]?.testo, "Se lo Studente non si autentica, il caso d'uso termina senza prenotazione.");
+  assert.match(uc1.scenariAlternativi[1]?.testo ?? "", /Punto di estensione «nessun posto libero»\. Il caso d'uso riprende dal passo 4\.$/);
+  assert.deepEqual(uc1.scenariDiErrore, [
+    { id: "2a", testo: "Se lo Studente non si autentica, il caso d'uso termina senza prenotazione." },
+  ]);
   assert.match(uc1.relazioni, /^- Include UC2 Autenticarsi, al passo 2\.\n/);
   assert.match(uc1.termini, /^- \*\*Utente\*\*: persona registrata nel sistema\.\n/);
 });
@@ -48,7 +51,7 @@ test("@req RF-24 legge l'identificativo di un sotto-caso d'uso dal titolo", () =
 test("@req RF-25 sezioni facoltative assenti: nessuno scenario alternativo, relazioni vuote, nessun errore", () => {
   const { testi, errori } = leggiTesto({ file: "f.md", testo: fileCon(DESCRIZIONE, SCENARIO, TERMINI) });
   assert.deepEqual(errori, []);
-  assert.deepEqual([testi[0]?.scenariAlternativi, testi[0]?.relazioni], [[], ""]);
+  assert.deepEqual([testi[0]?.scenariAlternativi, testi[0]?.scenariDiErrore, testi[0]?.relazioni], [[], [], ""]);
   assert.deepEqual(testi[0]?.voci, [
     { nome: "Attore principale", testo: "Utente." },
     { nome: "Attori secondari", testo: "Nessuno." },
@@ -66,6 +69,57 @@ test("@req RF-25 voci in grassetto e scenari senza grassetto si leggono come nel
   assert.deepEqual(errori, []);
   assert.deepEqual(testi[0]?.voci, [{ nome: "Attore principale", testo: "Utente." }]);
   assert.deepEqual(testi[0]?.scenariAlternativi, [{ id: "1a", testo: "Se l'Utente annulla, il caso d'uso termina." }]);
+});
+
+const ERRORE = "## Scenari di errore\n\n- **1b.** Se l'Utente annulla, il caso d'uso termina senza autenticazione.";
+
+test("@req RF-25 @req RV-11 gli scenari di errore si leggono dopo gli alternativi, con la stessa forma anche senza grassetto", () => {
+  const testo = fileCon(
+    DESCRIZIONE,
+    SCENARIO,
+    "## Scenari alternativi\n\n- **2a.** Se la password è scaduta, il sistema chiede di cambiarla. Il caso d'uso riprende dal passo 2.",
+    "## Scenari di errore\n\n- **1b.** Se l'Utente annulla, il caso d'uso termina senza autenticazione.\n- 2b. Se le credenziali sono errate, il caso d'uso termina senza autenticazione.",
+    TERMINI,
+  );
+  const { testi, errori } = leggiTesto({ file: "f.md", testo });
+  assert.deepEqual(errori, []);
+  assert.deepEqual(testi[0]?.scenariAlternativi.map((s) => s.id), ["2a"]);
+  assert.deepEqual(testi[0]?.scenariDiErrore, [
+    { id: "1b", testo: "Se l'Utente annulla, il caso d'uso termina senza autenticazione." },
+    { id: "2b", testo: "Se le credenziali sono errate, il caso d'uso termina senza autenticazione." },
+  ]);
+});
+
+test("@req RF-25 una sezione degli scenari di errore vuota è valida e non dà scenari", () => {
+  const { testi, errori } = leggiTesto({ file: "f.md", testo: fileCon(DESCRIZIONE, SCENARIO, "## Scenari di errore", TERMINI) });
+  assert.deepEqual(errori, []);
+  assert.deepEqual(testi[0]?.scenariDiErrore, []);
+});
+
+test("@req RF-30 @req RV-11 uno scenario di errore senza il numero del passo è un errore con la sua riga e non si legge", () => {
+  const testo = fileCon(DESCRIZIONE, SCENARIO, "## Scenari di errore\n\n- **b.** Se l'Utente annulla, termina.\n- **2b.** Se le credenziali sono errate, termina.", TERMINI);
+  const { testi, errori } = leggiTesto({ file: "f.md", testo });
+  assert.deepEqual(errori, [
+    { file: "f.md", riga: 13, motivo: "la riga della sezione «## Scenari di errore» non è nella forma «- **na.** Scenario» del modello" },
+  ]);
+  assert.deepEqual(testi[0]?.scenariDiErrore.map((s) => s.id), ["2b"]);
+});
+
+test("@req RF-30 @req RV-11 la lettera di uno scenario è unica tra alternativi e di errore: il secondo non si legge", () => {
+  const testo = fileCon(
+    DESCRIZIONE,
+    SCENARIO,
+    "## Scenari alternativi\n\n- **1b.** Se l'Utente chiede aiuto, il sistema lo mostra. Il caso d'uso riprende dal passo 1.\n- **1b.** Se l'Utente chiede di nuovo aiuto, riprende dal passo 1.",
+    ERRORE,
+    TERMINI,
+  );
+  const { testi, errori } = leggiTesto({ file: "f.md", testo });
+  assert.deepEqual(errori, [
+    { file: "f.md", riga: 14, motivo: "lo scenario «1b» compare più volte tra scenari alternativi e di errore: si legge solo il primo" },
+    { file: "f.md", riga: 17, motivo: "lo scenario «1b» compare più volte tra scenari alternativi e di errore: si legge solo il primo" },
+  ]);
+  assert.deepEqual(testi[0]?.scenariAlternativi.map((s) => s.id), ["1b"]);
+  assert.deepEqual(testi[0]?.scenariDiErrore, []);
 });
 
 test("@req RF-30 senza il titolo «# UCn Titolo» il testo non si legge e l'errore ha la riga", () => {

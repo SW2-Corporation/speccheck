@@ -25,6 +25,7 @@ const testo = (id: string, nome: string, file: string, riga = 1): TestoCasoDUso 
   voci: [],
   passi: [],
   scenariAlternativi: [],
+  scenariDiErrore: [],
   relazioni: "",
   termini: "",
 });
